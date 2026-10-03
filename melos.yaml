@@ -1,0 +1,15 @@
+name: unistay_workspace
+packages:
+  - packages/**
+  - apps/**
+
+scripts:
+  bootstrap:
+    run: melos bootstrap
+    description: "Link all local packages together and get dependencies."
+  analyze:
+    run: melos exec -- "flutter analyze ."
+    description: "Run flutter analyze across all packages and apps."
+  clean:
+    run: melos exec -- "flutter clean"
+    description: "Clean build cache across workspace."
