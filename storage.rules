@@ -1,0 +1,59 @@
+rules_version = '2';
+
+// Deploy with: firebase deploy --only storage
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Property photos: anyone signed in can view. Upload (create, update): a verified landlord
+    // (users/{uid}.role) who is not blocked, into their own folder, images only (no SVG), under 8 MB.
+    // Delete: the landlord, or a verified admin. Blocked: rateLimits/{uid}.blockedUntil, as in
+    // firestore.rules (notBlocked). Uploads over the photo limits are removed by onPhotoUploaded.
+    match /property_photos/{landlordId}/{file} {
+      // Each Firestore document is read once, with let: Storage rules allow only two per request.
+      function notBlocked() {
+        let limitPath = /databases/(default)/documents/rateLimits/$(request.auth.uid);
+        let limit = firestore.exists(limitPath) ? firestore.get(limitPath).data : {};
+        return !('blockedUntil' in limit) || limit.blockedUntil < request.time;
+      }
+      function isLandlord() {
+        let profilePath = /databases/(default)/documents/users/$(request.auth.uid);
+        return firestore.get(profilePath).data.role == 'landlord';
+      }
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == landlordId
+        && isLandlord()
+        && notBlocked()
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+      allow delete: if request.auth != null
+        && (request.auth.uid == landlordId
+          || (request.auth.token.email_verified == true
+            && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))));
+    }
+
+    // Verification documents (ID, proof of enrolment ...). An account with a verified email uploads
+    // images under 8 MB into its own folder, once per name. Only a verified admin reads them: the
+    // dashboard reads the bytes (getData), and the apps never call getDownloadURL on them, since
+    // such a link works without these rules. No client changes or deletes them: account erasure
+    // does (functions/lib/erase.js), and the daily job some time after the decision on them
+    // (functions/lib/verification.js).
+    match /verification_docs/{uid}/{file} {
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == uid
+        && resource == null
+        && file.matches('[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}')
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)')
+        // The two lookups a request may make. A deleted account's session lives on for a while:
+        // with no profile it adds no files. A suspended account could not submit them.
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && !firestore.exists(/databases/(default)/documents/suspensions/$(request.auth.uid));
+      allow update, delete: if false;
+    }
+  }
+}

@@ -5,22 +5,33 @@ publish_to: "none"
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
-  flutter: ">=3.19.0"
+  flutter: ">=3.22.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  unistay_core:
-    path: ../../packages/unistay_core
   unistay_domain:
     path: ../../packages/unistay_domain
+  unistay_core:
+    path: ../../packages/unistay_core
   unistay_design_system:
     path: ../../packages/unistay_design_system
+  unistay_shared_features:
+    path: ../../packages/unistay_shared_features
+  # The combined app also shows the landlord screens.
+  landlord_mobile:
+    path: ../landlord_mobile
+  firebase_core: ^3.6.0
   flutter_bloc: ^8.1.5
-  go_router: ^14.0.0
-  get_it: ^7.6.7
+  go_router: ^14.2.0
+  url_launcher: ^6.3.0
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.2
+  shared_preferences: 2.2.3
+
+flutter:
+  uses-material-design: true

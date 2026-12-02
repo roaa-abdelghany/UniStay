@@ -1,16 +1,19 @@
 name: unistay_design_system
-description: UniStay shared UI custom widgets and design tokens
+description: UniStay design tokens, light/dark themes, logo and shared widgets
 version: 1.0.0
 publish_to: "none"
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
-  flutter: ">=3.19.0"
+  flutter: ">=3.22.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  shimmer: ^3.0.0
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  unistay_domain:
+    path: ../unistay_domain
 
 dev_dependencies:
   flutter_test:

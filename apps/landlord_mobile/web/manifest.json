@@ -1,0 +1,35 @@
+{
+    "name": "UniStay Landlord",
+    "short_name": "UniStay Landlord",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#1D6FE0",
+    "theme_color": "#1D6FE0",
+    "description": "UniStay Landlord lets landlords publish student housing listings, answer booking and visit requests, and chat with students.",
+    "orientation": "any",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}
