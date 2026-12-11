@@ -7,8 +7,6 @@ export 'src/firebase/emulators.dart';
 export 'src/firebase/firebase_auth_repository.dart';
 export 'src/firebase/firestore_repositories.dart';
 export 'src/firebase/functions_assistant_repository.dart';
-export 'src/firebase/llm_assistant_repository.dart';
-export 'src/firebase/media_upload.dart';
 export 'src/firebase/functions_home_repository.dart';
 export 'src/firebase/functions_contact_repository.dart';
 export 'src/firebase/functions_route_repository.dart';

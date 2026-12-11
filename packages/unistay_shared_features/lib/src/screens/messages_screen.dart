@@ -16,181 +16,82 @@ import '../state/user_list_cubit.dart';
 import '../widgets/blocking.dart';
 import '../widgets/chat_bubble.dart';
 
-class MessagesScreen extends StatefulWidget {
+class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
-
-  @override
-  State<MessagesScreen> createState() => _MessagesScreenState();
-
-  /// The record's count of unread messages, lowered at once for those this device has marked read
-  /// since: the record follows a few seconds later. [live] can only tell when it holds every unread
-  /// message.
-  static int _unreadCount(
-      Conversation c, String myId, LiveList<ChatMessage> live) {
-    final recorded = c.unreadFor(myId);
-    if (live.loading ||
-        live.error != null ||
-        live.items.length >= PageSizes.unread) return recorded;
-    return min(
-        recorded,
-        live.items
-            .where((m) => m.threadId == c.id && m.receiverId == myId)
-            .length);
-  }
-}
-
-class _MessagesScreenState extends State<MessagesScreen> {
-  final _search = TextEditingController();
-  bool _onlyUnread = false;
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  bool _matches(Conversation c, String myId) {
-    final query = _search.text.trim().toLowerCase();
-    if (query.isEmpty) return true;
-    return c.nameOf(c.peerId(myId)).toLowerCase().contains(query) ||
-        c.propertyTitle.toLowerCase().contains(query) ||
-        c.lastText.toLowerCase().contains(query);
-  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final l = context.l10n;
     final me = context.watch<SessionCubit>().state.profile;
     final live = context.watch<ConversationsCubit>().state;
     final unread = context.watch<UnreadMessagesCubit>().state;
     final blocked = context.watch<BlockedCubit>().ids;
-    final all = me == null
+    final threads = me == null
         ? <Conversation>[]
         : [
             for (final c in live.items)
               if (!blocked.contains(c.peerId(me.id))) c,
           ];
-    final unreadTotal = me == null
-        ? 0
-        : all
-            .where((c) => MessagesScreen._unreadCount(c, me.id, unread) > 0)
-            .length;
-    final threads = me == null
-        ? <Conversation>[]
-        : [
-            for (final c in all)
-              if (_matches(c, me.id) &&
-                  (!_onlyUnread ||
-                      MessagesScreen._unreadCount(c, me.id, unread) > 0))
-                c,
-          ];
     final footer = [
       // The latest read failed: what is listed may be out of date.
       if (live.error != null && live.items.isNotEmpty)
         LoadFailedRow(
-            message: l.messagesLoadFailed,
-            onRetry: context.read<ConversationsCubit>().retry),
-      if (live.hasMore)
-        LoadMoreButton(onPressed: context.read<ConversationsCubit>().loadMore),
+            message: context.l10n.messagesLoadFailed, onRetry: context.read<ConversationsCubit>().retry),
+      if (live.hasMore) LoadMoreButton(onPressed: context.read<ConversationsCubit>().loadMore),
       if (blocked.isNotEmpty) const BlockedPeopleRow(),
     ];
-    final ar = l.localeName.startsWith('ar');
-    final subtitle = all.isEmpty
-        ? null
-        : (unreadTotal > 0
-            ? (ar
-                ? '$unreadTotal محادثة غير مقروءة'
-                : '$unreadTotal unread conversation${unreadTotal == 1 ? '' : 's'}')
-            : (ar ? 'كل رسائلك مقروءة' : 'You are all caught up'));
-
-    final Widget body;
-    if (live.loading && live.items.isEmpty) {
-      body = LoadingState(label: l.commonLoadingDots);
-    } else if (live.error != null && live.items.isEmpty) {
-      body = PageState(
-        child: ErrorState(
-          title: l.messagesLoadFailed,
-          retryLabel: l.commonRetry,
-          onRetry: context.read<ConversationsCubit>().retry,
-        ),
-      );
-    } else if (all.isEmpty && footer.isEmpty) {
-      body = PageState(
-        child: EmptyState(
-          boxed: false,
-          icon: Icons.forum_outlined,
-          title: l.messagesEmptyTitle,
-          subtitle: l.messagesEmptySubtitle,
-        ),
-      );
-    } else if (threads.isEmpty && footer.isEmpty) {
-      body = PageState(
-        child: EmptyState(
-          boxed: false,
-          icon: Icons.search_off_rounded,
-          title: ar ? 'لا توجد نتائج' : 'No conversations found',
-          subtitle:
-              ar ? 'جرّب اسمًا أو كلمة أخرى.' : 'Try another name or word.',
-        ),
-      );
-    } else {
-      body = ListView.builder(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-        itemCount: threads.length + footer.length,
-        itemBuilder: (context, i) {
-          if (i >= threads.length) return footer[i - threads.length];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _ConversationRow(
-              conversation: threads[i],
-              myId: me!.id,
-              unread: MessagesScreen._unreadCount(threads[i], me.id, unread),
-            ),
-          );
-        },
-      );
-    }
 
     return Scaffold(
-      backgroundColor: p.background,
-      body: Column(
-        children: [
-          BrandHeader(
-            title: l.messagesTitle,
-            subtitle: subtitle,
-            trailing: all.isEmpty
-                ? null
-                : HeaderPill(
-                    icon: _onlyUnread
-                        ? Icons.mark_chat_unread_rounded
-                        : Icons.mark_chat_unread_outlined,
-                    label: ar ? 'غير المقروء' : 'Unread',
-                    onPressed: () => setState(() => _onlyUnread = !_onlyUnread),
+      backgroundColor: p.surface,
+      appBar: TitleHeader(title: context.l10n.messagesTitle),
+      body: live.loading && live.items.isEmpty
+          ? LoadingState(label: context.l10n.commonLoadingDots)
+          : live.error != null && live.items.isEmpty
+              ? PageState(
+                  child: ErrorState(
+                    title: context.l10n.messagesLoadFailed,
+                    retryLabel: context.l10n.commonRetry,
+                    onRetry: context.read<ConversationsCubit>().retry,
                   ),
-            bottom: all.isEmpty
-                ? null
-                : SearchBox(
-                    controller: _search,
-                    hint: ar ? 'ابحث في المحادثات' : 'Search conversations',
-                    clearTooltip: ar ? 'مسح' : 'Clear',
-                    showClear: _search.text.isNotEmpty,
-                    onChanged: (_) => setState(() {}),
-                    onClear: () => setState(_search.clear),
+                )
+          : threads.isEmpty && footer.isEmpty
+              ? PageState(
+                  child: EmptyState(
+                    boxed: false,
+                    icon: Icons.chat_bubble_outline_rounded,
+                    title: context.l10n.messagesEmptyTitle,
+                    subtitle: context.l10n.messagesEmptySubtitle,
                   ),
-          ),
-          Expanded(child: body),
-        ],
-      ),
+                )
+              : ListView.separated(
+                  itemCount: threads.length + footer.length,
+                  separatorBuilder: (_, __) => Divider(height: 1, color: p.border),
+                  itemBuilder: (context, i) {
+                    if (i >= threads.length) return footer[i - threads.length];
+                    return _ConversationRow(
+                      conversation: threads[i],
+                      myId: me!.id,
+                      unread: _unreadCount(threads[i], me.id, unread),
+                    );
+                  },
+                ),
     );
+  }
+
+  /// The record's count of unread messages, lowered at once for those this device has marked read
+  /// since: the record follows a few seconds later. [live] can only tell when it holds every unread
+  /// message.
+  static int _unreadCount(Conversation c, String myId, LiveList<ChatMessage> live) {
+    final recorded = c.unreadFor(myId);
+    if (live.loading || live.error != null || live.items.length >= PageSizes.unread) return recorded;
+    return min(recorded, live.items.where((m) => m.threadId == c.id && m.receiverId == myId).length);
   }
 }
 
 /// A conversation in the list: the other person, the listing and the newest message. Unread ones
 /// are bold.
 class _ConversationRow extends StatelessWidget {
-  const _ConversationRow(
-      {required this.conversation, required this.myId, required this.unread});
+  const _ConversationRow({required this.conversation, required this.myId, required this.unread});
 
   final Conversation conversation;
   final String myId;
@@ -212,101 +113,78 @@ class _ConversationRow extends StatelessWidget {
         fontSize: 14,
         fontWeight: isUnread ? FontWeight.w700 : FontWeight.w400,
         color: isUnread ? p.textPrimary : p.textSecondary);
-    return Material(
-      color: isUnread
-          ? Color.alphaBlend(
-              AppColors.primary.withValues(alpha: 0.06), p.surface)
-          : p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: isUnread ? AppColors.blue200 : p.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push(
-          SharedRoutes.chat,
-          extra: ChatArgs(
-            threadId: c.id,
-            propertyId: c.propertyId,
-            propertyTitle: c.propertyTitle,
-            peerId: peerId,
-            peerName: peerName,
-            listingRemoved: c.listingRemoved,
-          ),
+    return InkWell(
+      onTap: () => context.push(
+        SharedRoutes.chat,
+        extra: ChatArgs(
+          threadId: c.id,
+          propertyId: c.propertyId,
+          propertyTitle: c.propertyTitle,
+          peerId: peerId,
+          peerName: peerName,
+          listingRemoved: c.listingRemoved,
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Row(
-            children: [
-              InitialsAvatar(
-                  name: name,
-                  size: 52,
-                  border: isUnread ? AppColors.primary : null),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    EndedRow(
-                      maxEnd: 0.4,
-                      gap: 8,
-                      start: UserText(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight:
-                                isUnread ? FontWeight.w800 : FontWeight.w600,
-                            color: p.textPrimary),
-                      ),
-                      end: Text(messageTimeText(l, c.updatedAt),
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight:
-                                  isUnread ? FontWeight.w700 : FontWeight.w400,
-                              color: isUnread ? p.primaryText : p.textMuted)),
-                    ),
-                    UserText(
-                      c.listingRemoved
-                          ? l.chatListingRemovedLabel(
-                              context.inSentence(c.propertyTitle))
-                          : c.propertyTitle,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            InitialsAvatar(name: name, size: 48),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  EndedRow(
+                    maxEnd: 0.4,
+                    gap: 8,
+                    start: UserText(
+                      name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color:
-                              c.listingRemoved ? p.textMuted : p.primaryText),
+                          fontSize: 15,
+                          fontWeight: isUnread ? FontWeight.w800 : FontWeight.w600,
+                          color: p.textPrimary),
                     ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Expanded(
-                          // The reader's own preview is a translated sentence around the message.
-                          child: mine
-                              ? Text(l.chatYouPreview(context.inSentence(text)),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: previewStyle)
-                              : UserText(text,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: previewStyle),
-                        ),
-                        if (isUnread) ...[
-                          const SizedBox(width: 8),
-                          CountBadge(count: unread, size: 20),
-                        ],
+                    end: Text(messageTimeText(l, c.updatedAt),
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isUnread ? FontWeight.w700 : FontWeight.w400,
+                            color: isUnread ? p.primaryText : p.textMuted)),
+                  ),
+                  UserText(
+                    c.listingRemoved
+                        ? l.chatListingRemovedLabel(context.inSentence(c.propertyTitle))
+                        : c.propertyTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: c.listingRemoved ? p.textMuted : p.primaryText),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Expanded(
+                        // The reader's own preview is a translated sentence around the message.
+                        child: mine
+                            ? Text(l.chatYouPreview(context.inSentence(text)),
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: previewStyle)
+                            : UserText(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: previewStyle),
+                      ),
+                      if (isUnread) ...[
+                        const SizedBox(width: 8),
+                        CountBadge(count: unread, size: 20),
                       ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -315,8 +193,7 @@ class _ConversationRow extends StatelessWidget {
 
 /// One conversation about a property.
 class ChatScreen extends StatefulWidget {
-  const ChatScreen(
-      {super.key, required this.args, this.onViewProperty, this.onViewStudent});
+  const ChatScreen({super.key, required this.args, this.onViewProperty, this.onViewStudent});
 
   final ChatArgs args;
 
@@ -378,9 +255,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _replaced?.cancel();
     final replaced = _replaced = _sub;
     final limit = _limit;
-    _sub = context.services.chat
-        .watchThread(me.id, widget.args.threadId, limit: limit)
-        .listen(
+    _sub = context.services.chat.watchThread(me.id, widget.args.threadId, limit: limit).listen(
       (messages) {
         if (!mounted) return;
         replaced?.cancel();
@@ -399,8 +274,7 @@ class _ChatScreenState extends State<ChatScreen> {
         final lastId = messages.isEmpty ? null : messages.last.id;
         if (lastId == _lastId) return;
         _lastId = lastId;
-        if (messages.any((m) => m.receiverId == me.id && !m.read))
-          _scheduleMarkRead();
+        if (messages.any((m) => m.receiverId == me.id && !m.read)) _scheduleMarkRead();
         _scrollToEnd();
       },
       onError: (Object _) {
@@ -435,11 +309,8 @@ class _ChatScreenState extends State<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final me = context.read<SessionCubit>().state.profile;
-      if (me == null ||
-          context.read<BlockedCubit>().ids.contains(widget.args.peerId)) return;
-      context.services.chat
-          .markThreadRead(widget.args.threadId, me.id)
-          .catchError((_) {});
+      if (me == null || context.read<BlockedCubit>().ids.contains(widget.args.peerId)) return;
+      context.services.chat.markThreadRead(widget.args.threadId, me.id).catchError((_) {});
     });
   }
 
@@ -480,8 +351,7 @@ class _ChatScreenState extends State<ChatScreen> {
               style: TextStyle(fontSize: 14, color: p.textSecondary),
             ),
             const SizedBox(height: 12),
-            OutlineBrandButton(
-                label: context.l10n.commonRetry, onPressed: _retry),
+            OutlineBrandButton(label: context.l10n.commonRetry, onPressed: _retry),
           ],
         ),
       ),
@@ -556,8 +426,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (reduceMotionOf(context)) {
         _scroll.jumpTo(0);
       } else {
-        _scroll.animateTo(0,
-            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+        _scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
       }
     });
   }
@@ -565,8 +434,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// [messages] and what the outbox holds for this conversation, oldest first. A message in both
   /// shows once: as the query has it, unless the attempt failed while the query still calls it
   /// unconfirmed.
-  List<OutgoingMessage> _lines(
-      List<ChatMessage> messages, Iterable<OutgoingMessage> outbox) {
+  List<OutgoingMessage> _lines(List<ChatMessage> messages, Iterable<OutgoingMessage> outbox) {
     final waiting = {for (final o in outbox) o.message.id: o};
     final lines = <OutgoingMessage>[];
     for (final m in messages) {
@@ -596,9 +464,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final first = lines.indexWhere((line) => shown.contains(line.message.id));
     // Over an empty screen only a single message is a new one: several are the conversation
     // arriving.
-    final below = first >= 0
-        ? lines.skip(first + 1)
-        : (lines.length == 1 ? lines : const <OutgoingMessage>[]);
+    final below = first >= 0 ? lines.skip(first + 1) : (lines.length == 1 ? lines : const <OutgoingMessage>[]);
     for (final line in below) {
       if (!shown.contains(line.message.id)) _arriving.add(line.message.id);
     }
@@ -616,8 +482,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// The message at [i], with the day above it when it is the first one shown for that day. Only
   /// what is above a message depends on the older ones, so loading those moves nothing below.
-  Widget _line(List<OutgoingMessage> lines, int i, String? myId,
-      {required bool canSend}) {
+  Widget _line(List<OutgoingMessage> lines, int i, String? myId, {required bool canSend}) {
     final line = lines[i];
     final m = line.message;
     final older = i > 0 ? lines[i - 1].message : null;
@@ -631,8 +496,7 @@ class _ChatScreenState extends State<ChatScreen> {
       children: [
         if (newDay) _DaySeparator(label: dayText(context.l10n, m.createdAt)),
         Padding(
-          padding:
-              EdgeInsets.only(top: newDay ? 0 : (_grouped(older, m) ? 2 : 12)),
+          padding: EdgeInsets.only(top: newDay ? 0 : (_grouped(older, m) ? 2 : 12)),
           child: ArrivingMessage(
             // True once: scrolled away and back, it is simply there.
             arrives: _arriving.remove(m.id),
@@ -644,9 +508,7 @@ class _ChatScreenState extends State<ChatScreen> {
               // A long press copies one's own message; for a received one it also offers a report.
               onLongPress: () => mine ? _copy(m) : _messageOptions(m),
               onRetry: line.failed && canSend ? () => _retrySend(m.id) : null,
-              onDiscard: line.failed
-                  ? () => context.read<ChatOutboxCubit>().discard(m.id)
-                  : null,
+              onDiscard: line.failed ? () => context.read<ChatOutboxCubit>().discard(m.id) : null,
             ),
           ),
         ),
@@ -666,12 +528,10 @@ class _ChatScreenState extends State<ChatScreen> {
           maintainSize: true,
           maintainAnimation: true,
           maintainState: true,
-          child: LoadMoreButton(
-              label: context.l10n.chatLoadOlder, onPressed: _loadOlder),
+          child: LoadMoreButton(label: context.l10n.chatLoadOlder, onPressed: _loadOlder),
         ),
         if (loading)
-          const SizedBox.square(
-              dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
       ],
     );
   }
@@ -680,10 +540,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final me = context.watch<SessionCubit>().state.profile;
-    final blocked = context
-        .watch<BlockedCubit>()
-        .state
-        .items
+    final blocked = context.watch<BlockedCubit>().state.items
         .where((b) => b.id == widget.args.peerId)
         .firstOrNull;
     // A blocked person's messages are hidden.
@@ -692,34 +549,25 @@ class _ChatScreenState extends State<ChatScreen> {
         : _messages.where((m) => m.senderId == me?.id).toList();
     final lines = _lines(
       msgs,
-      context.watch<ChatOutboxCubit>().state.where((o) =>
-          o.message.threadId == widget.args.threadId &&
-          o.message.senderId == me?.id),
+      context.watch<ChatOutboxCubit>().state.where(
+          (o) => o.message.threadId == widget.args.threadId && o.message.senderId == me?.id),
     );
     _noteArrivals(lines);
     // Where each message is in the reversed list.
-    final places = {
-      for (var i = 0; i < lines.length; i++)
-        lines[i].message.id: lines.length - 1 - i
-    };
-    final canSend = blocked == null &&
-        widget.args.peerName.trim().isNotEmpty &&
-        !widget.args.listingRemoved;
+    final places = {for (var i = 0; i < lines.length; i++) lines[i].message.id: lines.length - 1 - i};
+    final canSend =
+        blocked == null && widget.args.peerName.trim().isNotEmpty && !widget.args.listingRemoved;
     final top = _paged ? 1 : 0;
     // A deleted account has no name, and no profile either.
-    final viewStudent =
-        widget.args.peerId.isEmpty || widget.args.peerName.trim().isEmpty
-            ? null
-            : widget.onViewStudent;
+    final viewStudent = widget.args.peerId.isEmpty || widget.args.peerName.trim().isEmpty
+        ? null
+        : widget.onViewStudent;
 
     return Scaffold(
       backgroundColor: p.background,
       appBar: SubHeader(
-        title: context
-            .inSentence(personNameText(context.l10n, widget.args.peerName)),
-        onTitleTap: viewStudent == null
-            ? null
-            : () => viewStudent(context, widget.args.peerId),
+        title: context.inSentence(personNameText(context.l10n, widget.args.peerName)),
+        onTitleTap: viewStudent == null ? null : () => viewStudent(context, widget.args.peerId),
         titleTooltip: context.l10n.studentProfileOpen,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -727,16 +575,13 @@ class _ChatScreenState extends State<ChatScreen> {
             if (widget.onViewProperty != null && !widget.args.listingRemoved)
               Flexible(
                 child: TextButton(
-                  onPressed: () =>
-                      widget.onViewProperty!(context, widget.args.propertyId),
+                  onPressed: () => widget.onViewProperty!(context, widget.args.propertyId),
                   style: TextButton.styleFrom(
-                      foregroundColor: p.textSecondary,
-                      padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      foregroundColor: p.textSecondary, padding: const EdgeInsets.symmetric(horizontal: 8)),
                   child: Text(context.l10n.chatViewProperty,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w600)),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                 ),
               ),
             if (blocked == null && widget.args.peerId.isNotEmpty) ...[
@@ -768,34 +613,28 @@ class _ChatScreenState extends State<ChatScreen> {
             child: _loadFailed
                 ? _loadError(context)
                 : lines.isEmpty && top == 0
-                    ? Center(
-                        child: Text(
-                          context.l10n.chatStartPrompt(
-                              context.inSentence(widget.args.propertyTitle)),
-                          textAlign: TextAlign.center,
-                          style:
-                              TextStyle(fontSize: 14, color: p.textSecondary),
-                        ),
-                      )
-                    // Reversed: item 0 is the newest message, at the bottom, and older ones are
-                    // added at the far end without moving what is on screen.
-                    : ListView.builder(
-                        controller: _scroll,
-                        reverse: true,
-                        padding: const EdgeInsets.all(16),
-                        itemCount: lines.length + top,
-                        findChildIndexCallback: (key) =>
-                            key is ValueKey<String> ? places[key.value] : null,
-                        itemBuilder: (context, i) => i < lines.length
-                            ? _line(lines, lines.length - 1 - i, me?.id,
-                                canSend: canSend)
-                            : _olderRow(),
-                      ),
+                ? Center(
+                    child: Text(
+                      context.l10n.chatStartPrompt(context.inSentence(widget.args.propertyTitle)),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, color: p.textSecondary),
+                    ),
+                  )
+                // Reversed: item 0 is the newest message, at the bottom, and older ones are
+                // added at the far end without moving what is on screen.
+                : ListView.builder(
+                    controller: _scroll,
+                    reverse: true,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: lines.length + top,
+                    findChildIndexCallback: (key) => key is ValueKey<String> ? places[key.value] : null,
+                    itemBuilder: (context, i) => i < lines.length
+                        ? _line(lines, lines.length - 1 - i, me?.id, canSend: canSend)
+                        : _olderRow(),
+                  ),
           ),
           Container(
-            decoration: BoxDecoration(
-                color: p.surface,
-                border: Border(top: BorderSide(color: p.border))),
+            decoration: BoxDecoration(color: p.surface, border: Border(top: BorderSide(color: p.border))),
             padding: const EdgeInsets.all(12),
             child: SafeArea(
               top: false,
@@ -803,80 +642,61 @@ class _ChatScreenState extends State<ChatScreen> {
                   ? Text(context.l10n.chatPeerDeleted,
                       style: TextStyle(fontSize: 14, color: p.textSecondary))
                   : blocked == null && widget.args.listingRemoved
-                      ? Text(context.l10n.chatListingRemovedNote,
-                          style:
-                              TextStyle(fontSize: 14, color: p.textSecondary))
-                      : blocked != null
-                          ? Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                      context.l10n.blockedBanner(
-                                          context.inSentence(personNameText(
-                                              context.l10n, blocked.name))),
-                                      style: TextStyle(
-                                          fontSize: 14,
-                                          color: p.textSecondary)),
-                                ),
-                                TextButton(
-                                  onPressed: () =>
-                                      unblockUser(context, blocked),
-                                  child: Text(context.l10n.unblockAction),
-                                ),
-                              ],
-                            )
-                          : Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _input,
-                                    inputFormatters: [
-                                      LengthLimitingTextInputFormatter(
-                                          ChatMessage.maxTextLength)
-                                    ],
-                                    // Grows with the text, up to five lines. Enter starts a new line.
-                                    minLines: 1,
-                                    maxLines: 5,
-                                    keyboardType: TextInputType.multiline,
-                                    textInputAction: TextInputAction.newline,
-                                    textCapitalization:
-                                        TextCapitalization.sentences,
-                                    style: TextStyle(
-                                        fontSize: 15, color: p.textPrimary),
-                                    decoration: InputDecoration(
-                                      hintText: context.l10n.chatInputHint,
-                                      fillColor: p.chip,
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 16, vertical: 14),
-                                      border: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(22),
-                                          borderSide: BorderSide.none),
-                                      enabledBorder: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(22),
-                                          borderSide: BorderSide.none),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(22),
-                                        borderSide: const BorderSide(
-                                            color: AppColors.primary, width: 2),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                CircleIconBtn(
-                                  icon: Icons.send_rounded,
-                                  tooltip: context.l10n.commonSend,
-                                  iconSize: 18,
-                                  background: AppColors.primary,
-                                  foreground: Colors.white,
-                                  onPressed: _send,
-                                ),
-                              ],
-                            ),
+                  ? Text(context.l10n.chatListingRemovedNote,
+                      style: TextStyle(fontSize: 14, color: p.textSecondary))
+                  : blocked != null
+                  ? Row(
+                      children: [
+                        Expanded(
+                          child: Text(context.l10n.blockedBanner(context.inSentence(personNameText(context.l10n, blocked.name))),
+                              style: TextStyle(fontSize: 14, color: p.textSecondary)),
+                        ),
+                        TextButton(
+                          onPressed: () => unblockUser(context, blocked),
+                          child: Text(context.l10n.unblockAction),
+                        ),
+                      ],
+                    )
+                  : Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _input,
+                      inputFormatters: [LengthLimitingTextInputFormatter(ChatMessage.maxTextLength)],
+                      // Grows with the text, up to five lines. Enter starts a new line.
+                      minLines: 1,
+                      maxLines: 5,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: TextStyle(fontSize: 15, color: p.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: context.l10n.chatInputHint,
+                        fillColor: p.chip,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                        enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(22),
+                          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  CircleIconBtn(
+                    icon: Icons.send_rounded,
+                    tooltip: context.l10n.commonSend,
+                    iconSize: 18,
+                    background: AppColors.primary,
+                    foreground: Colors.white,
+                    onPressed: _send,
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -900,13 +720,9 @@ class _DaySeparator extends StatelessWidget {
           header: true,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-                color: p.chip, borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: p.chip, borderRadius: BorderRadius.circular(999)),
             child: Text(label,
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: p.textSecondary)),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.textSecondary)),
           ),
         ),
       ),

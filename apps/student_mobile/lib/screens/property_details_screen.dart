@@ -55,7 +55,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
     final l = context.l10n;
     var text = l.detailShareText(prop.title, formatEgp(prop.monthlyRent), prop.address);
     final base = shareBaseUrl.replaceAll(RegExp(r'/+$'), '');
-    if (base.isNotEmpty) text = '$text\n$base/property/${prop.id}';
+    if (base.isNotEmpty) text = '$text\n$base/#/property/${prop.id}';
     try {
       await SharePlus.instance.share(ShareParams(text: text, title: prop.title));
     } catch (_) {

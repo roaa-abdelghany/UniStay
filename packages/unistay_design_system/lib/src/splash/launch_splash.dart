@@ -155,10 +155,7 @@ class LaunchSplash extends StatefulWidget {
   final LaunchSplashController? controller;
 
   /// The length of the sequence.
-  static const sequence = Duration(milliseconds: 1500);
-
-  /// How long the finished logo stays on the screen before the app comes in.
-  static const finishedHold = Duration(milliseconds: 1000);
+  static const sequence = Duration(milliseconds: 2100);
 
   /// How long the finished logo stays with reduced motion.
   static const reducedHold = Duration(milliseconds: 700);
@@ -256,21 +253,12 @@ class _LaunchSplashState extends State<LaunchSplash> with TickerProviderStateMix
     super.dispose();
   }
 
-  /// The finished logo has stayed for [LaunchSplash.finishedHold] (or a tap ended it).
-  bool _settled = false;
-
-  bool get _sequenceOver => _reduced ? _held : (_build.isCompleted && _settled);
+  bool get _sequenceOver => _reduced ? _held : _build.isCompleted;
 
   void _onBuildStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || _reduced || _phase != _Phase.playing) return;
     if (!widget.ready) _idle.forward();
-    // The logo is done: it stays a moment before the app comes in.
-    _hold?.cancel();
-    if (_settled) return _maybeLeave();
-    _hold = Timer(LaunchSplash.finishedHold, () {
-      _settled = true;
-      _maybeLeave();
-    });
+    _maybeLeave();
   }
 
   void _endHold() {
@@ -285,10 +273,7 @@ class _LaunchSplashState extends State<LaunchSplash> with TickerProviderStateMix
       _hold?.cancel();
       _endHold();
     } else {
-      _hold?.cancel();
-      _settled = true;
       _build.value = 1;
-      _maybeLeave();
     }
   }
 

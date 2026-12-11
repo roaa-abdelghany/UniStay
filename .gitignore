@@ -10,3 +10,28 @@ build/
 .vscode/
 *.iml
 coverage/
+
+# Tooling
+node_modules/
+*.log
+
+# Packaged copies (zip, report, APK)
+dist/
+**/ephemeral/
+.claude/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+*service-account*.json
+*firebase-adminsdk*.json
+**/key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# Local emulator data (holds test accounts and their passwords)
+firebase-export-*/

@@ -12,10 +12,8 @@ import 'dart:math' as math;
 
 import '../catalog.dart';
 import '../enums.dart';
-import '../models/filter_state.dart';
 import '../models/property.dart';
 import '../models/user_profile.dart';
-import 'filter_fit.dart';
 import 'recommendation_learning.dart';
 import 'text_tokens.dart';
 
@@ -31,15 +29,11 @@ enum RecommendationReasonKind {
   topRated,
   available,
   newListing,
-
-  /// How many of the filters the student set the listing meets (all of them, or some).
-  matchesFilters,
 }
 
 /// One reason behind a recommendation, kept as data (not wording) so it can be translated.
 class RecommendationReason {
-  const RecommendationReason(this.kind,
-      {this.university = '', this.km = '', this.rating = '', this.met = 0, this.total = 0});
+  const RecommendationReason(this.kind, {this.university = '', this.km = '', this.rating = ''});
 
   final RecommendationReasonKind kind;
 
@@ -51,10 +45,6 @@ class RecommendationReason {
 
   /// Rating text (`4.5`), for [RecommendationReasonKind.topRated].
   final String rating;
-
-  /// Filters met and filters set, for [RecommendationReasonKind.matchesFilters].
-  final int met;
-  final int total;
 
   /// The English wording the domain always produced.
   String get english => switch (kind) {
@@ -68,8 +58,6 @@ class RecommendationReason {
         RecommendationReasonKind.topRated => 'Top rated ($rating★) student housing',
         RecommendationReasonKind.available => 'Available student housing',
         RecommendationReasonKind.newListing => 'New on UniStay',
-        RecommendationReasonKind.matchesFilters =>
-          met >= total ? 'Matches all your filters' : 'Matches $met of $total of your filters',
       };
 }
 
@@ -380,11 +368,6 @@ Map<RecommendationFactor, double> factorAdvantage(
 /// read as [listingAppeal], and [placesForNew] places go to listings no older than [newListingAge]
 /// at [now] that fit at least half as well as the best.
 ///
-/// [filters] are the filters the student set in the app. A listing is judged by how many of them it meets (see
-/// [filterFit]): one that meets them all and the university comes first, and when none does, the ones that meet the
-/// most come first, so the match shown is the closest there is. [filterCampus] is the campus a distance is measured
-/// from when the filters name none.
-///
 /// [page] is for a queue shown a few at a time: places are then kept for new listings in every run
 /// of [page] recommendations, not once among all [limit], and the first ones come out the same
 /// however large the [limit] is.
@@ -398,8 +381,6 @@ List<AIRecommendation> computeRecommendations(
   Set<String> notInterested = const {},
   LearnedWeights? learned,
   DateTime? now,
-  FilterState? filters,
-  String? filterCampus,
 }) {
   final wants = _Wants(user);
   final budget = wants.budget;
@@ -428,7 +409,6 @@ List<AIRecommendation> computeRecommendations(
     final km = wants.km(p);
     final search = searchMatch(p, searches);
     final similarity = taste.similarity(p);
-    final fit = filters == null ? FilterFit.none : filterFit(filters, p, campus: filterCampus ?? uni);
 
     // (weight, value) pairs; only the signals that apply take part, so the result stays 0 to 1.
     // The numbers are each factor's starting weight.
@@ -446,16 +426,12 @@ List<AIRecommendation> computeRecommendations(
       if (!taste.isEmpty)
         (0.40 * taste.confidence * times[RecommendationFactor.taste], taste.similarity(p, times)),
       if (searches.isNotEmpty) (0.18 * times[RecommendationFactor.search], search),
-      // What the student asked for with the filters weighs more than anything learned about them.
-      if (fit.active) (1.4, fit.ratio),
     ];
     final weight = parts.fold<double>(0, (sum, x) => sum + x.$1);
     final score = parts.fold<double>(0, (sum, x) => sum + x.$1 * x.$2) / weight;
     final isNew = newSince != null && p.createdAt > 0 && p.createdAt >= newSince;
 
     final reasons = <RecommendationReason>[
-      if (fit.active)
-        RecommendationReason(RecommendationReasonKind.matchesFilters, met: fit.wholeMet, total: fit.total),
       if (isNew) const RecommendationReason(RecommendationReasonKind.newListing),
       if (search >= 0.5) const RecommendationReason(RecommendationReasonKind.recentSearch),
       if (!favourites.contains(p.id) && !saved.isEmpty && saved.similarity(p) >= 0.55)
@@ -477,23 +453,20 @@ List<AIRecommendation> computeRecommendations(
           ]
         : reasons.take(3).toList();
 
-    scored.add(_Scored(p, score, favourites.contains(p.id) || requested.contains(p.id), isNew, shown, fit.exact));
+    scored.add(_Scored(p, score, favourites.contains(p.id) || requested.contains(p.id), isNew, shown));
   }
 
   return _pick(scored, limit, page: page, forNew: learned == null ? 0 : placesForNew(page ?? limit));
 }
 
 class _Scored {
-  const _Scored(this.property, this.score, this.alreadyChosen, this.isNew, this.reasons, this.fitsAll);
+  const _Scored(this.property, this.score, this.alreadyChosen, this.isNew, this.reasons);
 
   final Property property;
   final double score;
   final bool alreadyChosen;
   final bool isNew;
   final List<RecommendationReason> reasons;
-
-  /// Meets every filter the student set (true when none is set).
-  final bool fitsAll;
 }
 
 /// Takes the best listings one at a time, new ones before those already chosen, marking down a
@@ -515,8 +488,6 @@ List<AIRecommendation> _pick(List<_Scored> scored, int limit, {required int forN
   while (picked.length < limit && left.isNotEmpty) {
     left.sort((a, b) {
       if (a.alreadyChosen != b.alreadyChosen) return a.alreadyChosen ? 1 : -1;
-      // The ones that meet every filter come before those that meet only some.
-      if (a.fitsAll != b.fitsAll) return a.fitsAll ? -1 : 1;
       final byScore = adjusted(b).compareTo(adjusted(a));
       if (byScore != 0) return byScore;
       final byRating = b.property.rating.compareTo(a.property.rating);

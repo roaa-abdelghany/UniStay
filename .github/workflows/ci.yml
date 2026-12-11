@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    name: Analyze, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+          cache: true
+      - name: Get packages
+        run: |
+          for dir in packages/* apps/*; do
+            (cd "$dir" && flutter pub get)
+          done
+      - name: Analyze
+        run: flutter analyze packages apps
+      - name: Domain tests
+        working-directory: packages/unistay_domain
+        run: dart test
+      - name: Flutter tests
+        run: |
+          for dir in packages/* apps/*; do
+            if [ "$dir" != "packages/unistay_domain" ] && [ -d "$dir/test" ]; then
+              echo "::group::$dir"
+              (cd "$dir" && flutter test)
+              echo "::endgroup::"
+            fi
+          done
+      - name: Web builds
+        run: |
+          for app in apps/*; do
+            (cd "$app" && flutter build web)
+          done
+
+  # The mobile builds first ran on GitHub in December 2026; check the latest run before a release.
+  android:
+    name: Android debug build (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [student_mobile, landlord_mobile]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+          cache: true
+      - name: Build
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          flutter pub get
+          flutter build apk --debug
+
+  ios:
+    name: iOS build without signing (${{ matrix.app }})
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [student_mobile, landlord_mobile]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+          cache: true
+      - name: Build
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          flutter pub get
+          flutter build ios --debug --no-codesign
+
+  firebase:
+    name: Security rules and Cloud Functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            functions/package-lock.json
+            rules-tests/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Functions unit tests
+        working-directory: functions
+        run: |
+          npm ci
+          npm test
+      - name: Security rule tests
+        working-directory: rules-tests
+        run: |
+          npm ci
+          npm test
+      - name: Functions integration tests
+        working-directory: rules-tests
+        run: npm run test:functions

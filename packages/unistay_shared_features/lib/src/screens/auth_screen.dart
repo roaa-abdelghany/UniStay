@@ -6,7 +6,6 @@ import 'package:unistay_design_system/unistay_design_system.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
 import '../shell/app_root.dart';
-import '../widgets/university_picker.dart';
 import '../shell/routes.dart';
 
 enum AuthMode { login, signup }
@@ -323,9 +322,11 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 if (_isSignup && _isStudent) ...[
                   const SizedBox(height: 14),
-                  UniversityField(
+                  UniDropdown<String>(
                     label: context.l10n.authUniversity,
                     value: _university,
+                    items: Catalog.selectableUniversities,
+                    labelOf: (u) => universityLabel(context.l10n, u),
                     onChanged: (u) => setState(() => _university = u),
                   ),
                 ],

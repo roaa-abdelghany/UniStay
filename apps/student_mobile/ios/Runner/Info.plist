@@ -12,6 +12,17 @@
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.638495022398-skrn1q0rt4l83s92vlmssft3longfju9</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -66,10 +77,6 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>NSCameraUsageDescription</key>
-	<string>UniStay uses the camera to take profile and listing photos and videos.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>UniStay uses the microphone when you record a listing video.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>UniStay needs photo access so you can upload listing photos and verification documents.</string>
 	<key>UIBackgroundModes</key>

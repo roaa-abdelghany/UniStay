@@ -85,9 +85,8 @@ double _opacityOfAnchor(WidgetTester tester, Finder child) => tester
 
 void main() {
   test('the sequence lasts about two seconds', () {
-    // The mark is built faster than its own timeline (LogoTimeline.total), and then stays for a moment.
-    expect(LaunchSplash.sequence.inMilliseconds, inInclusiveRange(1200, 1800));
-    expect(LaunchSplash.finishedHold.inMilliseconds, inInclusiveRange(800, 1500));
+    expect(LaunchSplash.sequence.inMilliseconds, inInclusiveRange(1800, 2200));
+    expect(LogoTimeline.total, LaunchSplash.sequence.inMilliseconds);
   });
 
   testWidgets('an app ready at once still gets the whole sequence, then the splash leaves', (tester) async {
@@ -95,7 +94,7 @@ void main() {
     expect(_painter(tester).progress, 0);
 
     await tester.pump(const Duration(milliseconds: 1000));
-    expect(_painter(tester).progress, closeTo(1000 / LaunchSplash.sequence.inMilliseconds, 0.01));
+    expect(_painter(tester).progress, closeTo(1000 / 2100, 0.01));
     await tester.pump(const Duration(milliseconds: 1060));
     expect(_painter(tester).progress, lessThan(1));
 
@@ -115,7 +114,7 @@ void main() {
 
   testWidgets('an app ready later is waited for with a swaying tassel, and left for at once', (tester) async {
     await _start(tester, const _Host(ready: false));
-    await tester.pump(LaunchSplash.sequence + LaunchSplash.finishedHold);
+    await tester.pump(const Duration(milliseconds: 2100));
     await tester.pump(_frame);
     expect(_painter(tester).progress, 1);
 
@@ -252,7 +251,7 @@ void main() {
       await _start(tester, _Host(ready: true, anchored: true, brand: brand, dark: dark));
       final logo = find.byType(UniStayLogo);
       expect(_opacityOfAnchor(tester, logo), 1);
-      await tester.pump(LaunchSplash.sequence + LaunchSplash.finishedHold);
+      await tester.pump(const Duration(milliseconds: 2100));
       await _run(tester, 32);
       final from = tester.getRect(find.byKey(_mark).first);
 
@@ -279,7 +278,7 @@ void main() {
 
   testWidgets('a first screen that is covered on the way ends the splash', (tester) async {
     await _start(tester, const _Host(ready: true, anchored: true));
-    await tester.pump(LaunchSplash.sequence + LaunchSplash.finishedHold);
+    await tester.pump(const Duration(milliseconds: 2100));
     await _run(tester, 150);
     expect(_showing(tester), isTrue);
 
@@ -320,7 +319,7 @@ void main() {
       expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.light);
 
       await tester.pumpWidget(_Host(ready: true, reduced: reduced, brand: SplashBrand.landlord));
-      await tester.pump(LaunchSplash.sequence + LaunchSplash.finishedHold);
+      await tester.pump(LaunchSplash.sequence);
       await tester.pumpAndSettle();
       expect(_showing(tester), isFalse);
       expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
@@ -355,7 +354,7 @@ void main() {
           home: const SizedBox(),
         ),
       );
-      await tester.pump(LaunchSplash.sequence + LaunchSplash.finishedHold + const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 2200));
       await tester.pump(_frame);
       final screen = Offset.zero & size;
       for (final found in [find.byKey(_mark), find.text('UniStay'), find.textContaining('student home')]) {

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:unistay_core/unistay_core.dart';
 import 'package:unistay_design_system/unistay_design_system.dart';
 import 'package:unistay_domain/unistay_domain.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../shell/app_root.dart';
 import '../shell/routes.dart';
+import 'support_screens.dart';
 import '../state/user_list_cubit.dart';
-import '../widgets/university_picker.dart';
 import '../state/verification_cubit.dart';
 
 /// The push switch. The stored preference belongs to the account and is saved only when it changes. A device that
@@ -406,71 +406,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late PropertyType? _propertyType = _me.preferredType;
   static final List<PropertyType?> _propertyTypeOptions = <PropertyType?>[null, ...PropertyType.values];
   bool _busy = false;
-  bool _photoBusy = false;
-
-  /// Picks a picture (gallery or camera), stores it and puts it on the profile at once. [remove] takes it off.
-  Future<void> _changePhoto() async {
-    final ar = context.l10n.localeName.startsWith('ar');
-    final current = context.read<SessionCubit>().state.profile ?? _me;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(ar ? 'اختيار من المعرض' : 'Choose from gallery'),
-              onTap: () => Navigator.pop(sheet, 'gallery'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(ar ? 'التقاط صورة' : 'Take a photo'),
-              onTap: () => Navigator.pop(sheet, 'camera'),
-            ),
-            if (current.avatarUrl != null && current.avatarUrl!.isNotEmpty)
-              ListTile(
-                leading: Icon(Icons.delete_outline_rounded, color: context.palette.dangerText),
-                title: Text(ar ? 'حذف الصورة' : 'Remove photo', style: TextStyle(color: context.palette.dangerText)),
-                onTap: () => Navigator.pop(sheet, 'remove'),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (choice == null || !mounted) return;
-    final session = context.read<SessionCubit>();
-    final actions = context.services.actions;
-    final failed = ar ? 'تعذّر تحديث الصورة. حاول مرة أخرى.' : 'The photo could not be updated. Try again.';
-    setState(() => _photoBusy = true);
-    try {
-      UserProfile updated;
-      if (choice == 'remove') {
-        updated = current.copyWith(clearAvatarUrl: true);
-      } else {
-        final file = await ImagePicker().pickImage(
-          source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
-          maxWidth: 800,
-          maxHeight: 800,
-          imageQuality: 85,
-        );
-        if (file == null) return;
-        final url = await actions.uploadAvatar(current.id, bytes: await file.readAsBytes(), fileName: file.name);
-        updated = current.copyWith(avatarUrl: url);
-      }
-      await session.updateProfile(updated);
-      // A landlord's listings carry the picture too.
-      await actions.syncListingContact(updated);
-      if (mounted) showToast(context, ar ? 'تم تحديث الصورة' : 'Photo updated');
-    } on AppFailure catch (e) {
-      if (mounted) showToast(context, failureText(context.l10n, e), ToastType.error);
-    } catch (_) {
-      if (mounted) showToast(context, failed, ToastType.error);
-    } finally {
-      if (mounted) setState(() => _photoBusy = false);
-    }
-  }
 
   @override
   void dispose() {
@@ -574,8 +509,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Center(child: _AvatarEditor(profile: context.watch<SessionCubit>().state.profile ?? _me, busy: _photoBusy, onTap: _changePhoto)),
-          const SizedBox(height: 20),
           UniTextField(controller: _name, label: context.l10n.authFullName, maxLength: 80),
           const SizedBox(height: 16),
           UniTextField(
@@ -586,9 +519,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           if (!_me.isLandlord) ...[
             const SizedBox(height: 16),
-            UniversityField(
+            UniDropdown<String>(
               label: context.l10n.profileUniversity,
               value: _university,
+              items: Catalog.selectableUniversities,
+              labelOf: (u) => universityLabel(context.l10n, u),
               onChanged: (u) => setState(() => _university = u),
             ),
             const SizedBox(height: 16),
@@ -624,6 +559,73 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           const SizedBox(height: 20),
           PrimaryButton(label: context.l10n.profileSaveChanges, loading: _busy, onPressed: _save, fontSize: 14),
+        ],
+      ),
+    );
+  }
+}
+
+class HelpCenterScreen extends StatelessWidget {
+  const HelpCenterScreen({super.key});
+
+  Future<void> _email(BuildContext context) async {
+    final l = context.l10n;
+    final uri = Uri(
+      scheme: 'mailto',
+      path: supportEmail,
+      query: 'subject=${Uri.encodeComponent(l.helpMailSubject)}',
+    );
+    final opened = await launchUrl(uri).catchError((_) => false);
+    if (context.mounted && !opened) {
+      showToast(context, l.helpEmailUs(supportEmail), ToastType.info);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = context.l10n;
+    final support = context.services.support;
+    final faqs = [
+      (l.helpFaq1Question, l.helpFaq1Answer),
+      (l.helpFaq2Question, l.helpFaq2Answer),
+      (l.helpFaq3Question, l.helpFaq3Answer),
+    ];
+    return Scaffold(
+      backgroundColor: p.surface,
+      appBar: SubHeader(title: l.helpTitle),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (support != null) ...[
+            SupportHub(support: support, onEmail: () => _email(context)),
+            const SizedBox(height: 20),
+            Text(l.supportQuestions,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.textPrimary)),
+            const SizedBox(height: 8),
+          ],
+          for (final (q, a) in faqs) ...[
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: p.surfaceMuted, borderRadius: BorderRadius.circular(16)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(q, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.textPrimary)),
+                  const SizedBox(height: 6),
+                  Text(a, style: TextStyle(fontSize: 14, height: 1.6, color: p.textBody)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (support == null)
+            PrimaryButton(
+              label: l.helpContactSupport,
+              icon: Icons.mail_outline_rounded,
+              fontSize: 14,
+              onPressed: () => _email(context),
+            ),
         ],
       ),
     );
@@ -684,59 +686,6 @@ class _LegalScreenState extends State<LegalScreen> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-/// The profile picture with a camera badge: tapping it changes the picture.
-class _AvatarEditor extends StatelessWidget {
-  const _AvatarEditor({required this.profile, required this.busy, required this.onTap});
-
-  final UserProfile profile;
-  final bool busy;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ar = context.l10n.localeName.startsWith('ar');
-    return Semantics(
-      button: true,
-      label: ar ? 'تغيير الصورة الشخصية' : 'Change profile photo',
-      child: GestureDetector(
-        onTap: busy ? null : onTap,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            InitialsAvatar(name: profile.name, url: profile.avatarUrl, size: 104),
-            if (busy)
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: 0.4)),
-                  child: const Center(
-                    child: SizedBox.square(
-                      dimension: 28,
-                      child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
-                    ),
-                  ),
-                ),
-              ),
-            PositionedDirectional(
-              end: -2,
-              bottom: -2,
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: context.palette.surface, width: 3),
-                ),
-                child: const Icon(Icons.photo_camera_rounded, size: 18, color: Colors.white),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

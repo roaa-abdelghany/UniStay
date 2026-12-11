@@ -1,0 +1,14 @@
+{
+  "name": "unistay-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --config ../firebase.json --project demo-unistay --only firestore,storage \"node --test --test-concurrency=1 firestore.test.js client-writes.test.js hardening.test.js storage.test.js security.test.js admin.test.js stays.test.js contacts.test.js verification.test.js student-cards.test.js daily-stats.test.js inspection.test.js visibility.test.js identity.test.js conversations.test.js trust.test.js email-code.test.js query-caps.test.js support.test.js home.test.js\"",
+    "test:functions": "firebase emulators:exec --config ../firebase.json --project demo-unistay --only auth,firestore,functions,storage \"node --test --test-concurrency=1 functions.test.js\""
+  },
+  "devDependencies": {
+    "firebase": "13.4.0",
+    "firebase-tools": "15.37.0",
+    "@firebase/rules-unit-testing": "6.0.0"
+  }
+}

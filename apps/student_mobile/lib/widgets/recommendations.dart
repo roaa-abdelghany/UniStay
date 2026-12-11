@@ -143,7 +143,7 @@ class _Header extends StatelessWidget {
               colors: [AppColors.navy, AppColors.primary, AppColors.brightBlue],
             ),
           ),
-          child: const Icon(Icons.lightbulb_outline_rounded, size: 16, color: AppColors.amber300),
+          child: const Icon(Icons.auto_awesome, size: 16, color: AppColors.amber300),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -332,7 +332,7 @@ class RecommendationCard extends StatelessWidget {
                   alignment: AlignmentDirectional.topStart,
                   child: Pill(
                     label: context.l10n.homeMatchScore(rec.matchScore),
-                    icon: Icons.lightbulb_outline_rounded,
+                    icon: Icons.auto_awesome,
                     background: AppColors.primary,
                     foreground: Colors.white,
                     fontSize: 12,

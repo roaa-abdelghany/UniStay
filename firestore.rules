@@ -1,0 +1,1058 @@
+rules_version = '2';
+
+// Security rules for UniStay. Deploy with: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    // Email verification gates every write that other people can see or that costs the platform.
+    function isVerified() { return signedIn() && request.auth.token.email_verified == true; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    // A list query must ask for at most `most` documents, so that no single request reads without
+    // end: one that names no limit is refused. QueryCaps in the apps holds the same numbers.
+    // Administrators are not held to it; it is checked first, so an app query costs no lookup.
+    function atMost(most) {
+      return request.query.limit != null && request.query.limit <= most;
+    }
+    // Cloud Functions set rateLimits/{uid}.blockedUntil when a caller exceeds a limit.
+    // An administrator suspends an account by creating suspensions/{uid}.
+    // A request may look up at most 10 documents, and exists() and get() of one document count
+    // twice: the rate-limit record is read with get() alone (null when there is none).
+    function notBlocked() {
+      let limit = get(/databases/$(database)/documents/rateLimits/$(request.auth.uid));
+      return !exists(/databases/$(database)/documents/suspensions/$(request.auth.uid))
+        && (limit == null
+          || !('blockedUntil' in limit.data)
+          || limit.data.blockedUntil < request.time);
+    }
+    // A university mail: the domain of a listed university, or a subdomain of it (evilcu.edu.eg is not).
+    function isUniversityEmail() {
+      return isVerified()
+        && request.auth.token.email.lower().matches(
+             '[^@]+@([a-z0-9-]+[.])*(cu[.]edu[.]eg|o6u[.]edu[.]eg|msa[.]edu[.]eg|asu[.]edu[.]eg)');
+    }
+    // The id of a caller's review marker: the SHA-256 of their address in lower case. The app
+    // (reviewer_key.dart) and the backfill script (functions/lib/reviewers.js) compute the same.
+    function reviewerKey() {
+      return hashing.sha256(request.auth.token.email.lower()).toHexString().lower();
+    }
+    // Campus positions, as in the apps' catalog.dart and functions/lib/campus.js: change all three.
+    function campuses() {
+      return {
+        'Cairo University, Giza': latlng.value(30.0277, 31.2101),
+        '6th of October University': latlng.value(29.9770, 30.9480),
+        'MSA University, October': latlng.value(29.9567, 30.9582),
+        'Ain Shams University': latlng.value(30.0770, 31.2850)
+      };
+    }
+    // The visit times the apps offer (catalog.dart), and the value of a move-in request.
+    function timeSlots() {
+      return ['10:00 AM', '11:00 AM', '01:00 PM', '03:00 PM', '05:00 PM', '07:00 PM', 'Move-in'];
+    }
+    // Has that user blocked the caller?
+    function blockedBy(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid)/blocked/$(request.auth.uid));
+    }
+    // Has the caller blocked that user? A block stops contact in both directions.
+    function haveBlocked(uid) {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)/blocked/$(uid));
+    }
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    // While an administrator has switched enforcement on (config/verification), publishing a
+    // listing, booking, messaging and reviewing need an approved verification record. Off until an
+    // administrator turns it on. An account with no record is refused (reading it fails).
+    // One lookup each: a landlord's message already makes eight of the ten.
+    function approvedIfEnforced() {
+      let config = get(/databases/$(database)/documents/config/verification);
+      return config == null || config.data.get('enforced', false) != true
+        || approvalHolds(get(/databases/$(database)/documents/verifications/$(request.auth.uid)).data);
+    }
+    // Approved, and not past the end the approval was given (expiresAt; 0 or none: it has none).
+    // The daily job marks a lapsed one expired; it is refused from its end on, marked or not.
+    function approvalHolds(v) {
+      return v.status == 'approved'
+        && (v.get('expiresAt', 0) == 0 || v.expiresAt > request.time.toMillis());
+    }
+    function userRole(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+    function str(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+    // Today on the Cairo calendar as the number yyyymmdd. The day is taken two hours ahead of UTC:
+    // Cairo is UTC+2 in winter, so this is exact then. In summer Cairo is UTC+3 and the day lags by
+    // an hour after its midnight.
+    function cairoDay() {
+      let today = request.time + duration.value(2, 'h');
+      return today.year() * 10000 + today.month() * 100 + today.day();
+    }
+    // A display name: 1 to 100 characters, and not only spaces.
+    function nameOk(v) {
+      return str(v, 1, 100) && v.trim().size() > 0;
+    }
+    // Client clocks may run up to an hour ahead of the server; a timestamp must be a positive int.
+    function okTime(d) {
+      return d.createdAt is int && d.createdAt > 0
+        && d.createdAt <= request.time.toMillis() + 3600000;
+    }
+    // Listings may be backdated (sample data), so only a future timestamp is refused.
+    function notInFuture(d) {
+      return d.createdAt is int && d.createdAt <= request.time.toMillis() + 3600000;
+    }
+    function starsOk(v) { return v is number && v >= 1 && v <= 5; }
+    function langOk(d) { return !('language' in d) || d.language in ['en', 'ar']; }
+    function contactOk(d) {
+      return (d.get('phone', null) == null || (d.phone is string && d.phone.size() <= 40))
+        && (d.get('avatarUrl', null) == null
+          || (d.avatarUrl is string && d.avatarUrl.size() <= 2000));
+    }
+    // True when the booking pairs the caller (as student or landlord) with `other`.
+    function bookingLinks(bookingId, other) {
+      let b = get(/databases/$(database)/documents/bookings/$(bookingId)).data;
+      return (b.studentId == request.auth.uid && b.landlordId == other)
+        || (b.landlordId == request.auth.uid && b.studentId == other);
+    }
+
+    // The fields of a profile (UserProfile.toMap in the apps). Name, phone, picture, role and
+    // language have their own checks below.
+    function profileKeys() {
+      return ['name', 'email', 'phone', 'role', 'university', 'budget', 'preferredGender', 'preferredType',
+        'avatarUrl', 'favorites', 'recentSearches', 'recentlyViewed', 'pushEnabled', 'language'];
+    }
+    // A list of at most `most` texts, `size` characters together.
+    function textList(v, most, size) { return v is list && v.size() <= most && v.join('').size() <= size; }
+    // Whether each of the fields in `c` is of its kind and within its size in `d`.
+    function profileBounded(d, c) {
+      return (!c.hasAny(['email']) || str(d.get('email', ''), 0, 320))
+        && (!c.hasAny(['university']) || str(d.get('university', ''), 0, 200))
+        && (!c.hasAny(['budget'])
+          || (d.get('budget', 0) is int && d.get('budget', 0) >= 0 && d.get('budget', 0) <= 1000000))
+        && (!c.hasAny(['preferredGender']) || str(d.get('preferredGender', ''), 0, 40))
+        && (!c.hasAny(['preferredType']) || str(d.get('preferredType', ''), 0, 40))
+        && (!c.hasAny(['pushEnabled']) || d.get('pushEnabled', true) is bool)
+        && (!c.hasAny(['favorites']) || textList(d.get('favorites', []), 500, 20000))
+        && (!c.hasAny(['recentSearches']) || textList(d.get('recentSearches', []), 20, 2000))
+        && (!c.hasAny(['recentlyViewed']) || textList(d.get('recentlyViewed', []), 50, 6500));
+    }
+
+    // Admins: a hand-maintained allow-list (created in the Firebase console, never by the app).
+    match /admins/{uid} {
+      allow read: if isMe(uid);
+      allow write: if false;
+    }
+
+    // Platform switches. config/verification {enforced}: whether an approved verification is needed
+    // (see approvedIfEnforced). Every account reads it; only an administrator writes it.
+    match /config/verification {
+      allow get: if signedIn();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['enforced'])
+        && request.resource.data.enforced is bool;
+      allow delete: if false;
+    }
+
+    // Account approval. The account asks with a pending record naming the documents it uploaded
+    // (storage.rules, verification_docs); an administrator decides. Accounts read their own record.
+    match /verifications/{uid} {
+      // A document of this account: one file, directly in its own folder, with a plain name.
+      function ownFile(path) {
+        let parts = path.split('/');
+        return parts.size() == 3 && parts[0] == 'verification_docs' && parts[1] == uid
+          && parts[2].matches('[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}');
+      }
+      // 1 to 4 documents, each checked (rules have no loops).
+      function ownFiles(list) {
+        return list is list && list.size() >= 1 && list.size() <= 4
+          && ownFile(list[0])
+          && (list.size() < 2 || ownFile(list[1]))
+          && (list.size() < 3 || ownFile(list[2]))
+          && (list.size() < 4 || ownFile(list[3]));
+      }
+      // What an account may write about itself: it asks to be checked and decides nothing, so it
+      // cannot carry expiresAt.
+      function submission(d) {
+        return d.keys().hasOnly(
+             ['role', 'status', 'fullName', 'documents', 'note', 'submittedAt', 'reviewedAt', 'reviewedBy'])
+          && d.status == 'pending'
+          && d.note == ''
+          && d.reviewedBy == ''
+          && d.reviewedAt == 0
+          && d.role == get(/databases/$(database)/documents/roles/$(uid)).data.role
+          && d.fullName == get(/databases/$(database)/documents/users/$(uid)).data.name
+          && ownFiles(d.documents)
+          // The queue is worked oldest first, so a submission cannot be backdated.
+          && d.submittedAt is int
+          && d.submittedAt >= request.time.toMillis() - 3600000
+          && d.submittedAt <= request.time.toMillis() + 3600000;
+      }
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if isVerified() && isMe(uid) && notBlocked()
+        && submission(request.resource.data);
+      // Replaced only once an administrator has asked for new documents or turned the account down,
+      // or the approval has expired (which only the functions write).
+      allow update: if isVerified() && isMe(uid) && notBlocked()
+        && resource.data.status in ['resubmit', 'rejected', 'expired']
+        && submission(request.resource.data);
+      // When an approval ends, in milliseconds: absent or 0 for never. An approval cannot be
+      // written already over.
+      function expiryOk(d) {
+        let end = d.get('expiresAt', 0);
+        return end is int && end >= 0
+          && (d.status != 'approved' || end == 0 || end > request.time.toMillis());
+      }
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(
+             ['role', 'status', 'fullName', 'documents', 'note', 'submittedAt', 'reviewedAt', 'reviewedBy',
+              'expiresAt'])
+        && expiryOk(request.resource.data)
+        && request.resource.data.role in ['student', 'landlord']
+        && request.resource.data.status in ['approved', 'resubmit', 'rejected', 'revoked']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && str(request.resource.data.note, 0, 500)
+        // Taking something away must say why.
+        && (request.resource.data.status == 'approved' || request.resource.data.note.trim().size() > 0);
+      allow delete: if false;
+    }
+
+    // Suspensions: administrators only; the account may read why. An admin cannot suspend themselves.
+    match /suspensions/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow create, update: if isAdmin() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['reason', 'adminId', 'createdAt'])
+        && request.resource.data.adminId == request.auth.uid
+        && str(request.resource.data.reason, 1, 500)
+        && request.resource.data.reason.trim().size() > 0
+        && okTime(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Phone numbers and documents used by more than one account (functions/lib/identity.js).
+    // identityKeys holds fingerprints and the accounts that have them: only the functions read and
+    // write it.
+    match /identityKeys/{key} {
+      allow read, write: if false;
+    }
+
+    // The warnings made from those fingerprints: read by administrators, written by the functions.
+    // The account a warning is about does not see it.
+    match /verificationFlags/{uid} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Administrator actions: append-only. Written by the dashboard, so it records what admins do
+    // through it; it is not proof against an admin who writes to the database directly.
+    match /adminLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['adminId', 'action', 'targetId', 'summary', 'createdAt'])
+        && request.resource.data.adminId == request.auth.uid
+        && str(request.resource.data.action, 1, 40)
+        && str(request.resource.data.targetId, 1, 300)
+        && str(request.resource.data.summary, 0, 300)
+        && okTime(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Deleted accounts: written only by Cloud Functions (see onAccountDeleted). While the record
+    // exists, the profile cannot be created again, even by a session still signed in.
+    match /deletedAccounts/{uid} {
+      allow read, write: if false;
+    }
+
+    // Profiles: owner-managed. Role is fixed at creation so nobody can promote themselves.
+    // The profile and its roles/{uid} record are created in one batch, so a deleted profile
+    // cannot be re-created with a different role.
+    match /users/{uid} {
+      allow get, list: if isMe(uid) || isAdmin();
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(profileKeys())
+        && profileBounded(request.resource.data, request.resource.data.keys().toSet())
+        && request.resource.data.role in ['student', 'landlord']
+        && nameOk(request.resource.data.name)
+        && langOk(request.resource.data)
+        && contactOk(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/roles/$(uid))
+        && getAfter(/databases/$(database)/documents/roles/$(uid)).data.role == request.resource.data.role
+        && !exists(/databases/$(database)/documents/deletedAccounts/$(uid));
+      allow update: if isMe(uid)
+        // Only the fields the apps write, each of bounded size; those unchanged are not checked.
+        && changedKeys().hasOnly(profileKeys())
+        && profileBounded(request.resource.data, changedKeys())
+        && request.resource.data.role == resource.data.role
+        && str(request.resource.data.name, 1, 100)
+        // A new name must not be only spaces; an unchanged name is not checked again.
+        && (!changedKeys().hasAny(['name']) || request.resource.data.name.trim().size() > 0)
+        && langOk(request.resource.data)
+        // Checked when they change, so an older profile can still save everything else.
+        && (!changedKeys().hasAny(['phone', 'avatarUrl']) || contactOk(request.resource.data));
+      // The roles record must still exist after the delete (it is never removed by the client).
+      allow delete: if isMe(uid)
+        && existsAfter(/databases/$(database)/documents/roles/$(uid));
+
+      // Inbox. Written ONLY by Cloud Functions (Admin SDK), so clients can only read and mark read.
+      match /notifications/{id} {
+        allow get, delete: if isMe(uid);
+        allow list: if isMe(uid) && atMost(1000);
+        allow update: if isMe(uid) && changedKeys().hasOnly(['read']);
+        allow create: if false;
+      }
+
+      // People this user blocked: neither side can send the other messages or booking requests, and
+      // the functions end the requests still pending between them (onBlockCreated).
+      match /blocked/{other} {
+        allow read, delete: if isMe(uid);
+        allow create, update: if isMe(uid) && other != uid
+          && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+          && str(request.resource.data.name, 0, 100)
+          && notInFuture(request.resource.data);
+      }
+
+      // Push registration tokens. The document id is the FCM token itself.
+      match /devices/{deviceToken} {
+        function validDevice(d) {
+          return d.keys().hasOnly(['token', 'platform', 'updatedAt', 'authTime'])
+            && d.token == deviceToken
+            && str(d.token, 1, 4096)
+            && str(d.platform, 1, 20)
+            && d.updatedAt is int && d.updatedAt > 0
+            // The sign-in that registered the device; the functions compare it with the
+            // account's last revocation.
+            && d.authTime is int && d.authTime == request.auth.token.auth_time;
+        }
+        allow read, delete: if isMe(uid);
+        // Only a verified account registers a device: someone who signs up with another
+        // person's address cannot leave a device behind that would receive that person's
+        // pushes once they take the account over.
+        allow create, update: if isVerified() && isMe(uid) && validDevice(request.resource.data);
+      }
+    }
+
+    // Role record: written once with the profile, read by its owner (the app checks it when a
+    // profile is missing). Never updated or deleted by clients.
+    match /roles/{uid} {
+      allow get: if isMe(uid);
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['role'])
+        && request.resource.data.role in ['student', 'landlord']
+        && existsAfter(/databases/$(database)/documents/users/$(uid))
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == request.resource.data.role;
+      allow update, delete: if false;
+    }
+
+    // Rate-limit state: written only by Cloud Functions. The owner may read it.
+    match /rateLimits/{uid} {
+      allow get: if isMe(uid);
+      allow list, create, update, delete: if false;
+    }
+
+    // Listings: public to signed-in users. Landlords own their listing content.
+    // Students can only move counters, one step at a time, in the same batch as their own
+    // favorites / review / view writes. Admins can feature, mark inspected and fix ratings.
+    match /properties/{id} {
+      // The fields a listing may have (Property.toMap). The administrators' `inspection` mark is
+      // deliberately not one: so an owner can neither create it nor add, change or remove it. Nor is
+      // `hidden` and `landlordVerified`, which only the functions write (lib/visibility.js): no
+      // client, an administrator included, may set or clear them.
+      function listingKeys() {
+        return ['title', 'address', 'area', 'university', 'distanceKm', 'monthlyRent', 'deposit',
+          'additionalCosts', 'type', 'gender', 'furnished', 'rooms', 'availableBeds', 'availability',
+          'featured', 'rating', 'reviewCount', 'views', 'favoritesCount', 'description', 'rules',
+          'amenities', 'photos', 'videoUrl', 'lat', 'lng', 'keywords', 'landlordId', 'landlordName',
+          'landlordPhone', 'landlordAvatarUrl', 'nearbyServices', 'createdAt'];
+      }
+      // Every browsing student downloads these documents, so every field is typed and bounded.
+      // Fields older listings may lack are read with a default. Keep this compact: a request may
+      // evaluate at most 1000 expressions.
+      function text(v, max) { return v is string && v.size() <= max; }
+      // Only a list has join(), and it refuses lists and maps inside, so nothing large can hide.
+      function strings(list, maxTotal) { return list.join('').size() <= maxTotal; }
+      function nearbyItem(list, i) {
+        return i >= list.size()
+          || (list[i].keys().hasOnly(['name', 'type', 'distance'])
+            && list[i].values().join('').size() <= 200);
+      }
+      function nearbyList(list) {
+        return list.size() <= 3
+          && nearbyItem(list, 0) && nearbyItem(list, 1) && nearbyItem(list, 2);
+      }
+      function boundedFields(d) {
+        return text(d.get('area', ''), 200) && text(d.get('additionalCosts', ''), 500)
+          // The short fields share one limit, to stay within the expression budget.
+          && [d.get('university', ''), d.get('type', ''), d.get('gender', ''),
+              d.get('availability', ''), d.get('landlordName', ''), d.get('landlordPhone', '')]
+             .join('').size() <= 400
+          && (d.get('landlordAvatarUrl', null) == null || text(d.landlordAvatarUrl, 2000))
+          && d.get('availableBeds', 0) is int
+          && d.get('furnished', false) is bool
+          && strings(d.photos, 24000) && strings(d.amenities, 1500) && strings(d.rules, 3000)
+          && strings(d.get('keywords', []), 40000)
+          && nearbyList(d.get('nearbyServices', []));
+      }
+      function validListing(d) {
+        return str(d.title, 1, 120)
+          && str(d.address, 1, 200)
+          && d.monthlyRent is int && d.monthlyRent >= 1 && d.monthlyRent <= 1000000
+          && d.deposit is int && d.deposit >= 0 && d.deposit <= 1000000
+          && str(d.description, 0, 3000)
+          && d.photos is list && d.photos.size() <= 12
+          // The apps' search hides a listing with no rooms, so the count is bounded (older
+          // listings may not have the field).
+          && d.get('rooms', 1) is int && d.get('rooms', 1) >= 1 && d.get('rooms', 1) <= 50
+          && d.amenities is list && d.amenities.size() <= 30
+          && d.rules is list && d.rules.size() <= 30
+          && (!('videoUrl' in d) || d.videoUrl == null
+            || (text(d.videoUrl, 2000) && d.videoUrl.matches('^https?://.*')))
+          // Coordinates are optional, but both or neither, and within the globe.
+          && ((d.get('lat', null) == null) == (d.get('lng', null) == null))
+          && (d.get('lat', null) == null || (d.lat is number && d.lat >= -90 && d.lat <= 90))
+          && (d.get('lng', null) == null || (d.lng is number && d.lng >= -180 && d.lng <= 180))
+          && (d.get('keywords', null) == null
+            || (d.keywords is list && d.keywords.size() <= 200))
+          && boundedFields(d);
+      }
+      // distanceKm orders the "nearest to campus" list, so it must be what the pin and the campus
+      // give. The app rounds to 0.1 km on a slightly different sphere, hence the tolerance. Checked
+      // on create and when one of these fields changes, so older listings stay editable otherwise.
+      function positionOk(d) {
+        let known = campuses();
+        let km = latlng.value(d.lat, d.lng).distance(known[d.university]) / 1000;
+        return d.university in known
+          && d.lat is number && d.lng is number
+          && d.distanceKm is number && d.distanceKm >= 0 && d.distanceKm <= 20100
+          && math.abs(d.distanceKm - km) <= 0.1 + km / 100;
+      }
+      function isOwner() {
+        return signedIn() && resource.data.landlordId == request.auth.uid;
+      }
+      // The inspection mark: the day of the visit (not after today) and a short note, both shown to
+      // every signed-in user, and when it was recorded, which tells one mark from the next
+      // (functions/lib/listing.js). Absent once an administrator removes it.
+      function inspectionOk(d) {
+        return !('inspection' in d)
+          || (d.inspection.keys().hasOnly(['date', 'note', 'at'])
+            && d.inspection.date.matches('20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+            && int(d.inspection.date.replace('-', '')) <= cairoDay()
+            && str(d.inspection.note, 1, 200) && d.inspection.note.trim().size() > 0
+            && d.inspection.at is int && d.inspection.at > 0
+            && d.inspection.at <= request.time.toMillis() + 3600000);
+      }
+      // Favorites: the caller's own user doc must add/remove this id in the same batch, the
+      // caller's favorite marker must be created/deleted in that batch, and the counter must move
+      // by exactly that one step.
+      function favoriteMatchesUserWrite() {
+        let before = get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+          .get('favorites', []);
+        let after = getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data
+          .get('favorites', []);
+        let marker = /databases/$(database)/documents/properties/$(id)/favoritedBy/$(request.auth.uid);
+        let delta = request.resource.data.favoritesCount - resource.data.favoritesCount;
+        return changedKeys().hasOnly(['favoritesCount'])
+          && request.resource.data.favoritesCount >= 0
+          && ((!(id in before) && id in after && delta == 1
+                && !exists(marker) && existsAfter(marker))
+            || (id in before && !(id in after) && delta == -1
+                && exists(marker) && !existsAfter(marker)));
+      }
+      // A review is added in the same batch: the review doc must be created at the
+      // deterministic id and the rating must be the correct running average.
+      function reviewAdded() {
+        let path = /databases/$(database)/documents/reviews/$(id + '__' + request.auth.uid);
+        return changedKeys().hasOnly(['rating', 'reviewCount'])
+          && !exists(path) && existsAfter(path)
+          && request.resource.data.reviewCount == resource.data.reviewCount + 1
+          && math.abs(request.resource.data.rating * (resource.data.reviewCount + 1)
+              - (resource.data.rating * resource.data.reviewCount + getAfter(path).data.rating)) < 0.01;
+      }
+      // A view counts once per student: the view marker is created in the same batch as the bump.
+      function viewAdded() {
+        let marker = /databases/$(database)/documents/properties/$(id)/viewedBy/$(request.auth.uid);
+        return changedKeys().hasOnly(['views'])
+          && request.resource.data.views == resource.data.views + 1
+          && !exists(marker) && existsAfter(marker);
+      }
+
+      allow get: if signedIn();
+      allow list: if signedIn() && (atMost(500) || isAdmin());
+      allow create: if isVerified() && notBlocked() && approvedIfEnforced()
+        && userRole(request.auth.uid) == 'landlord'
+        && request.resource.data.landlordId == request.auth.uid
+        && request.resource.data.keys().hasOnly(listingKeys())
+        && validListing(request.resource.data)
+        && positionOk(request.resource.data)
+        // Every signed-in user reads listings: the phone goes in private/contact.
+        && request.resource.data.get('landlordPhone', '') == ''
+        && notInFuture(request.resource.data)
+        && request.resource.data.rating == 0
+        && request.resource.data.reviewCount == 0
+        && request.resource.data.views == 0
+        && request.resource.data.favoritesCount == 0
+        && request.resource.data.featured == false
+        // The id is registered in the same batch, so a deleted listing's id can never be reused.
+        && !exists(/databases/$(database)/documents/propertyIds/$(id))
+        && existsAfter(/databases/$(database)/documents/propertyIds/$(id));
+      allow update: if signedIn() && (
+        // Owner edits listing content (contact, rent, photos ...) but not counters, owner or featured.
+        (isOwner() && isVerified() && notBlocked()
+          && !changedKeys().hasAny(['landlordId', 'rating', 'reviewCount', 'views', 'favoritesCount', 'featured', 'createdAt'])
+          // Only listed fields change; an older listing may still carry others.
+          && changedKeys().hasOnly(listingKeys())
+          && validListing(request.resource.data)
+          // A phone an older listing still carries may only be emptied.
+          && (!changedKeys().hasAny(['landlordPhone']) || request.resource.data.get('landlordPhone', '') == '')
+          && (!changedKeys().hasAny(['distanceKm', 'lat', 'lng', 'university'])
+            || positionOk(request.resource.data)))
+        || (isAdmin() && (changedKeys().hasOnly(['featured'])
+          || changedKeys().hasOnly(['rating', 'reviewCount'])
+          || (changedKeys().hasOnly(['inspection']) && inspectionOk(request.resource.data))))
+        // Any signed-in user may count one view (see viewAdded).
+        || viewAdded()
+        || favoriteMatchesUserWrite()
+        || reviewAdded()
+      );
+      // The registry doc must survive the delete, so the id stays reserved (the app writes it in the
+      // same batch for listings that predate the registry). A listing's reviews go with it, so its
+      // owner may delete it only while it has none; administrators always may.
+      allow delete: if (isAdmin() || (isOwner() && resource.data.get('reviewCount', 0) == 0))
+        && existsAfter(/databases/$(database)/documents/propertyIds/$(id));
+
+      // One marker per student who favorited this listing. Created and deleted only together with
+      // the caller's own favorites change and the matching counter step. Readable only by that student.
+      match /favoritedBy/{uid} {
+        allow read: if isMe(uid);
+        allow create: if isVerified() && isMe(uid)
+          && request.resource.data.size() == 0
+          && !exists(/databases/$(database)/documents/properties/$(id)/favoritedBy/$(uid))
+          && getAfter(/databases/$(database)/documents/properties/$(id)).data.favoritesCount
+             == get(/databases/$(database)/documents/properties/$(id)).data.favoritesCount + 1;
+        allow delete: if isMe(uid)
+          && exists(/databases/$(database)/documents/properties/$(id)/favoritedBy/$(uid))
+          && getAfter(/databases/$(database)/documents/properties/$(id)).data.favoritesCount
+             == get(/databases/$(database)/documents/properties/$(id)).data.favoritesCount - 1;
+        allow update: if false;
+      }
+
+      // One marker per email address that has reviewed this listing, written only together with
+      // that review. It outlives the account, so signing up again with the same address cannot
+      // review the listing twice. Removed with the review by an admin or the rate limiter.
+      match /reviewers/{key} {
+        allow get: if isAdmin() || (isVerified() && key == reviewerKey());
+        allow list, delete: if isAdmin();
+        allow create: if isVerified() && key == reviewerKey()
+          && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid == request.auth.uid
+          && !exists(/databases/$(database)/documents/reviews/$(id + '__' + request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/reviews/$(id + '__' + request.auth.uid));
+        allow update: if false;
+      }
+
+      // One empty marker per student per listing: a view counts once. Written only with the
+      // student's own view bump (see viewAdded); never updated or deleted; readable by that student.
+      match /viewedBy/{uid} {
+        allow read: if isMe(uid);
+        allow create: if isMe(uid)
+          && request.resource.data.size() == 0
+          && !exists(/databases/$(database)/documents/properties/$(id)/viewedBy/$(uid))
+          && getAfter(/databases/$(database)/documents/properties/$(id)).data.views
+             == get(/databases/$(database)/documents/properties/$(id)).data.views + 1;
+        allow update, delete: if false;
+      }
+
+      // The listing's figures by Cairo day (yyyymmdd), written only by Cloud Functions
+      // (lib/daily.js) and removed by them with the listing. Read by its owner, whose query names
+      // landlordId, and by admins.
+      match /dailyStats/{day} {
+        allow get: if signedIn() && (resource.data.landlordId == request.auth.uid || isAdmin());
+        allow list: if signedIn() && (
+          (resource.data.landlordId == request.auth.uid && atMost(400)) || isAdmin());
+        allow write: if false;
+      }
+
+      // The landlord's phone number for this listing: read by its owner, an administrator, and a
+      // student with a stay here (an accepted visit or move-in) whom the landlord has not blocked.
+      // Written by the owner, in the same batch as a new listing (hence getAfter); the functions
+      // remove it with the listing.
+      match /private/contact {
+        allow read: if signedIn() && (
+          (exists(/databases/$(database)/documents/stays/$(id + '__' + request.auth.uid))
+            && !blockedBy(get(/databases/$(database)/documents/properties/$(id)).data.landlordId))
+          || isAdmin()
+          || get(/databases/$(database)/documents/properties/$(id)).data.landlordId == request.auth.uid);
+        allow create, update: if isVerified() && notBlocked()
+          && getAfter(/databases/$(database)/documents/properties/$(id)).data.landlordId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['phone'])
+          && str(request.resource.data.phone, 0, 40);
+      }
+    }
+
+    // Listing registry: one write-once record per listing id, so a deleted listing's id can never
+    // be taken over by someone else. Created with the listing, or by its owner/admin for listings
+    // that predate the registry. Never updated or deleted.
+    match /propertyIds/{id} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['landlordId'])
+        && (
+          (!exists(/databases/$(database)/documents/properties/$(id))
+            && existsAfter(/databases/$(database)/documents/properties/$(id))
+            && getAfter(/databases/$(database)/documents/properties/$(id)).data.landlordId == request.auth.uid
+            && request.resource.data.landlordId == request.auth.uid)
+          || (exists(/databases/$(database)/documents/properties/$(id))
+            && (get(/databases/$(database)/documents/properties/$(id)).data.landlordId == request.auth.uid
+              || isAdmin())
+            && request.resource.data.landlordId
+                 == get(/databases/$(database)/documents/properties/$(id)).data.landlordId)
+        );
+      allow update, delete: if false;
+    }
+
+    // Stays: who has an accepted visit or move-in at a listing, from which day (yyyymmdd), at
+    // stays/{propertyId}__{studentId}. Written only by Cloud Functions (lib/capacity.js); read by
+    // that student, that landlord and admins.
+    match /stays/{id} {
+      allow get: if signedIn() && (
+        resource.data.studentId == request.auth.uid
+        || resource.data.landlordId == request.auth.uid
+        || isAdmin());
+      allow list: if signedIn() && (
+        ((resource.data.studentId == request.auth.uid || resource.data.landlordId == request.auth.uid)
+          && atMost(100))
+        || isAdmin());
+      allow write: if false;
+    }
+
+    // Who has made contact with whom: contacts/{landlordId}__{studentId}, written only by Cloud
+    // Functions (lib/contacts.js) when a student sends a landlord a message or a booking. A listing's
+    // owner may message a student only when it exists. It carries both profile names, which a
+    // message to either of them must use. Read by those two and admins.
+    match /contacts/{id} {
+      allow get: if signedIn() && (
+        resource.data.studentId == request.auth.uid
+        || resource.data.landlordId == request.auth.uid
+        || isAdmin());
+      allow list: if signedIn() && (
+        ((resource.data.studentId == request.auth.uid || resource.data.landlordId == request.auth.uid)
+          && atMost(100))
+        || isAdmin());
+      allow write: if false;
+    }
+
+    // What a landlord may see of a student, studentCards/{uid}: name, picture, university, member
+    // since and whether verified. Written only by Cloud Functions (lib/student-cards.js). Read by
+    // that student, admins, and a landlord the student has made contact with (see contacts) while
+    // neither of the two has blocked the other. One at a time: nobody lists them.
+    match /studentCards/{uid} {
+      allow get: if isMe(uid) || isAdmin()
+        || (signedIn()
+          && exists(/databases/$(database)/documents/contacts/$(request.auth.uid + '__' + uid))
+          && !blockedBy(uid)
+          && !haveBlocked(uid));
+      allow list, write: if false;
+    }
+
+    // Reviews: only from a student whose stay at the listing has begun. One per student and email
+    // address per listing, at the deterministic id, created only together with the listing's counter
+    // bump (see the properties rule) and the address marker (see properties/{id}/reviewers).
+    // Immutable; admins may remove.
+    match /reviews/{reviewId} {
+      allow get: if signedIn();
+      allow list: if signedIn() && (atMost(2000) || isAdmin());
+      allow create: if isVerified() && notBlocked() && approvedIfEnforced()
+        && userRole(request.auth.uid) == 'student'
+        && reviewId == request.resource.data.propertyId + '__' + request.auth.uid
+        // A stay has the same id as the review it allows; without one this read fails.
+        && get(/databases/$(database)/documents/stays/$(reviewId)).data.fromDay <= cairoDay()
+        && request.resource.data.keys().hasOnly(
+             ['propertyId', 'userId', 'userName', 'userAvatarUrl', 'rating', 'categories', 'comment', 'createdAt',
+              'verifiedStudent'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && request.resource.data.verifiedStudent == isUniversityEmail()
+        && (!('userAvatarUrl' in request.resource.data) || request.resource.data.userAvatarUrl == null
+            || str(request.resource.data.userAvatarUrl, 0, 2000))
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && str(request.resource.data.comment, 1, 1000)
+        && okTime(request.resource.data)
+        // Nor in the past: admins review the newest first, so an old date would hide it from them.
+        // (Reviews are written in a transaction, which needs a connection: they are never queued.)
+        && request.resource.data.createdAt >= request.time.toMillis() - 3600000
+        && request.resource.data.categories is map
+        && request.resource.data.categories.keys().size() == 6
+        && request.resource.data.categories.keys().hasOnly(
+             ['security', 'cleanliness', 'electricity', 'water', 'landlord', 'value'])
+        && starsOk(request.resource.data.categories.security)
+        && starsOk(request.resource.data.categories.cleanliness)
+        && starsOk(request.resource.data.categories.electricity)
+        && starsOk(request.resource.data.categories.water)
+        && starsOk(request.resource.data.categories.landlord)
+        && starsOk(request.resource.data.categories.value)
+        && getAfter(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.reviewCount
+             == get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.reviewCount + 1
+        && !exists(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)/reviewers/$(reviewerKey()))
+        && getAfter(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)/reviewers/$(reviewerKey())).data.uid
+             == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Bookings / visits: visible to the two parties and admins.
+    match /bookings/{id} {
+      allow get: if signedIn() && (
+        resource.data.studentId == request.auth.uid
+        || resource.data.landlordId == request.auth.uid
+        || isAdmin());
+      allow list: if signedIn() && (
+        ((resource.data.studentId == request.auth.uid || resource.data.landlordId == request.auth.uid)
+          && atMost(2000))
+        || isAdmin());
+      // What a booking says about its listing, all of which the landlord reads: its owner, title,
+      // rent and first photo ('' when it has none). A listing hidden from students takes no request.
+      function matchesListing(b) {
+        let l = get(/databases/$(database)/documents/properties/$(b.propertyId)).data;
+        let photos = l.get('photos', []);
+        return l.get('hidden', false) != true
+          && b.landlordId == l.landlordId
+          && b.propertyTitle == l.title
+          && b.propertyRent == l.monthlyRent
+          && ((photos.size() > 0 && b.propertyPhoto == photos[0])
+            || (photos.size() == 0 && b.propertyPhoto == ''));
+      }
+      allow create: if isVerified() && notBlocked() && approvedIfEnforced()
+        && request.resource.data.keys().hasOnly([
+             'propertyId', 'propertyTitle', 'propertyPhoto', 'propertyRent', 'studentId', 'studentName',
+             'studentPhone', 'landlordId', 'kind', 'date', 'timeSlot', 'durationMonths', 'roomOption',
+             'notes', 'status', 'createdAt', 'studentVerified', 'updatedBy'])
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.kind in ['visit', 'booking']
+        && request.resource.data.studentVerified == isUniversityEmail()
+        && request.resource.data.updatedBy == request.auth.uid
+        && matchesListing(request.resource.data)
+        // Both ids are used in paths, so they are one segment each.
+        && request.resource.data.propertyId.matches('[^/]{1,128}')
+        && request.resource.data.landlordId.matches('[^/]{1,128}')
+        && request.resource.data.landlordId != request.auth.uid
+        && !blockedBy(request.resource.data.landlordId)
+        && !haveBlocked(request.resource.data.landlordId)
+        // The other party reads these, so they must be the caller's name and, if given, phone.
+        && request.resource.data.studentName
+             == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && str(request.resource.data.propertyTitle, 1, 200)
+        && str(request.resource.data.propertyPhoto, 0, 2000)
+        && request.resource.data.propertyRent is int && request.resource.data.propertyRent >= 0
+        && str(request.resource.data.studentName, 1, 100)
+        && str(request.resource.data.studentPhone, 0, 40)
+        && (request.resource.data.studentPhone == ''
+          || request.resource.data.studentPhone
+               == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('phone', ''))
+        && request.resource.data.timeSlot in timeSlots()
+        && str(request.resource.data.roomOption, 0, 40)
+        && (request.resource.data.durationMonths == null
+          || (request.resource.data.durationMonths is int
+            && request.resource.data.durationMonths >= 1 && request.resource.data.durationMonths <= 24))
+        && str(request.resource.data.notes, 0, 1000)
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && okTime(request.resource.data);
+      // A yyyy-mm-dd string as the number yyyymmdd, compared with today on the Cairo calendar (see
+      // cairoDay). The summer lag only lets a request for the day just ended through; a day still
+      // current in Cairo is never refused.
+      function dayNumber(s) { return int(s[0:4]) * 10000 + int(s[5:7]) * 100 + int(s[8:10]); }
+      function notPast(s) { return dayNumber(s) >= cairoDay(); }
+      // Either party may have blocked the other. Such a block stops every change but a plain cancel.
+      // A landlord may still reject a pending request from a student the landlord blocked.
+      function studentBlockedLandlord() {
+        return exists(/databases/$(database)/documents/users/$(resource.data.studentId)/blocked/$(resource.data.landlordId));
+      }
+      function landlordBlockedStudent() {
+        return exists(/databases/$(database)/documents/users/$(resource.data.landlordId)/blocked/$(resource.data.studentId));
+      }
+      function rejectsBlockedStudent() {
+        return resource.data.landlordId == request.auth.uid
+          && resource.data.status == 'Pending' && request.resource.data.status == 'Rejected';
+      }
+      // Every update records who made it (updatedBy == caller); the functions write 'system'.
+      allow update: if signedIn()
+        && changedKeys().hasOnly(['status', 'date', 'timeSlot', 'updatedBy'])
+        && request.resource.data.updatedBy == request.auth.uid
+        && resource.data.status in ['Pending', 'Accepted']
+        && (!changedKeys().hasAny(['date'])
+          || (request.resource.data.date is string
+            && request.resource.data.date.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
+        && (!changedKeys().hasAny(['timeSlot']) || request.resource.data.timeSlot in timeSlots())
+        // The functions check dates only on create. So once a request is past it can only be
+        // cancelled or rejected (not accepted or revived), and no request can be moved into the past.
+        && (request.resource.data.status in ['Cancelled', 'Rejected']
+          || (notPast(resource.data.date) && notPast(request.resource.data.date)))
+        // A cancel or rejection keeps the date and time slot the request was made for.
+        && (!(request.resource.data.status in ['Cancelled', 'Rejected']) || !changedKeys().hasAny(['date', 'timeSlot']))
+        // Like a new request, an edit needs a verified email and no block. A plain cancel is
+        // always allowed (account deletion uses it).
+        && ((changedKeys().hasOnly(['status', 'updatedBy']) && request.resource.data.status == 'Cancelled')
+          || (isVerified() && notBlocked() && !studentBlockedLandlord()
+            && (!landlordBlockedStudent() || rejectsBlockedStudent())))
+        && (
+          (resource.data.studentId == request.auth.uid
+            && request.resource.data.status in ['Pending', 'Cancelled'])
+          // The landlord answers a request; they never move its date or time slot.
+          || (resource.data.landlordId == request.auth.uid
+            && request.resource.data.status in ['Accepted', 'Rejected', 'Cancelled']
+            && !changedKeys().hasAny(['date', 'timeSlot'])));
+      // Admins can remove abusive requests.
+      allow delete: if isAdmin();
+    }
+
+    // Chat: only the two participants can read; only the sender creates; only the receiver marks read.
+    // One side of every chat must own the listing it is about, and the owner writes only to someone
+    // who made contact first (see contacts).
+    match /messages/{id} {
+      // The title is the listing's, and the caller writes to its owner, or owns it and writes to a
+      // contact of theirs.
+      function aboutListing(m) {
+        let l = get(/databases/$(database)/documents/properties/$(m.propertyId)).data;
+        return m.propertyTitle == l.title
+          && (l.landlordId == m.receiverId
+            || (l.landlordId == request.auth.uid
+              && exists(/databases/$(database)/documents/contacts/$(request.auth.uid + '__' + m.receiverId))));
+      }
+      allow get: if signedIn() && (
+        request.auth.uid in resource.data.participants
+        || resource.data.receiverId == request.auth.uid);
+      allow list: if signedIn() && (
+        request.auth.uid in resource.data.participants
+        || resource.data.receiverId == request.auth.uid)
+        && atMost(2000);
+      allow create: if isVerified() && notBlocked() && approvedIfEnforced()
+        && id.size() <= 128
+        && request.resource.data.keys().hasOnly([
+             'threadId', 'propertyId', 'propertyTitle', 'senderId', 'senderName', 'receiverId',
+             'receiverName', 'participants', 'text', 'createdAt', 'read'])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.receiverId.matches('[^/]{1,128}')
+        && request.resource.data.receiverId != request.auth.uid
+        && !blockedBy(request.resource.data.receiverId)
+        && !haveBlocked(request.resource.data.receiverId)
+        && request.resource.data.participants == [request.auth.uid, request.resource.data.receiverId]
+        && str(request.resource.data.text, 1, 2000)
+        && request.resource.data.read == false
+        && okTime(request.resource.data)
+        // Nor more than a day old: a queued message from long ago would be pushed as if it were new.
+        && request.resource.data.createdAt >= request.time.toMillis() - 86400000
+        && (request.resource.data.threadId
+              == request.resource.data.propertyId + '__' + request.auth.uid + '__' + request.resource.data.receiverId
+            || request.resource.data.threadId
+              == request.resource.data.propertyId + '__' + request.resource.data.receiverId + '__' + request.auth.uid)
+        && request.resource.data.propertyId is string
+        && request.resource.data.propertyId.matches('[^/]{1,128}')
+        && str(request.resource.data.propertyTitle, 0, 200)
+        && str(request.resource.data.senderName, 0, 100)
+        && request.resource.data.senderName
+             == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && str(request.resource.data.receiverName, 0, 100)
+        && request.resource.data.receiverName
+             == get(/databases/$(database)/documents/users/$(request.resource.data.receiverId)).data.name
+        && aboutListing(request.resource.data);
+      allow update: if signedIn()
+        && resource.data.receiverId == request.auth.uid
+        && changedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+      // Admins can remove abusive messages.
+      allow delete: if isAdmin();
+    }
+
+    // A conversation's record, made from its messages and written only by Cloud Functions: names, the
+    // listing, the newest message and each side's unread count (cleared by marking the messages read).
+    // Its two participants read it.
+    match /conversations/{threadId} {
+      allow get: if signedIn() && request.auth.uid in resource.data.participants;
+      allow list: if signedIn() && request.auth.uid in resource.data.participants && atMost(2000);
+    }
+
+    // Listing reports: one per reporter per listing; only admins read or resolve them.
+    // A report must describe the listing it targets (title and landlord come from the listing).
+    match /reports/{reportId} {
+      allow create: if isVerified() && notBlocked()
+        && reportId == request.resource.data.propertyId + '__' + request.auth.uid
+        && request.resource.data.keys().hasOnly(
+             ['propertyId', 'propertyTitle', 'landlordId', 'reporterId', 'reason', 'status', 'createdAt'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && str(request.resource.data.reason, 1, 200)
+        && okTime(request.resource.data)
+        && request.resource.data.propertyTitle
+             == get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.title
+        && request.resource.data.landlordId
+             == get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.landlordId;
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && changedKeys().hasOnly(['status']);
+    }
+
+    // Reports on chat messages, filed by the receiver: the message's text and sender are copied from
+    // the stored message, so an admin sees what was reported. One per reporter per message.
+    match /messageReports/{reportId} {
+      allow create: if isVerified() && notBlocked()
+        && request.resource.data.keys().hasOnly(
+             ['messageId', 'reporterId', 'senderId', 'text', 'reason', 'status', 'createdAt'])
+        && str(request.resource.data.messageId, 1, 128)
+        && request.resource.data.messageId.matches('[^/]{1,128}')
+        && reportId == request.resource.data.messageId + '__' + request.auth.uid
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && str(request.resource.data.reason, 1, 200)
+        && okTime(request.resource.data)
+        // Not long ago either: a queued report from an old session is refused.
+        && request.resource.data.createdAt >= request.time.toMillis() - 3600000
+        && get(/databases/$(database)/documents/messages/$(request.resource.data.messageId)).data.receiverId == request.auth.uid
+        && request.resource.data.senderId
+             == get(/databases/$(database)/documents/messages/$(request.resource.data.messageId)).data.senderId
+        && request.resource.data.text
+             == get(/databases/$(database)/documents/messages/$(request.resource.data.messageId)).data.text;
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && changedKeys().hasOnly(['status']);
+    }
+
+    // Reports on reviews, filed by anyone but the author: the review's listing, author and comment
+    // are copied from the stored review, so an admin sees what was reported. One per reporter per
+    // review. Cloud Functions remove a report with its review or listing.
+    match /reviewReports/{reportId} {
+      allow create: if isVerified() && notBlocked()
+        && request.resource.data.keys().hasOnly(
+             ['reviewId', 'propertyId', 'authorId', 'reporterId', 'text', 'reason', 'status', 'createdAt'])
+        // A review id is a listing id and its author's id, so it is longer than a message id.
+        && str(request.resource.data.reviewId, 1, 300)
+        && request.resource.data.reviewId.matches('[^/]+')
+        && reportId == request.resource.data.reviewId + '__' + request.auth.uid
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && str(request.resource.data.reason, 1, 200)
+        && okTime(request.resource.data)
+        // Not long ago either: a queued report from an old session is refused.
+        && request.resource.data.createdAt >= request.time.toMillis() - 3600000
+        && get(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId)).data.userId != request.auth.uid
+        && request.resource.data.authorId
+             == get(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId)).data.userId
+        && request.resource.data.propertyId
+             == get(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId)).data.propertyId
+        && request.resource.data.text
+             == get(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId)).data.comment;
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && changedKeys().hasOnly(['status']);
+    }
+
+    // Reports on booking and visit requests, filed by either of the request's two parties: its
+    // parties, listing and notes are copied from the stored request, so an admin sees what was
+    // reported even once it is gone. One per reporter per request.
+    match /bookingReports/{reportId} {
+      // Whether the report repeats the stored request, which the caller is a party to.
+      function matchesBooking(r) {
+        let b = get(/databases/$(database)/documents/bookings/$(r.bookingId)).data;
+        return (b.studentId == request.auth.uid || b.landlordId == request.auth.uid)
+          && r.studentId == b.studentId
+          && r.landlordId == b.landlordId
+          && r.propertyId == b.propertyId
+          && r.propertyTitle == b.propertyTitle
+          && r.text == b.get('notes', '');
+      }
+      allow create: if isVerified() && notBlocked()
+        && request.resource.data.keys().hasOnly(['bookingId', 'propertyId', 'propertyTitle', 'studentId',
+             'landlordId', 'reporterId', 'text', 'reason', 'status', 'createdAt'])
+        && str(request.resource.data.bookingId, 1, 128)
+        && request.resource.data.bookingId.matches('[^/]{1,128}')
+        && reportId == request.resource.data.bookingId + '__' + request.auth.uid
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && str(request.resource.data.reason, 1, 200)
+        && okTime(request.resource.data)
+        // Not long ago either: a queued report from an old session is refused.
+        && request.resource.data.createdAt >= request.time.toMillis() - 3600000
+        && matchesBooking(request.resource.data);
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && changedKeys().hasOnly(['status']);
+    }
+
+    // The code that verifies an email address, stored as a hash beside the address it went to, and
+    // when codes were asked for: the Cloud Functions' alone (lib/email-code.js). No client, an
+    // administrator included, reads or writes either.
+    match /emailCodes/{uid} {
+      allow read, write: if false;
+    }
+
+    match /emailCodeLimits/{key} {
+      allow read, write: if false;
+    }
+
+    // Which students a listing's requestsCount has counted: the Cloud Functions' alone
+    // (lib/daily.js).
+    match /listingRequesters/{id} {
+      allow read, write: if false;
+    }
+
+    // A landlord's typical reply time, shown on their listings: written only by Cloud Functions
+    // (lib/reply-times.js), one at a time. The single waits behind it (samples) are theirs alone.
+    // Support: a user's tickets and their conversations, answered by administrators. Suspended and
+    // unverified accounts may write too: they are the ones who need to ask.
+    match /supportTickets/{ticketId} {
+      function ticketData() {
+        return get(/databases/$(database)/documents/supportTickets/$(ticketId)).data;
+      }
+      function ticketAfter() {
+        return getAfter(/databases/$(database)/documents/supportTickets/$(ticketId)).data;
+      }
+      allow get: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if signedIn()
+        && ((resource.data.userId == request.auth.uid && atMost(100)) || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['userId', 'userName', 'role', 'subject', 'category', 'status',
+             'createdAt', 'updatedAt', 'lastMessage', 'fromSupport', 'unread'])
+        && request.resource.data.userId == request.auth.uid
+        && str(request.resource.data.userName, 0, 100)
+        && request.resource.data.role in ['student', 'landlord']
+        && nameOk(request.resource.data.subject.trim()) && str(request.resource.data.subject, 1, 120)
+        && request.resource.data.category in ['chat', 'account', 'booking', 'listing', 'other']
+        && request.resource.data.status == 'open'
+        && request.resource.data.fromSupport == false
+        && request.resource.data.unread == false
+        && okTime(request.resource.data)
+        && request.resource.data.updatedAt == request.resource.data.createdAt
+        && str(request.resource.data.lastMessage, 1, 200);
+      // The owner writes, reads and closes; support answers. Neither changes whose ticket it is.
+      allow update: if signedIn()
+        && changedKeys().hasOnly(['updatedAt', 'lastMessage', 'fromSupport', 'status', 'unread'])
+        && request.resource.data.status in ['open', 'answered', 'closed']
+        && request.resource.data.fromSupport is bool && request.resource.data.unread is bool
+        && request.resource.data.updatedAt is int
+        && str(request.resource.data.lastMessage, 1, 200)
+        && (isAdmin()
+          || (resource.data.userId == request.auth.uid
+            && request.resource.data.unread in [false, resource.data.unread]
+            && request.resource.data.fromSupport in [false, resource.data.fromSupport]
+            && (request.resource.data.status in ['open', 'closed']
+              || request.resource.data.status == resource.data.status)));
+      allow delete: if false;
+
+      match /messages/{id} {
+        allow get: if signedIn() && (ticketData().userId == request.auth.uid || isAdmin());
+        allow list: if signedIn()
+          && ((ticketData().userId == request.auth.uid && atMost(500)) || isAdmin());
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['senderId', 'fromSupport', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && str(request.resource.data.text, 1, 2000) && request.resource.data.text.trim().size() > 0
+          && okTime(request.resource.data)
+          && ((request.resource.data.fromSupport == false && ticketAfter().userId == request.auth.uid)
+            || (request.resource.data.fromSupport == true && isAdmin() && ticketAfter().userId != null));
+        allow update, delete: if false;
+      }
+    }
+
+    match /replyTimes/{landlordId} {
+      allow get: if signedIn();
+      allow list, write: if false;
+    }
+  }
+}

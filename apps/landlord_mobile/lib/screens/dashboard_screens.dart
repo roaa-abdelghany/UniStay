@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -31,11 +33,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await context.services.properties.seedSampleListings(me);
       if (mounted) showToast(context, context.l10n.landlordSamplesPublished);
     } on AppFailure catch (e) {
-      if (mounted)
-        showToast(context, failureText(context.l10n, e), ToastType.error);
+      if (mounted) showToast(context, failureText(context.l10n, e), ToastType.error);
     } catch (_) {
-      if (mounted)
-        showToast(context, context.l10n.landlordSamplesFailed, ToastType.error);
+      if (mounted) showToast(context, context.l10n.landlordSamplesFailed, ToastType.error);
     } finally {
       if (mounted) setState(() => _seeding = false);
     }
@@ -50,20 +50,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final blockedPeople = context.watch<BlockedCubit>();
     final blocked = blockedPeople.ids;
     final today = isoDate(DateTime.now());
-    final shown = waiting.items
-        .where((b) => !blocked.contains(b.studentId) && !b.isExpired(today))
-        .length;
+    final shown =
+        waiting.items.where((b) => !blocked.contains(b.studentId) && !b.isExpired(today)).length;
     // Only a page is loaded, and who is blocked decides what counts.
-    final pending =
-        blockedPeople.state.loading ? '…' : liveCount(shown, waiting);
+    final pending = blockedPeople.state.loading ? '…' : liveCount(shown, waiting);
     final unread = context.watch<NotificationsCubit>().unread;
     final views = props.items.fold<int>(0, (s, x) => s + x.views);
+    final favs = props.items.fold<int>(0, (s, x) => s + x.favoritesCount);
     // The performance card lists the four most viewed (ties: most saved); the totals count every listing.
-    final top = ([...props.items]..sort((a, b) {
+    final top = ([...props.items]
+          ..sort((a, b) {
             final byViews = b.views.compareTo(a.views);
-            return byViews != 0
-                ? byViews
-                : b.favoritesCount.compareTo(a.favoritesCount);
+            return byViews != 0 ? byViews : b.favoritesCount.compareTo(a.favoritesCount);
           }))
         .take(4)
         .toList();
@@ -76,663 +74,176 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _Stat total(IconData icon, String label, int value) =>
         (icon: icon, label: label, value: failed ? null : value, text: '–');
     final exact = int.tryParse(pending);
-    final ar = l.localeName.startsWith('ar');
-    String t(String en, String arabic) => ar ? arabic : en;
-    final bookingsState = context.watch<LandlordBookingsCubit>().state;
-    final requests = [
-      for (final b in bookingsState.items)
-        if (!blocked.contains(b.studentId)) b,
+    final stats = <_Stat>[
+      total(Icons.apartment_rounded, l.landlordStatTotalListings, props.items.length),
+      total(Icons.visibility_outlined, l.landlordStatPropertyViews, views),
+      total(Icons.favorite_border_rounded, l.landlordStatTotalFavorites, favs),
+      (icon: Icons.assignment_outlined, label: l.landlordStatPendingRequests, value: exact, text: pending),
     ];
-    final occupied = props.items
-        .where((x) => x.availability == AvailabilityStatus.fullyBooked)
-        .length;
-    // Students whose move-in the landlord accepted and whose stay has not ended.
-    final seen = <String>{};
-    final tenants = [
-      for (final b in requests)
-        if (b.kind == BookingKind.booking &&
-            b.status == BookingStatus.accepted &&
-            b.endDate.compareTo(today) >= 0 &&
-            seen.add(b.studentId))
-          b,
-    ];
-    // Requests (visits and move-ins) a month, for the last six months.
-    final now = DateTime.now();
-    final months = [
-      for (var i = 5; i >= 0; i--) DateTime(now.year, now.month - i)
-    ];
-    final perMonth = [
-      for (final m in months)
-        requests.where((b) {
-          final d = DateTime.fromMillisecondsSinceEpoch(b.createdAt);
-          return d.year == m.year && d.month == m.month;
-        }).length,
-    ];
-    final accepted = [
-      for (final m in months)
-        requests.where((b) {
-          final d = DateTime.fromMillisecondsSinceEpoch(b.createdAt);
-          return b.status == BookingStatus.accepted &&
-              d.year == m.year &&
-              d.month == m.month;
-        }).length,
-    ];
-    final recent = requests.take(5).toList();
-    final firstName = (me?.name ?? '').trim().split(' ').first;
-
-    Widget sectionTitle(String text,
-            {String? action, VoidCallback? onAction}) =>
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(text,
-                    style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: p.textPrimary)),
-              ),
-              if (action != null)
-                TextButton(
-                  onPressed: onAction,
-                  child: Text(action,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700)),
-                ),
-            ],
-          ),
-        );
 
     return Scaffold(
       backgroundColor: p.background,
       body: ListView(
-        padding: EdgeInsets.fromLTRB(
-            16, MediaQuery.of(context).padding.top + 12, 16, 28),
+        padding: EdgeInsets.zero,
         children: [
-          // The mark of the app, then the owner and the two actions.
-          const Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: UniStayLogo(size: LogoSize.sm),
-          ),
-          const SizedBox(height: 14),
-          Row(
+          Stack(
+            clipBehavior: Clip.none,
             children: [
-              GestureDetector(
-                onTap: () => context.go(SharedRoutes.profile),
-                child: InitialsAvatar(
-                    name: me?.name ?? '', url: me?.avatarUrl, size: 50),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 24, 20, 52),
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    UserText(
-                      t('Hello, $firstName', 'أهلاً، $firstName'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: p.textPrimary),
+                    Row(
+                      children: [
+                        // Shrinks where very large text leaves it no room.
+                        const Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: UniStayLogo(size: LogoSize.sm, inverted: true),
+                          ),
+                        ),
+                        CircleIconBtn(
+                          icon: Icons.notifications_none_rounded,
+                          size: 34,
+                          iconSize: 16,
+                          background: Colors.white.withValues(alpha: 0.15),
+                          foreground: Colors.white,
+                          badge: unread,
+                          tooltip: context.l10n.notificationsTitle,
+                          onPressed: () => context.push(SharedRoutes.notifications),
+                        ),
+                      ],
                     ),
-                    Text(t('Property owner', 'مالك عقار'),
-                        style: TextStyle(fontSize: 13, color: p.textSecondary)),
+                    const SizedBox(height: 16),
+                    Text(context.l10n.landlordDashboardTitle,
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(context.l10n.landlordWelcomeBack(context.inSentence(me?.name ?? '')),
+                        style: const TextStyle(color: Colors.white, fontSize: 14)),
                   ],
                 ),
               ),
-              CircleIconBtn(
-                key: const Key('addPropertyShortcut'),
-                icon: Icons.add_rounded,
-                size: 42,
-                iconSize: 22,
-                background: AppColors.primary,
-                foreground: Colors.white,
-                tooltip: l.landlordAddProperty,
-                onPressed: () => context.push(LandlordRoutes.newProperty),
-              ),
-              const SizedBox(width: 8),
-              CircleIconBtn(
-                icon: Icons.notifications_none_rounded,
-                size: 42,
-                iconSize: 22,
-                background: p.surface,
-                foreground: p.textPrimary,
-                badge: unread,
-                tooltip: l.notificationsTitle,
-                onPressed: () => context.push(SharedRoutes.notifications),
-              ),
             ],
           ),
-          sectionTitle(t('Property summary', 'ملخص العقارات')),
-          // Two to a row, as tall as their content needs: large text makes a label wrap.
-          for (var i = 0; i < 4; i += 2) ...[
-            if (i > 0) const SizedBox(height: 12),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          Transform.translate(
+            offset: const Offset(0, -20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              // Two to a row, as tall as their content needs: large text makes a label wrap.
+              child: Column(
                 children: [
-                  Expanded(
-                    child: [
-                      _StatCard(
-                          stat: total(Icons.apartment_rounded,
-                              l.landlordStatTotalListings, props.items.length)),
-                      _StatCard(
-                        stat: (
-                          icon: Icons.assignment_outlined,
-                          label: l.landlordStatPendingRequests,
-                          value: exact,
-                          text: pending,
-                        ),
-                      ),
-                    ][i ~/ 2],
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: [
-                      _StatCard(
-                        stat: (
-                          icon: Icons.key_rounded,
-                          label: t('Occupied listings', 'عقارات مكتملة'),
-                          value: null,
-                          text:
-                              failed ? '–' : '$occupied/${props.items.length}',
-                        ),
-                      ),
-                      _StatCard(
-                          stat: total(Icons.visibility_outlined,
-                              l.landlordStatPropertyViews, views)),
-                    ][i ~/ 2],
-                  ),
-                ],
-              ),
-            ),
-          ],
-          sectionTitle(t('Requests by month', 'الطلبات حسب الشهر')),
-          SurfaceCard(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: _MonthlyBars(
-                months: months, requests: perMonth, accepted: accepted, ar: ar),
-          ),
-          if (tenants.isNotEmpty) ...[
-            sectionTitle(t('Current tenants', 'المستأجرون الحاليون')),
-            SizedBox(
-              height: 92,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: tenants.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 14),
-                itemBuilder: (_, i) {
-                  final b = tenants[i];
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () =>
-                        context.push(LandlordRoutes.student(b.studentId)),
-                    child: SizedBox(
-                      width: 74,
-                      child: Column(
+                  for (var i = 0; i < stats.length; i += 2) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          InitialsAvatar(name: b.studentName, size: 54),
-                          const SizedBox(height: 6),
-                          UserText(b.studentName.split(' ').first,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.textPrimary)),
+                          Expanded(child: _StatCard(stat: stats[i])),
+                          const SizedBox(width: 12),
+                          Expanded(child: _StatCard(stat: stats[i + 1])),
                         ],
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-          ],
-          sectionTitle(
-            t('Recent activity', 'آخر النشاطات'),
-            action: recent.isEmpty ? null : t('View all', 'عرض الكل'),
-            onAction: () => context.go(LandlordRoutes.requests),
-          ),
-          if (recent.isEmpty)
-            SurfaceCard(
-              shadow: false,
-              padding: const EdgeInsets.all(18),
-              child: Text(
-                t('Visit and move-in requests from students will show up here.',
-                    'طلبات المعاينة والحجز من الطلاب هتظهر هنا.'),
-                style: TextStyle(color: p.textSecondary),
-              ),
-            )
-          else
-            SurfaceCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  for (final (i, b) in recent.indexed) ...[
-                    if (i > 0) Divider(height: 1, color: p.border),
-                    _ActivityRow(booking: b),
                   ],
                 ],
               ),
             ),
-          sectionTitle(
-            t('Your properties', 'عقاراتك'),
-            action: props.items.isEmpty ? null : l.landlordManageAll,
-            onAction: () => context.go(LandlordRoutes.properties),
           ),
-          if (props.loading && props.items.isEmpty)
-            LoadingState(label: l.commonLoadingDots)
-          else if (failed)
-            ErrorState(
-              boxed: false,
-              title: l.landlordPropertiesLoadFailed,
-              retryLabel: l.commonRetry,
-              onRetry: context.read<LandlordPropertiesCubit>().retry,
-            )
-          else if (props.items.isEmpty)
-            SurfaceCard(
-              shadow: false,
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                children: [
-                  Text(l.landlordNoListingsHint,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: p.textSecondary)),
-                  const SizedBox(height: 12),
-                  PrimaryButton(
-                    label: l.landlordAddProperty,
-                    icon: Icons.add_rounded,
-                    fontSize: 14,
-                    onPressed: () => context.push(LandlordRoutes.newProperty),
-                  ),
-                  // Sample data is for development and the emulators only.
-                  if (kDebugMode ||
-                      const bool.fromEnvironment('USE_EMULATORS')) ...[
-                    const SizedBox(height: 12),
-                    SmallButton(
-                      label: _seeding
-                          ? l.commonLoadingDots
-                          : l.landlordLoadSampleListings,
-                      icon: Icons.dataset_outlined,
-                      onPressed: _seeding ? null : _seed,
-                      background: p.primarySoft,
-                      foreground: p.primaryText,
-                    ),
-                  ],
-                ],
-              ),
-            )
-          else
-            SizedBox(
-              height: 196,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: props.items.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (_, i) => _PropertyTile(listing: props.items[i]),
-              ),
-            ),
-          sectionTitle(t('Listing performance', 'أداء العقارات')),
-          SurfaceCard(
-            shadow: false,
-            padding: const EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (top.isEmpty)
-                  Text(l.landlordNoListingsHint,
-                      style: TextStyle(color: p.textSecondary))
-                else
-                  for (final x in top)
-                    _PerformanceRow(listing: x, maxViews: maxViews),
-                if (top.isNotEmpty)
-                  Center(
-                    child: TextButton(
-                      onPressed: () => context.push(LandlordRoutes.analytics),
-                      child: Text(l.analyticsViewAll,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: p.primaryText)),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Requests a month: a bar for all of them, with the accepted ones inside it.
-class _MonthlyBars extends StatelessWidget {
-  const _MonthlyBars(
-      {required this.months,
-      required this.requests,
-      required this.accepted,
-      required this.ar});
-
-  final List<DateTime> months;
-  final List<int> requests;
-  final List<int> accepted;
-  final bool ar;
-
-  static const _en = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec'
-  ];
-  static const _ar = [
-    'يناير',
-    'فبراير',
-    'مارس',
-    'أبريل',
-    'مايو',
-    'يونيو',
-    'يوليو',
-    'أغسطس',
-    'سبتمبر',
-    'أكتوبر',
-    'نوفمبر',
-    'ديسمبر'
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final most = requests.fold<int>(1, (m, x) => x > m ? x : m);
-    const chart = 110.0;
-    return Column(
-      children: [
-        SizedBox(
-          height: chart + 34,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var i = 0; i < months.length; i++)
-                Expanded(
+                PrimaryButton(
+                  label: context.l10n.landlordAddProperty,
+                  icon: Icons.add_rounded,
+                  fontSize: 14,
+                  onPressed: () => context.push(LandlordRoutes.newProperty),
+                ),
+                const SizedBox(height: 12),
+                SurfaceCard(
+                  shadow: false,
+                  padding: const EdgeInsets.all(16),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${requests[i]}',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: p.textSecondary)),
-                      const SizedBox(height: 4),
-                      Stack(
-                        alignment: Alignment.bottomCenter,
-                        children: [
-                          Container(
-                            width: 26,
-                            height: (requests[i] / most * chart)
-                                .clamp(4, chart)
-                                .toDouble(),
-                            decoration: BoxDecoration(
-                              color: AppColors.blue200.withValues(alpha: 0.7),
-                              borderRadius: BorderRadius.circular(8),
+                      EndedRow(
+                        start: Row(
+                          children: [
+                            Icon(Icons.trending_up_rounded, size: 16, color: p.primaryText),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(context.l10n.landlordListingPerformance,
+                                  style:
+                                      TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.textPrimary)),
                             ),
-                          ),
-                          Container(
-                            width: 26,
-                            height: (accepted[i] / most * chart)
-                                .clamp(0, chart)
-                                .toDouble(),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  AppColors.brightBlue,
-                                  AppColors.primary
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
+                        end: TextButton(
+                          onPressed: () => context.go(LandlordRoutes.properties),
+                          child: Text(context.l10n.landlordManageAll,
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        ),
                       ),
-                      const SizedBox(height: 6),
-                      Text((ar ? _ar : _en)[months[i].month - 1],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: p.textMuted)),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _Dot(
-                color: AppColors.blue200,
-                label: ar ? 'كل الطلبات' : 'All requests'),
-            const SizedBox(width: 18),
-            _Dot(color: AppColors.primary, label: ar ? 'المقبولة' : 'Accepted'),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 12, color: context.palette.textSecondary)),
-        ],
-      );
-}
-
-/// One request in the recent activity.
-class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({required this.booking});
-
-  final Booking booking;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final l = context.l10n;
-    final ar = l.localeName.startsWith('ar');
-    final b = booking;
-    final what = b.isVisit
-        ? (ar
-            ? 'طلب معاينة من ${b.studentName}'
-            : 'Visit request from ${b.studentName}')
-        : (ar
-            ? 'طلب حجز من ${b.studentName}'
-            : 'Booking request from ${b.studentName}');
-    final tint = switch (b.status) {
-      BookingStatus.pending => AppColors.amber600,
-      BookingStatus.accepted => AppColors.emerald600,
-      BookingStatus.rejected || BookingStatus.cancelled => AppColors.rose600,
-    };
-    return InkWell(
-      onTap: () => context.go(LandlordRoutes.requests),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                  color: tint.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12)),
-              child: Icon(
-                  b.isVisit
-                      ? Icons.directions_walk_rounded
-                      : Icons.event_available_rounded,
-                  color: tint,
-                  size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  UserText(what,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: p.textPrimary)),
-                  UserText(b.propertyTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: p.textSecondary)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(b.status.localized(l),
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: tint)),
-                if (b.createdAt > 0)
-                  Text(messageTimeText(l, b.createdAt),
-                      style: TextStyle(fontSize: 11, color: p.textMuted)),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A listing as a small card on the dashboard: opens its overview.
-class _PropertyTile extends StatelessWidget {
-  const _PropertyTile({required this.listing});
-
-  final Property listing;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final l = context.l10n;
-    final full = listing.availability == AvailabilityStatus.fullyBooked;
-    return SizedBox(
-      width: 170,
-      child: SurfaceCard(
-        padding: EdgeInsets.zero,
-        onTap: () => context.push(LandlordRoutes.overview(listing.id)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(16)),
-                  child: listing.photos.isEmpty
-                      ? Container(
-                          height: 100,
-                          width: double.infinity,
-                          color: p.primarySoft,
-                          child: Icon(Icons.apartment_rounded,
-                              color: p.primaryText, size: 36),
+                      if (props.error != null && props.items.isNotEmpty)
+                        LoadFailedRow(
+                            message: context.l10n.landlordPropertiesLoadFailed,
+                            onRetry: context.read<LandlordPropertiesCubit>().retry),
+                      const SizedBox(height: 12),
+                      if (props.loading && props.items.isEmpty)
+                        LoadingState(label: context.l10n.commonLoadingDots)
+                      else if (failed)
+                        ErrorState(
+                          boxed: false,
+                          title: context.l10n.landlordPropertiesLoadFailed,
+                          retryLabel: context.l10n.commonRetry,
+                          onRetry: context.read<LandlordPropertiesCubit>().retry,
                         )
-                      : NetImage(
-                          url: listing.photos.first,
-                          width: 170,
-                          height: 100,
-                          radius: 0),
-                ),
-                PositionedDirectional(
-                  top: 8,
-                  start: 8,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: full ? AppColors.rose600 : AppColors.emerald600,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(listing.availability.localized(l),
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700)),
+                      else if (props.items.isEmpty)
+                        Column(
+                          children: [
+                            Text(
+                              context.l10n.landlordNoListingsHint,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 14, color: p.textSecondary),
+                            ),
+                            // Sample data is for development and the emulators only.
+                            if (kDebugMode || const bool.fromEnvironment('USE_EMULATORS')) ...[
+                              const SizedBox(height: 12),
+                              SmallButton(
+                                label: _seeding ? context.l10n.commonLoadingDots : context.l10n.landlordLoadSampleListings,
+                                icon: Icons.auto_awesome,
+                                onPressed: _seeding ? null : _seed,
+                                background: p.primarySoft,
+                                foreground: p.primaryText,
+                              ),
+                            ],
+                          ],
+                        ),
+                      for (final x in top) _PerformanceRow(listing: x, maxViews: maxViews),
+                      if (top.isNotEmpty)
+                        Center(
+                          child: TextButton(
+                            onPressed: () => context.push(LandlordRoutes.analytics),
+                            child: Text(context.l10n.analyticsViewAll,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.primaryText)),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  UserText(listing.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: p.textPrimary)),
-                  const SizedBox(height: 2),
-                  Text(formatEgp(listing.monthlyRent),
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: p.primaryText)),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(Icons.visibility_outlined,
-                          size: 13, color: p.textMuted),
-                      const SizedBox(width: 3),
-                      Text('${listing.views}',
-                          style: TextStyle(fontSize: 11, color: p.textMuted)),
-                      const SizedBox(width: 10),
-                      Icon(Icons.favorite_border_rounded,
-                          size: 13, color: p.textMuted),
-                      const SizedBox(width: 3),
-                      Text('${listing.favoritesCount}',
-                          style: TextStyle(fontSize: 11, color: p.textMuted)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -772,21 +283,16 @@ class _PerformanceRow extends StatelessWidget {
                               child: UserText(listing.title,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: p.textPrimary)),
+                                      fontSize: 14, fontWeight: FontWeight.w600, color: p.textPrimary)),
                             ),
                             // Large numbers wrap rather than push the title off a narrow screen.
                             ConstrainedBox(
-                              constraints:
-                                  BoxConstraints(maxWidth: box.maxWidth * 0.7),
+                              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.7),
                               child: Text(
-                                  context.l10n.landlordViewsFavorites(
-                                      '${listing.views}',
-                                      '${listing.favoritesCount}'),
+                                  context.l10n
+                                      .landlordViewsFavorites('${listing.views}', '${listing.favoritesCount}'),
                                   textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                      fontSize: 14, color: p.textSecondary)),
+                                  style: TextStyle(fontSize: 14, color: p.textSecondary)),
                             ),
                           ],
                         ),
@@ -795,16 +301,13 @@ class _PerformanceRow extends StatelessWidget {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(99),
                         child: LinearProgressIndicator(
-                          value:
-                              (listing.views / maxViews).clamp(0, 1).toDouble(),
+                          value: (listing.views / maxViews).clamp(0, 1).toDouble(),
                           minHeight: 8,
                           backgroundColor: p.chip,
                           color: AppColors.primary,
                         ),
                       ),
-                      HiddenListingMark(
-                          listing: listing,
-                          padding: const EdgeInsets.only(top: 6)),
+                      HiddenListingMark(listing: listing, padding: const EdgeInsets.only(top: 6)),
                     ],
                   ),
                 ),
@@ -831,8 +334,7 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final style = TextStyle(
-        fontSize: 20, fontWeight: FontWeight.w800, color: p.textPrimary);
+    final style = TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.textPrimary);
     final value = stat.value;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 118),
@@ -847,9 +349,7 @@ class _StatCard extends StatelessWidget {
               Container(
                 width: 32,
                 height: 32,
-                decoration: BoxDecoration(
-                    color: p.primarySoft,
-                    borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: p.primarySoft, borderRadius: BorderRadius.circular(12)),
                 child: Icon(stat.icon, size: 16, color: p.primaryText),
               ),
               const SizedBox(height: 8),
@@ -859,10 +359,7 @@ class _StatCard extends StatelessWidget {
               else
                 CountUpText(value: value, format: formatNumber, style: style),
               Text(stat.label,
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: p.textSecondary)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: p.textSecondary)),
             ],
           ),
         ),
@@ -879,21 +376,14 @@ class MyPropertiesScreen extends StatelessWidget {
         ? AvailabilityStatus.available
         : AvailabilityStatus.fullyBooked;
     // An available listing has a free bed: a move-in can only be accepted into one.
-    final beds = next == AvailabilityStatus.available && prop.availableBeds <= 0
-        ? 1
-        : null;
+    final beds = next == AvailabilityStatus.available && prop.availableBeds <= 0 ? 1 : null;
     try {
-      await context.services.actions
-          .setAvailability(prop.landlordId, prop.id, next, availableBeds: beds);
-      if (context.mounted)
-        showToast(context, context.l10n.landlordPropertyUpdated);
+      await context.services.actions.setAvailability(prop.landlordId, prop.id, next, availableBeds: beds);
+      if (context.mounted) showToast(context, context.l10n.landlordPropertyUpdated);
     } on AppFailure catch (e) {
-      if (context.mounted)
-        showToast(context, failureText(context.l10n, e), ToastType.error);
+      if (context.mounted) showToast(context, failureText(context.l10n, e), ToastType.error);
     } catch (_) {
-      if (context.mounted)
-        showToast(
-            context, context.l10n.landlordUpdateListingFailed, ToastType.error);
+      if (context.mounted) showToast(context, context.l10n.landlordUpdateListingFailed, ToastType.error);
     }
   }
 
@@ -926,12 +416,9 @@ class MyPropertiesScreen extends StatelessWidget {
     if (!ok || !context.mounted) return;
     try {
       await context.services.properties.delete(prop);
-      if (context.mounted)
-        showToast(context, context.l10n.landlordListingDeleted, ToastType.info);
+      if (context.mounted) showToast(context, context.l10n.landlordListingDeleted, ToastType.info);
     } catch (_) {
-      if (context.mounted)
-        showToast(
-            context, context.l10n.landlordDeleteListingFailed, ToastType.error);
+      if (context.mounted) showToast(context, context.l10n.landlordDeleteListingFailed, ToastType.error);
     }
   }
 
@@ -953,9 +440,7 @@ class MyPropertiesScreen extends StatelessWidget {
       backgroundColor: p.background,
       appBar: TitleHeader(
         // A list that could not be read has no count.
-        title: failed
-            ? l.landlordMyProperties
-            : l.landlordMyPropertiesTitle('${live.items.length}'),
+        title: failed ? l.landlordMyProperties : l.landlordMyPropertiesTitle('${live.items.length}'),
         trailing: SmallButton(
           label: l.commonAdd,
           icon: Icons.add_rounded,
@@ -981,21 +466,18 @@ class MyPropertiesScreen extends StatelessWidget {
                     if (live.error != null)
                       LoadFailedRow(
                           message: l.landlordPropertiesLoadFailed,
-                          onRetry:
-                              context.read<LandlordPropertiesCubit>().retry),
+                          onRetry: context.read<LandlordPropertiesCubit>().retry),
                     if (live.items.isEmpty)
                       EmptyState(
                         icon: Icons.apartment_rounded,
                         title: l.landlordNoPropertiesTitle,
                         subtitle: l.landlordNoPropertiesSubtitle,
                         actionLabel: l.landlordAddProperty,
-                        onAction: () =>
-                            context.push(LandlordRoutes.newProperty),
+                        onAction: () => context.push(LandlordRoutes.newProperty),
                       ),
                     for (final prop in live.items) ...[
                       _card(context, prop,
-                          requests: liveCount(
-                              requestIds[prop.id]?.length ?? 0, requests)),
+                          requests: liveCount(requestIds[prop.id]?.length ?? 0, requests)),
                       const SizedBox(height: 12),
                     ],
                   ],
@@ -1004,8 +486,7 @@ class MyPropertiesScreen extends StatelessWidget {
   }
 
   /// A listing with its views and requests. Delete sits in the menu, away from the everyday buttons.
-  Widget _card(BuildContext context, Property prop,
-      {required String requests}) {
+  Widget _card(BuildContext context, Property prop, {required String requests}) {
     final p = context.palette;
     final l = context.l10n;
     Widget figure(IconData icon, String text) => Row(
@@ -1013,15 +494,11 @@ class MyPropertiesScreen extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: p.textSecondary),
             const SizedBox(width: 4),
-            Flexible(
-                child: Text(text,
-                    style: TextStyle(fontSize: 14, color: p.textBody))),
+            Flexible(child: Text(text, style: TextStyle(fontSize: 14, color: p.textBody))),
           ],
         );
     return SurfaceCard(
       key: ValueKey('listing-${prop.id}'),
-      // The card opens the listing's overview; its buttons keep their own actions.
-      onTap: () => context.push(LandlordRoutes.overview(prop.id)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1037,31 +514,22 @@ class MyPropertiesScreen extends StatelessWidget {
                     UserText(prop.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: p.textPrimary)),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.textPrimary)),
                     Text(universityLabel(l, prop.university),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: p.textSecondary)),
                     const SizedBox(height: 4),
                     Text(l.priceMonthShort(formatEgp(prop.monthlyRent)),
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: p.primaryText)),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: p.primaryText)),
                     const SizedBox(height: 4),
-                    AvailabilityBadge(
-                        status: prop.availability,
-                        label: prop.availability.localized(l)),
+                    AvailabilityBadge(status: prop.availability, label: prop.availability.localized(l)),
                     if (prop.inspection case final mark?)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: InspectedBadge(label: inspectedText(l, mark)),
                       ),
-                    HiddenListingMark(
-                        listing: prop, padding: const EdgeInsets.only(top: 4)),
+                    HiddenListingMark(listing: prop, padding: const EdgeInsets.only(top: 4)),
                   ],
                 ),
               ),
@@ -1074,12 +542,9 @@ class MyPropertiesScreen extends StatelessWidget {
                     onTap: () => _delete(context, prop),
                     child: Row(
                       children: [
-                        Icon(Icons.delete_outline_rounded,
-                            size: 20, color: p.dangerText),
+                        Icon(Icons.delete_outline_rounded, size: 20, color: p.dangerText),
                         const SizedBox(width: 10),
-                        Flexible(
-                            child: Text(l.commonDelete,
-                                style: TextStyle(color: p.dangerText))),
+                        Flexible(child: Text(l.commonDelete, style: TextStyle(color: p.dangerText))),
                       ],
                     ),
                   ),
@@ -1092,10 +557,8 @@ class MyPropertiesScreen extends StatelessWidget {
             spacing: 16,
             runSpacing: 4,
             children: [
-              figure(Icons.visibility_outlined,
-                  l.landlordCardViews(formatNumber(prop.views))),
-              figure(
-                  Icons.assignment_outlined, l.landlordCardRequests(requests)),
+              figure(Icons.visibility_outlined, l.landlordCardViews(formatNumber(prop.views))),
+              figure(Icons.assignment_outlined, l.landlordCardRequests(requests)),
             ],
           ),
           const SizedBox(height: 8),
@@ -1119,13 +582,417 @@ class MyPropertiesScreen extends StatelessWidget {
               SmallButton(
                 label: l.commonEdit,
                 fontSize: 14,
-                onPressed: () =>
-                    context.push(LandlordRoutes.editProperty(prop.id)),
+                onPressed: () => context.push(LandlordRoutes.editProperty(prop.id)),
                 background: p.primarySoft,
                 foreground: p.primaryText,
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class BookingRequestsScreen extends StatefulWidget {
+  const BookingRequestsScreen({super.key, this.target});
+
+  /// The card to show, asked for when the page opens or while it is open. Booking requests at
+  /// first when none is asked for.
+  final RequestsTarget? target;
+
+  @override
+  State<BookingRequestsScreen> createState() => _BookingRequestsScreenState();
+}
+
+enum _ReqTab { needsAnswer, upcoming, history }
+
+class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
+  BookingKind _kind = BookingKind.booking;
+  _ReqTab _tab = _ReqTab.needsAnswer;
+
+  /// The request a target asked for, followed live: it may be on no loaded page.
+  Booking? _focus;
+  StreamSubscription<Booking?>? _focusSub;
+
+  @override
+  void initState() {
+    super.initState();
+    final target = widget.target;
+    if (target != null) _show(target);
+  }
+
+  @override
+  void didUpdateWidget(covariant BookingRequestsScreen old) {
+    super.didUpdateWidget(old);
+    // The tab stays mounted: only a new request moves it, not a rebuild with the old one.
+    final target = widget.target;
+    if (target != null && !identical(target, old.target)) _show(target);
+  }
+
+  @override
+  void dispose() {
+    _focusSub?.cancel();
+    super.dispose();
+  }
+
+  void _show(RequestsTarget target) {
+    _kind = target.kind;
+    _focusSub?.cancel();
+    _focusSub = null;
+    final focus = _focus = target.focus;
+    if (focus == null) return;
+    final today = isoDate(DateTime.now());
+    _tab = focus.status == BookingStatus.pending && !focus.isExpired(today)
+        ? _ReqTab.needsAnswer
+        : (focus.isUpcoming(today) ? _ReqTab.upcoming : _ReqTab.history);
+    _focusSub = context.services.bookings.watchById(focus.id).listen(
+      (b) {
+        if (mounted) setState(() => _focus = b);
+      },
+      // The copy it opened with stays.
+      onError: (Object _) {},
+    );
+  }
+
+  Future<void> _update(Booking b, BookingStatus status) async {
+    final me = context.read<SessionCubit>().state.profile;
+    if (me == null) return;
+    try {
+      await context.services.actions.updateBookingStatus(me: me, booking: b, status: status);
+      if (mounted) showToast(context, context.l10n.bookingUpdatedTo(status.localized(context.l10n)));
+    } on AppFailure catch (e) {
+      if (mounted) showToast(context, failureText(context.l10n, e), ToastType.error);
+    } catch (_) {
+      if (mounted) showToast(context, context.l10n.landlordRequestUpdateFailed, ToastType.error);
+    }
+  }
+
+  /// Asks first: the student is told the request was cancelled. Either party may cancel (rules).
+  Future<void> _cancel(Booking b) async {
+    final l = context.l10n;
+    final ok = await showConfirmDialog(
+      context,
+      title: l.landlordCancelRequestTitle,
+      message: l.landlordCancelRequestBody,
+      confirmLabel: l.landlordCancelRequestAction,
+      danger: true,
+    );
+    if (ok && mounted) await _update(b, BookingStatus.cancelled);
+  }
+
+  /// Asks first: a rejected request cannot be reopened.
+  Future<void> _reject(Booking b) async {
+    final l = context.l10n;
+    final ok = await showConfirmDialog(
+      context,
+      title: l.landlordRejectRequestTitle,
+      message: l.landlordRejectRequestBody,
+      confirmLabel: l.commonReject,
+      danger: true,
+    );
+    if (ok && mounted) await _update(b, BookingStatus.rejected);
+  }
+
+  void _chat(Booking b) {
+    final me = context.read<SessionCubit>().state.profile;
+    if (me == null) return;
+    context.push(
+      SharedRoutes.chat,
+      extra: ChatArgs(
+        threadId: ChatMessage.threadIdFor(b.propertyId, me.id, b.studentId),
+        propertyId: b.propertyId,
+        propertyTitle: b.propertyTitle,
+        peerId: b.studentId,
+        // Empty for a deleted student: the chat then offers no reply.
+        peerName: b.studentName,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = context.l10n;
+    // The requests waiting for an answer have their own pages; the others are among the newest requests.
+    final all = context.watch<LandlordBookingsCubit>().state;
+    final waiting = context.watch<LandlordPendingCubit>().state;
+    final blockedPeople = context.watch<BlockedCubit>();
+    final blocked = blockedPeople.ids;
+    final today = isoDate(DateTime.now());
+    bool needsAnswer(Booking b) => b.status == BookingStatus.pending && !b.isExpired(today);
+
+    final byId = {for (final b in all.items) b.id: b};
+    for (final b in waiting.items) {
+      byId.putIfAbsent(b.id, () => b);
+    }
+    final focus = _focus;
+    if (focus != null) byId.putIfAbsent(focus.id, () => focus);
+    // A blocked student's requests are closed, except accepted ones the landlord can still cancel.
+    final loaded = byId.values
+        .where((b) => !blocked.contains(b.studentId) || b.status == BookingStatus.accepted)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    ({String waiting, String total}) countsOf(BookingKind kind) {
+      // Who is blocked decides what counts.
+      if (blockedPeople.state.loading) return (waiting: '…', total: '…');
+      final ofKind = loaded.where((b) => b.kind == kind);
+      return (
+        waiting: liveCount(ofKind.where(needsAnswer).length, waiting, also: all),
+        total: liveCount(ofKind.length, all),
+      );
+    }
+
+    final reqs = loaded.where((b) {
+      if (b.kind != _kind) return false;
+      return switch (_tab) {
+        _ReqTab.needsAnswer => needsAnswer(b),
+        // What still needs an answer has its own tab.
+        _ReqTab.upcoming => b.status == BookingStatus.accepted && b.isUpcoming(today),
+        _ReqTab.history => !b.isUpcoming(today),
+      };
+    }).toList();
+    // The request asked for comes first.
+    final at = reqs.indexWhere((b) => b.id == focus?.id);
+    if (at > 0) reqs.insert(0, reqs.removeAt(at));
+
+    // The list this tab reads further pages of, and whether the tab already has everything it can show.
+    final forAnswers = _tab == _ReqTab.needsAnswer;
+    final source = forAnswers ? waiting : all;
+    final complete = all.isComplete || (forAnswers && waiting.isComplete);
+    final failed = !complete && source.error != null;
+    void retry() {
+      context.read<LandlordBookingsCubit>().retry();
+      context.read<LandlordPendingCubit>().retry();
+    }
+
+    final labels = {
+      _ReqTab.needsAnswer: l.requestsNeedsAnswer,
+      _ReqTab.upcoming: l.bookingsUpcoming,
+      _ReqTab.history: l.bookingsHistory,
+    };
+
+    return Scaffold(
+      backgroundColor: p.background,
+      appBar: TitleHeader(title: l.landlordRequestsTitle),
+      body: RequestsView(
+        header: [
+          RequestKindCards(selected: _kind, onSelected: (k) => setState(() => _kind = k), countsOf: countsOf),
+          const SizedBox(height: 12),
+          SegmentedTabs<_ReqTab>(
+            value: _tab,
+            options: _ReqTab.values,
+            labelOf: (t) => labels[t]!,
+            onChanged: (t) => setState(() => _tab = t),
+            height: 34,
+          ),
+        ],
+        view: (_kind, _tab),
+        footer: [
+          if (!complete && source.hasMore)
+            LoadMoreButton(
+              onPressed: forAnswers
+                  ? context.read<LandlordPendingCubit>().loadMore
+                  : context.read<LandlordBookingsCubit>().loadMore,
+            )
+          else if (!complete && source.loading && reqs.isNotEmpty)
+            const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
+          const BlockedPeopleRow(),
+        ],
+        children: [
+          if (failed && reqs.isNotEmpty) LoadFailedRow(message: l.requestsLoadFailed, onRetry: retry),
+          if (failed && reqs.isEmpty)
+            ErrorState(title: l.requestsLoadFailed, retryLabel: l.commonRetry, onRetry: retry),
+          if (reqs.isEmpty && !complete && source.loading)
+            LoadingState(label: l.commonLoadingDots)
+          else if (reqs.isEmpty && !failed)
+            EmptyState(
+              icon: Icons.assignment_outlined,
+              // With pages still unread, nothing here does not mean there is nothing.
+              title: complete ? l.landlordNoRequestsInView : l.requestsNoneLoadedYet,
+            ),
+          for (final b in reqs)
+            Padding(
+              key: ValueKey(b.id),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: b.id == focus?.id ? RequestHighlight(child: _card(b, today)) : _card(b, today),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The student's name (and phone, when the request carries one). It opens their profile, unless
+  /// their account is deleted or the landlord blocked them.
+  Widget _studentLine(Booking b) {
+    final p = context.palette;
+    final l = context.l10n;
+    final opens = b.studentId.isNotEmpty &&
+        b.studentName.trim().isNotEmpty &&
+        !context.read<BlockedCubit>().ids.contains(b.studentId);
+    final line = Text.rich(
+      TextSpan(
+        style: TextStyle(fontSize: 14, color: p.textSecondary),
+        children: [
+          TextSpan(text: l.landlordStudentPrefix),
+          TextSpan(
+              text: context.inSentence(personNameText(l, b.studentName)),
+              style: TextStyle(fontWeight: FontWeight.w700, color: opens ? p.primaryText : null)),
+          if (b.studentPhone.isNotEmpty) TextSpan(text: ' (${context.inSentence(b.studentPhone)})'),
+        ],
+      ),
+    );
+    if (!opens) return line;
+    return Tooltip(
+      message: l.studentProfileOpen,
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => context.push(LandlordRoutes.student(b.studentId)),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: line),
+                // Mirrors itself in right-to-left layouts.
+                Icon(Icons.chevron_right_rounded, size: 18, color: p.primaryText),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _card(Booking b, String today) {
+    final p = context.palette;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text((b.isVisit ? context.l10n.landlordVisitRequest : context.l10n.landlordBookingRequest).toUpperCase(),
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700, color: p.primaryText)),
+                    UserText(b.propertyTitle,
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700, color: p.textPrimary)),
+                    const SizedBox(height: 2),
+                    _studentLine(b),
+                    if (b.studentVerified) ...[
+                      const SizedBox(height: 4),
+                      Pill(
+                        label: context.l10n.profileVerifiedStudent,
+                        icon: Icons.verified_rounded,
+                        background: p.primarySoft,
+                        foreground: p.primaryText,
+                      ),
+                    ],
+                    const SizedBox(height: 2),
+                    BookingWhenLine(booking: b),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // A third of the screen at most, so that a long status wraps.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.32),
+                child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  BookingStatusBadge(
+                      status: b.status,
+                      expired: b.isExpired(today),
+                      label: b.isExpired(today)
+                          ? context.l10n.bookingStatusExpired
+                          : b.status.localized(context.l10n)),
+                  const SizedBox(height: 6),
+                  // Away from the answer buttons, which need the card's width.
+                  if (b.studentId.isNotEmpty)
+                    CircleIconBtn(
+                      icon: Icons.block_rounded,
+                      tooltip: context.l10n.blockAction,
+                      size: 32,
+                      iconSize: 16,
+                      foreground: p.textSecondary,
+                      onPressed: () => confirmBlock(context,
+                          userId: b.studentId, name: b.studentName),
+                    ),
+                ],
+                ),
+              ),
+            ],
+          ),
+          if (b.notes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: p.surfaceMuted, borderRadius: BorderRadius.circular(12)),
+              child: UserText('"${b.notes}"', style: TextStyle(fontSize: 14, color: p.textBody)),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (b.status == BookingStatus.pending) ...[
+                // A past request can only be rejected: the rules refuse accepting it.
+                if (!b.isExpired(today)) ...[
+                  Expanded(
+                    child: SmallButton(
+                      label: context.l10n.commonAccept,
+                      expand: true,
+                      onPressed: () => _update(b, BookingStatus.accepted),
+                      background: AppColors.emerald700,
+                      foreground: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: SmallButton(
+                    label: context.l10n.commonReject,
+                    expand: true,
+                    onPressed: () => _reject(b),
+                    background: p.dangerSoft,
+                    foreground: p.dangerText,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.3),
+                child: SmallButton(
+                  label: context.l10n.commonChat,
+                  onPressed: () => _chat(b),
+                  background: Colors.transparent,
+                  foreground: p.primaryText,
+                  border: p.primaryText,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+              ),
+            ],
+          ),
+          if (b.status == BookingStatus.pending || b.status == BookingStatus.accepted)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: () => _cancel(b),
+                child: Text(context.l10n.landlordCancelRequestAction,
+                    style: TextStyle(color: p.dangerText)),
+              ),
+            ),
+          RequestActions(booking: b),
         ],
       ),
     );

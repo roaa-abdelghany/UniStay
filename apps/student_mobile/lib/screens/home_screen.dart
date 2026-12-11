@@ -89,8 +89,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final feed = context.watch<HomeFeedCubit>().state;
-    // The filters set in the app: the recommendations are ranked by how much of them each listing meets.
-    final filters = context.watch<SearchCubit>().state.filters;
     final me = context.watch<SessionCubit>().state.profile;
     final bookings = context.watch<StudentBookingsCubit>().state.items;
     // Everything on the page follows the university the feed was loaded for.
@@ -127,8 +125,6 @@ class _HomeScreenState extends State<HomeScreen> {
         history: feed.history,
         requested: {for (final b in bookings) b.propertyId},
         learned: _learned,
-        filters: filters,
-        filterCampus: me?.university,
       ))
         rec.propertyId: rec,
     };
@@ -565,30 +561,43 @@ class UniversityPill extends StatelessWidget {
           Icon(Icons.location_on_outlined, size: 14, color: c),
           const SizedBox(width: 4),
           Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: () async {
-                final u = await pickUniversity(context, selected: value, includeAll: true);
-                if (u != null) onChanged(u);
-              },
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          universityLabel(context.l10n, value),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: value,
+                isExpanded: true,
+                // The button and the menu's rows are as tall as their text needs.
+                itemHeight: null,
+                dropdownColor: p.surface,
+                borderRadius: BorderRadius.circular(12),
+                icon: Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: c),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c),
+                items: [
+                  for (final u in Catalog.universities)
+                    DropdownMenuItem(value: u, child: Text(universityLabel(context.l10n, u))),
+                ],
+                // The pill shows the chosen name, on a second line where one is not enough. The others
+                // take no room: the button is as large as the largest of these.
+                selectedItemBuilder: (context) => [
+                  for (final u in Catalog.universities)
+                    if (u != value)
+                      const SizedBox.shrink()
+                    else
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          heightFactor: 1,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Text(universityLabel(context.l10n, u),
+                                maxLines: 2, overflow: TextOverflow.ellipsis),
+                          ),
                         ),
                       ),
-                    ),
-                    Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: c),
-                  ],
-                ),
+                ],
+                onChanged: (u) {
+                  if (u != null) onChanged(u);
+                },
               ),
             ),
           ),

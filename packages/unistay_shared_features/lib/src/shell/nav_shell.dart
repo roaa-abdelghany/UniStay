@@ -14,8 +14,7 @@ import '../widgets/verification_banner.dart';
 import 'app_root.dart';
 
 class NavItem {
-  const NavItem(
-      {required this.icon, required this.label, this.badge, this.change});
+  const NavItem({required this.icon, required this.label, this.badge, this.change});
   final IconData icon;
 
   /// Another icon and label for as long as it gives them, for a tab whose page changes.
@@ -30,8 +29,7 @@ class NavItem {
 
 /// The frame of the tabs: a bottom navigation bar, or on a wide window a rail at the side.
 class NavShell extends StatelessWidget {
-  const NavShell(
-      {super.key, required this.navigationShell, required this.items});
+  const NavShell({super.key, required this.navigationShell, required this.items});
 
   final StatefulNavigationShell navigationShell;
   final List<NavItem> items;
@@ -39,24 +37,21 @@ class NavShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final needsApproval =
-        context.watch<VerificationCubit?>()?.state.blocked ?? false;
+    final needsApproval = context.watch<VerificationCubit?>()?.state.blocked ?? false;
     final wide = MediaQuery.sizeOf(context).width >= AppLayout.wideBreakpoint;
     final buttons = [
       for (var i = 0; i < items.length; i++)
         _NavButton(
           item: items[i],
           active: navigationShell.currentIndex == i,
-          onTap: () => navigationShell.goBranch(i,
-              initialLocation: i == navigationShell.currentIndex),
+          onTap: () => navigationShell.goBranch(i, initialLocation: i == navigationShell.currentIndex),
         ),
     ];
     final page = Column(
       children: [
         const VerificationBanner(),
         // Under the email banner while that shows; otherwise it is the first thing on screen.
-        ApprovalBanner(
-            atTop: needsApproval && context.services.auth.isEmailVerified),
+        ApprovalBanner(atTop: needsApproval && context.services.auth.isEmailVerified),
         Expanded(
           // A boundary of its own, so that the tab's pages do not hide the banners from screen
           // readers.
@@ -68,9 +63,7 @@ class NavShell extends StatelessWidget {
                 context: body,
                 removeTop: needsApproval,
                 child: _ForegroundPushToasts(
-                  child: _TabFade(
-                      index: navigationShell.currentIndex,
-                      child: navigationShell),
+                  child: _TabFade(index: navigationShell.currentIndex, child: navigationShell),
                 ),
               ),
             ),
@@ -78,66 +71,45 @@ class NavShell extends StatelessWidget {
         ),
       ],
     );
-    // The back gesture or button: inside a tab it goes back a page; on another tab it goes to the first tab (Home)
-    // instead of closing the app. Only Home lets the app close.
-    return PopScope(
-      canPop: navigationShell.currentIndex == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        final router = GoRouter.of(context);
-        if (router.canPop()) {
-          router.pop();
-        } else {
-          navigationShell.goBranch(0);
-        }
-      },
-      child: Scaffold(
-        body: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (wide) _SideRail(children: buttons),
-            // Keyed, so the tabs keep their state when the window is resized.
-            Expanded(
-              key: const ValueKey('tabs'),
-              // A boundary of its own: the tab's pages would otherwise hide the rail, painted before
-              // them, from screen readers.
-              child: Semantics(
-                container: true,
-                child: Builder(
-                  builder: (body) {
-                    if (!wide) return page;
-                    // The rail keeps clear of the screen's start edge, so the tabs need not.
-                    final rtl = Directionality.of(body) == TextDirection.rtl;
-                    return MediaQuery.removePadding(
-                        context: body,
-                        removeLeft: !rtl,
-                        removeRight: rtl,
-                        child: page);
-                  },
+    return Scaffold(
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (wide) _SideRail(children: buttons),
+          // Keyed, so the tabs keep their state when the window is resized.
+          Expanded(
+            key: const ValueKey('tabs'),
+            // A boundary of its own: the tab's pages would otherwise hide the rail, painted before
+            // them, from screen readers.
+            child: Semantics(
+              container: true,
+              child: Builder(
+                builder: (body) {
+                  if (!wide) return page;
+                  // The rail keeps clear of the screen's start edge, so the tabs need not.
+                  final rtl = Directionality.of(body) == TextDirection.rtl;
+                  return MediaQuery.removePadding(context: body, removeLeft: !rtl, removeRight: rtl, child: page);
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: wide
+          ? null
+          : Container(
+              decoration: BoxDecoration(
+                color: p.surface,
+                border: Border(top: BorderSide(color: p.border)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Row(children: [for (final button in buttons) Expanded(child: button)]),
                 ),
               ),
             ),
-          ],
-        ),
-        bottomNavigationBar: wide
-            ? null
-            : Container(
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  border: Border(top: BorderSide(color: p.border)),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Row(children: [
-                      for (final button in buttons) Expanded(child: button)
-                    ]),
-                  ),
-                ),
-              ),
-      ),
     );
   }
 }
@@ -164,9 +136,7 @@ class _SideRail extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final child in children)
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 8), child: child),
+              for (final child in children) Padding(padding: const EdgeInsets.only(bottom: 8), child: child),
             ],
           ),
         ),
@@ -186,12 +156,10 @@ class _TabFade extends StatefulWidget {
   State<_TabFade> createState() => _TabFadeState();
 }
 
-class _TabFadeState extends State<_TabFade>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 200), value: 1);
-  late final _opacity =
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
+  late final _controller =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 200), value: 1);
+  late final _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
 
   @override
   void didUpdateWidget(covariant _TabFade old) {
@@ -212,8 +180,7 @@ class _TabFadeState extends State<_TabFade>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      FadeTransition(opacity: _opacity, child: widget.child);
+  Widget build(BuildContext context) => FadeTransition(opacity: _opacity, child: widget.child);
 }
 
 /// Shows push messages that arrive while the app is open as a toast.
@@ -240,13 +207,8 @@ class _ForegroundPushToastsState extends State<_ForegroundPushToasts> {
       final target = m.target;
       // Taken now: the toast may be tapped after the shell has been covered or left.
       final router = target == null ? null : GoRouter.of(context);
-      showToast(
-          context,
-          message,
-          ToastType.info,
-          target == null
-              ? null
-              : () => openPush(router!, target, signedIn: true));
+      showToast(context, message, ToastType.info,
+          target == null ? null : () => openPush(router!, target, signedIn: true));
     }, onError: (_) {});
   }
 
@@ -261,8 +223,7 @@ class _ForegroundPushToastsState extends State<_ForegroundPushToasts> {
 }
 
 class _NavButton extends StatelessWidget {
-  const _NavButton(
-      {required this.item, required this.active, required this.onTap});
+  const _NavButton({required this.item, required this.active, required this.onTap});
   final NavItem item;
   final bool active;
   final VoidCallback onTap;
@@ -289,11 +250,9 @@ class _NavButton extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Icon(changed?.icon ?? item.icon,
-                      size: 22, color: color, weight: active ? 700 : 400),
+                  Icon(changed?.icon ?? item.icon, size: 22, color: color, weight: active ? 700 : 400),
                   if (badge > 0)
-                    PositionedDirectional(
-                        top: -8, end: -12, child: CountBadge(count: badge)),
+                    PositionedDirectional(top: -8, end: -12, child: CountBadge(count: badge)),
                 ],
               ),
               const SizedBox(height: 4),
@@ -305,8 +264,7 @@ class _NavButton extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600, color: color),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
                 ),
               ),
             ],
