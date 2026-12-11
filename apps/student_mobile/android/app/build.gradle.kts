@@ -64,6 +64,14 @@ android {
     }
 }
 
+// A Play Store bundle must never be signed with the debug key. `flutter run --release` and
+// `assembleRelease` still fall back to it for local testing.
+gradle.taskGraph.whenReady {
+    if (!keystorePropertiesFile.exists() && allTasks.any { it.name.contains("bundleRelease") }) {
+        throw GradleException("android/key.properties is missing: refusing to build a release bundle signed with the debug key.")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

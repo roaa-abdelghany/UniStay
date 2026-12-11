@@ -13,8 +13,8 @@
 | 7. Builds | a build that does not compile | web builds of the three apps; Android debug and unsigned iOS debug builds of the two mobile apps (in CI) | `flutter build web` in each app folder; see `.github/workflows/ci.yml` for the others |
 | 8. End to end | flows that only break against a real backend | apps run against local emulators, never the live project | see below |
 
-`.github/workflows/ci.yml` runs layers 1–7 on every push and pull request. It has never run: the repository has no
-remote yet.
+`.github/workflows/ci.yml` runs layers 1–7 on every push and pull request. It first ran on GitHub in December 2026 (the
+repository had no remote before).
 
 ## Security rule guarantees (layer 5)
 

@@ -48,7 +48,7 @@ jobs:
             (cd "$app" && flutter build web)
           done
 
-  # The two mobile jobs have never run (the repository has no remote), and neither build has been tried elsewhere.
+  # The mobile builds first ran on GitHub in December 2026; check the latest run before a release.
   android:
     name: Android debug build (${{ matrix.app }})
     runs-on: ubuntu-latest
