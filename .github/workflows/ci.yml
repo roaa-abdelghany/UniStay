@@ -123,5 +123,7 @@ jobs:
           npm ci
           npm test
       - name: Functions integration tests
-        working-directory: rules-tests
-        run: npm run test:functions
+        # The tests call the Functions emulator on port 15101, which this script starts.
+        run: |
+          (cd rules-tests && npm ci)
+          bash docs/implementation/test-firebase.sh functions
