@@ -10,7 +10,7 @@ students and landlords, a separate landlord app, and a web dashboard for adminis
 Working version on Firebase (Auth, Firestore, Storage, Cloud Functions), tested on local emulators only; nothing is
 deployed. Domain tests: 285 passing. The next stage is a move to Oracle Cloud (PostgreSQL + Redis + an API) with
 Cloudinary for photos; the plan is kept in `docs/` as it is written. Run it locally with the emulators:
-[`docs/TESTING.md`](docs/TESTING.md) (layer 8) and "Running against local emulators" below.
+[`docs/TESTING.md`](docs/TESTING.md) (layer 8) and "Running against local emulators" below. Production plans: [`docs/plans/`](docs/plans/README.md).
 
 ## Workspace
 
