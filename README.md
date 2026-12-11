@@ -25,6 +25,42 @@ Captured from the web builds running on the local Firebase emulators with the de
 
 <table><tr><td align="center"><img src="docs/screenshots/12-admin-overview.png" width="430"><br><sub>Admin overview</sub></td><td align="center"><img src="docs/screenshots/13-admin-verifications.png" width="430"><br><sub>Verification queue</sub></td></tr><tr><td align="center"><img src="docs/screenshots/14-admin-listings.png" width="430"><br><sub>Listings moderation</sub></td><td align="center"><img src="docs/screenshots/15-admin-reports.png" width="430"><br><sub>Reports</sub></td></tr></table>
 
+## Vision
+
+Every university student in Egypt should be able to find a safe, fairly priced place to live near campus in minutes,
+in Arabic or English, without chasing social media groups or paying a broker. Every landlord should reach verified
+students and build a reputation that follows their listings.
+
+We build trust first: verified landlords and students, inspected listings, reviews only from real stays, private
+contact details, and fast moderation. Growth follows trust, one campus at a time.
+
+## Roadmap
+
+| Stage | What we build | Status |
+| --- | --- | --- |
+| **Now** | Marketplace on Firebase: listings, search and map, bookings and visits, chat, reviews, verification, admin dashboard, My Room (roommate home) | Built and tested locally, not deployed |
+| **Phase 0: stabilise** | Green CI, signed release builds only, data inventory, Dependabot | In progress |
+| **Phase 1: foundation** | Oracle Cloud servers, NestJS API, PostgreSQL and Redis, backups and monitoring | Planned |
+| **Phase 2: identity and data** | Own sign-in (JWT), listings and search on PostgreSQL, photos on Cloudinary | Planned |
+| **Phase 3: transactions** | Bookings, chat over WebSocket, reviews, verification, notifications and the admin API | Planned |
+| **Phase 4: apps on the new backend** | Flutter apps and admin dashboard moved off Firebase, real-device testing | Planned |
+| **Phase 5: hardening and beta** | Security review (OWASP ASVS L2), load tests, closed beta at one university | Planned |
+| **v1.0** | Public launch of the core marketplace | About 12 weeks of work |
+| **v1.1** | Featured listings for landlords, referral codes, saved-search alerts, public web listing pages | Next |
+| **v1.2** | My Room on the new backend, landlord response badge, neighbourhood guides | Later |
+| **v2.0** | Roommate matching, in-app payments for deposits and rent, e-signature for tenancy agreements | Later |
+
+What we want to build next, in order of value:
+
+1. **Move to our own backend** (Oracle, PostgreSQL, Redis, Cloudinary) so costs stay low and we are not tied to one vendor.
+2. **Launch at one university** with 100 to 200 seeded, verified listings, then open the next campus.
+3. **Landlord revenue:** free for students; landlords pay for featured listings and a verified badge.
+4. **Safety features:** photo moderation, duplicate listing detection, scam warnings in chat, saved-search alerts.
+5. **Roommate matching and payments,** once the marketplace is stable and the legal setup is ready.
+
+The full plans are in [`docs/plans/`](docs/plans/README.md): the analysis of critical features and gaps, the production
+implementation plan, enhancements and new features, the security and test plan, and costs and barriers to entry.
+
 ## Workspace
 
 - `apps/student_mobile` — the main app, **UniStay**, for students and landlords: sign up as either, and each
