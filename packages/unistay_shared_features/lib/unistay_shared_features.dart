@@ -1,0 +1,35 @@
+/// Screens, state and app scaffolding shared by the student and landlord apps.
+library;
+
+export 'src/action/action_link.dart';
+export 'src/action/action_link_page.dart';
+export 'src/action/firebase_not_set_up_app.dart';
+export 'src/screens/auth_screen.dart';
+export 'src/screens/blocked_people_screen.dart';
+export 'src/screens/email_code_screen.dart';
+export 'src/screens/messages_screen.dart';
+export 'src/screens/notifications_screen.dart';
+export 'src/screens/open_push_screen.dart';
+export 'src/screens/profile_screens.dart';
+export 'src/screens/student_profile_screen.dart';
+export 'src/screens/support_screens.dart';
+export 'src/screens/tenancy_draft_screen.dart';
+export 'src/screens/verification_screen.dart';
+export 'src/screens/welcome_screen.dart';
+export 'src/shell/app_root.dart';
+export 'src/shell/nav_shell.dart';
+export 'src/shell/routes.dart';
+export 'src/notification_text.dart';
+export 'src/tenancy_text.dart';
+export 'src/state/chat_outbox_cubit.dart';
+export 'src/state/user_list_cubit.dart';
+export 'src/state/verification_cubit.dart';
+export 'src/widgets/approval_banner.dart';
+export 'src/widgets/blocking.dart';
+export 'src/widgets/chat_bubble.dart' show ArrivingMessage;
+export 'src/widgets/code_header.dart';
+export 'src/widgets/code_input.dart';
+export 'src/widgets/request_actions.dart';
+export 'src/widgets/requests.dart';
+export 'src/widgets/review_card.dart';
+export 'src/widgets/verification_banner.dart';
