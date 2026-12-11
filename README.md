@@ -12,6 +12,19 @@ deployed. Domain tests: 285 passing. The next stage is a move to Oracle Cloud (P
 Cloudinary for photos; the plan is kept in `docs/` as it is written. Run it locally with the emulators:
 [`docs/TESTING.md`](docs/TESTING.md) (layer 8) and "Running against local emulators" below. Production plans: [`docs/plans/`](docs/plans/README.md).
 
+## Screenshots
+
+Captured from the web builds running on the local Firebase emulators with the demo data from `functions/scripts/seed-demo.js`
+(names, prices and messages are sample data).
+
+**Student and landlord app**
+
+<table><tr><td align="center"><img src="docs/screenshots/01-welcome.png" width="230"><br><sub>Welcome</sub></td><td align="center"><img src="docs/screenshots/02-welcome-arabic-dark.png" width="230"><br><sub>Arabic, RTL and dark mode</sub></td><td align="center"><img src="docs/screenshots/03-sign-in.png" width="230"><br><sub>Sign in</sub></td></tr><tr><td align="center"><img src="docs/screenshots/04-home-recommendations.png" width="230"><br><sub>Smart Recommendations</sub></td><td align="center"><img src="docs/screenshots/05-search.png" width="230"><br><sub>Search and filters</sub></td><td align="center"><img src="docs/screenshots/06-property-details.png" width="230"><br><sub>Property details</sub></td></tr><tr><td align="center"><img src="docs/screenshots/07-campus-map.png" width="230"><br><sub>Campus map</sub></td><td align="center"><img src="docs/screenshots/08-saved.png" width="230"><br><sub>Saved and compare</sub></td><td align="center"><img src="docs/screenshots/09-chat.png" width="230"><br><sub>Chat with safety warning</sub></td></tr><tr><td align="center"><img src="docs/screenshots/10-profile.png" width="230"><br><sub>Profile</sub></td><td align="center"><img src="docs/screenshots/11-landlord-dashboard.png" width="230"><br><sub>Landlord dashboard</sub></td></tr></table>
+
+**Admin dashboard**
+
+<table><tr><td align="center"><img src="docs/screenshots/12-admin-overview.png" width="430"><br><sub>Admin overview</sub></td><td align="center"><img src="docs/screenshots/13-admin-verifications.png" width="430"><br><sub>Verification queue</sub></td></tr><tr><td align="center"><img src="docs/screenshots/14-admin-listings.png" width="430"><br><sub>Listings moderation</sub></td><td align="center"><img src="docs/screenshots/15-admin-reports.png" width="430"><br><sub>Reports</sub></td></tr></table>
+
 ## Workspace
 
 - `apps/student_mobile` — the main app, **UniStay**, for students and landlords: sign up as either, and each
