@@ -276,10 +276,10 @@ class _BookingScreenState extends State<BookingScreen> {
                   maxLength: 1000,
                 ),
                 const SizedBox(height: 20),
-                if (block == null && !prop.hidden) const ApprovalBanner(),
+                if (block == null && !prop.hiddenFromStudents) const ApprovalBanner(),
                 if (block != null)
                   BlockedLandlordNotice(block: block, screen: context)
-                else if (prop.hidden)
+                else if (prop.hiddenFromStudents)
                   const NotAvailableNotice()
                 else
                   PrimaryButton(

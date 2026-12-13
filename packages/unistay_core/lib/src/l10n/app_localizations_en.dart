@@ -4862,4 +4862,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agendaVisit => 'Visit';
+
+  @override
+  String get landlordPause => 'Pause listing';
+
+  @override
+  String get landlordResume => 'Resume listing';
+
+  @override
+  String get landlordPauseTitle => 'Pause this listing?';
+
+  @override
+  String landlordPauseMessage(String title) {
+    return 'Students will not see \"$title\" or send new requests while it is paused. Requests already made go on, and you can resume at any time.';
+  }
+
+  @override
+  String get landlordPausedBadge => 'Paused: hidden from students';
+
+  @override
+  String get landlordPausedToast => 'Listing paused';
+
+  @override
+  String get landlordResumedToast => 'Listing is live again';
 }

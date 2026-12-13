@@ -4894,4 +4894,27 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get agendaVisit => 'زيارة';
+
+  @override
+  String get landlordPause => 'إيقاف الإعلان مؤقتاً';
+
+  @override
+  String get landlordResume => 'استئناف الإعلان';
+
+  @override
+  String get landlordPauseTitle => 'إيقاف هذا الإعلان مؤقتاً؟';
+
+  @override
+  String landlordPauseMessage(String title) {
+    return 'لن يرى الطلاب \"$title\" ولن يرسلوا طلبات جديدة أثناء الإيقاف. الطلبات المرسلة سابقاً تستمر، ويمكنك الاستئناف في أي وقت.';
+  }
+
+  @override
+  String get landlordPausedBadge => 'متوقف مؤقتاً: مخفي عن الطلاب';
+
+  @override
+  String get landlordPausedToast => 'تم إيقاف الإعلان مؤقتاً';
+
+  @override
+  String get landlordResumedToast => 'الإعلان ظاهر مرة أخرى';
 }

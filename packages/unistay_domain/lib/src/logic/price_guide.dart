@@ -38,7 +38,7 @@ class PriceGuide {
     final seen = <String>{listing.id};
     final similar = [
       for (final o in others)
-        if (o.type == listing.type && !o.hidden && o.monthlyRent > 0 && seen.add(o.id)) o,
+        if (o.type == listing.type && !o.hiddenFromStudents && o.monthlyRent > 0 && seen.add(o.id)) o,
     ];
     String fold(String area) => area.trim().toLowerCase();
     final area = fold(listing.area);

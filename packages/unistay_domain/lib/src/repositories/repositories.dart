@@ -275,6 +275,9 @@ abstract interface class PropertyRepository {
   /// reviews (see [Property.ownerMayDelete]).
   Future<void> delete(Property property);
   /// Marks the listing's availability; [availableBeds], when given, replaces its count of free beds.
+  /// Pauses the listing (students no longer see it) or resumes it.
+  Future<void> setPaused(String propertyId, bool paused);
+
   /// [availableFrom], when given, sets the day beds are free from (its result null clears it).
   Future<void> setAvailability(String propertyId, AvailabilityStatus status,
       {int? availableBeds, String? Function()? availableFrom});

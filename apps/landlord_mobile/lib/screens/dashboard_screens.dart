@@ -559,6 +559,29 @@ class MyPropertiesScreen extends StatelessWidget {
     }
   }
 
+  /// Pausing asks first (students lose sight of the listing); resuming does not.
+  Future<void> _togglePause(BuildContext context, Property prop) async {
+    final l = context.l10n;
+    final pausing = !prop.paused;
+    if (pausing) {
+      final ok = await showConfirmDialog(
+        context,
+        title: l.landlordPauseTitle,
+        message: l.landlordPauseMessage(context.inSentence(prop.title)),
+        confirmLabel: l.landlordPause,
+      );
+      if (!ok || !context.mounted) return;
+    }
+    try {
+      await context.services.actions.setPaused(prop.landlordId, prop.id, pausing);
+      if (context.mounted) showToast(context, pausing ? l.landlordPausedToast : l.landlordResumedToast);
+    } on AppFailure catch (e) {
+      if (context.mounted) showToast(context, failureText(l, e), ToastType.error);
+    } catch (_) {
+      if (context.mounted) showToast(context, l.landlordUpdateListingFailed, ToastType.error);
+    }
+  }
+
   /// A listing with reviews stays: says why, and offers to mark it full instead.
   Future<void> _explainReviewed(BuildContext context, Property prop) async {
     final l = context.l10n;
@@ -701,6 +724,17 @@ class MyPropertiesScreen extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 4),
                         child: InspectedBadge(label: inspectedText(l, mark)),
                       ),
+                    if (prop.paused)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Pill(
+                          key: ValueKey('paused-${prop.id}'),
+                          label: l.landlordPausedBadge,
+                          icon: Icons.pause_circle_outline_rounded,
+                          background: p.chip,
+                          foreground: p.textBody,
+                        ),
+                      ),
                     HiddenListingMark(listing: prop, padding: const EdgeInsets.only(top: 4)),
                   ],
                 ),
@@ -718,6 +752,18 @@ class MyPropertiesScreen extends StatelessWidget {
                         Icon(Icons.bed_outlined, size: 20, color: p.textBody),
                         const SizedBox(width: 10),
                         Flexible(child: Text(l.landlordAvailabilityEdit)),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<void>(
+                    key: ValueKey('pause-${prop.id}'),
+                    onTap: () => _togglePause(context, prop),
+                    child: Row(
+                      children: [
+                        Icon(prop.paused ? Icons.play_circle_outline_rounded : Icons.pause_circle_outline_rounded,
+                            size: 20, color: p.textBody),
+                        const SizedBox(width: 10),
+                        Flexible(child: Text(prop.paused ? l.landlordResume : l.landlordPause)),
                       ],
                     ),
                   ),

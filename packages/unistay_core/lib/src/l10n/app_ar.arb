@@ -1440,5 +1440,12 @@
   "agendaMore": "عرض {count} أخرى",
   "agendaItem": "{who} · {what}",
   "agendaMoveIn": "انتقال",
-  "agendaVisit": "زيارة"
+  "agendaVisit": "زيارة",
+  "landlordPause": "إيقاف الإعلان مؤقتاً",
+  "landlordResume": "استئناف الإعلان",
+  "landlordPauseTitle": "إيقاف هذا الإعلان مؤقتاً؟",
+  "landlordPauseMessage": "لن يرى الطلاب \"{title}\" ولن يرسلوا طلبات جديدة أثناء الإيقاف. الطلبات المرسلة سابقاً تستمر، ويمكنك الاستئناف في أي وقت.",
+  "landlordPausedBadge": "متوقف مؤقتاً: مخفي عن الطلاب",
+  "landlordPausedToast": "تم إيقاف الإعلان مؤقتاً",
+  "landlordResumedToast": "الإعلان ظاهر مرة أخرى"
 }

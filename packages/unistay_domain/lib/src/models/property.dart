@@ -47,6 +47,7 @@ class Property {
     required this.availableBeds,
     required this.availability,
     this.availableFrom,
+    this.paused = false,
     required this.featured,
     required this.rating,
     required this.reviewCount,
@@ -91,6 +92,13 @@ class Property {
   /// A landlord sets it so students can search by move-in date: a listing full today may be free
   /// from next semester.
   final String? availableFrom;
+
+  /// The landlord paused it: students are not shown it and send no new request, while the requests
+  /// already made go on. Written by the landlord, unlike [hidden], which the server keeps.
+  final bool paused;
+
+  /// Whether students are kept from this listing, by a pause or by the server ([hidden]).
+  bool get hiddenFromStudents => hidden || paused;
 
   /// Whether a student moving in on [moveIn] (`yyyy-mm-dd`) can have a bed here. A listing that
   /// names a day is open from that day on; one that does not is open unless it is fully booked.
@@ -264,6 +272,7 @@ class Property {
     Inspection? Function()? inspection,
     bool? hidden,
     bool? landlordVerified,
+    bool? paused,
   }) =>
       Property(
         id: id,
@@ -282,6 +291,7 @@ class Property {
         availableBeds: availableBeds,
         availability: availability ?? this.availability,
         availableFrom: availableFrom,
+        paused: paused ?? this.paused,
         featured: featured,
         rating: rating ?? this.rating,
         reviewCount: reviewCount ?? this.reviewCount,
@@ -322,6 +332,7 @@ class Property {
         'availableBeds': availableBeds,
         'availability': availability.label,
         'availableFrom': availableFrom,
+        'paused': paused,
         'featured': featured,
         'rating': rating,
         'reviewCount': reviewCount,
@@ -363,6 +374,7 @@ class Property {
         availableBeds: readInt(m['availableBeds']),
         availability: AvailabilityStatus.fromLabel(readStringOrNull(m['availability'])),
         availableFrom: _readDay(m['availableFrom']),
+        paused: readBool(m['paused']),
         featured: readBool(m['featured']),
         rating: readDouble(m['rating']),
         reviewCount: readInt(m['reviewCount']),

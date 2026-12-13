@@ -338,7 +338,7 @@ Map<RecommendationFactor, double> factorAdvantage(
   final wants = _Wants(user);
   final others = <String, Property>{
     for (final p in among)
-      if (p.id != listing.id && !p.hidden) p.id: p,
+      if (p.id != listing.id && !p.hiddenFromStudents) p.id: p,
   }.values.toList();
   if (others.isEmpty) return const {};
   final weights = interestWeights(user, requested)..remove(listing.id);
@@ -401,7 +401,7 @@ List<AIRecommendation> computeRecommendations(
   final scored = <_Scored>[];
   final ids = <String>{};
   for (final p in properties) {
-    if (!ids.add(p.id) || p.hidden || notInterested.contains(p.id)) continue;
+    if (!ids.add(p.id) || p.hiddenFromStudents || notInterested.contains(p.id)) continue;
     if (p.availability == AvailabilityStatus.fullyBooked) continue;
     // A listing restricted to the other gender is not a match at all.
     if (gender != GenderPref.any && p.gender != GenderPref.any && p.gender != gender) continue;

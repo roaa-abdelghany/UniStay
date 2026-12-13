@@ -87,7 +87,7 @@ const LIST_LIMITS = { photos: 24000, amenities: 1500, rules: 3000, keywords: 400
 const COUNT_LIMITS = { photos: 12, amenities: 30, rules: 30, keywords: 200, nearbyServices: 3 };
 const FIELDS = [
   ...Object.keys(TEXT_LIMITS), ...SHORT_TEXT, ...Object.keys(LIST_LIMITS), 'distanceKm', 'monthlyRent', 'deposit',
-  'furnished', 'rooms', 'availableBeds', 'availableFrom', 'featured', 'rating', 'reviewCount', 'views',
+  'furnished', 'rooms', 'availableBeds', 'availableFrom', 'paused', 'featured', 'rating', 'reviewCount', 'views',
   'favoritesCount', 'lat', 'lng', 'landlordId', 'nearbyServices', 'createdAt',
   // Written by administrators; it does not stop the owner editing the listing.
   'inspection',

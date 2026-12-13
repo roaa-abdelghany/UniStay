@@ -13,7 +13,7 @@ List<Property> browsableListings(BuildContext context, Iterable<Property> listin
   final blocked = context.watch<BlockedCubit>().ids;
   return [
     for (final p in listings)
-      if (!blocked.contains(p.landlordId) && (keepHidden || !p.hidden)) p,
+      if (!blocked.contains(p.landlordId) && (keepHidden || !p.hiddenFromStudents)) p,
   ];
 }
 
