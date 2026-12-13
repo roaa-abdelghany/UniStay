@@ -205,6 +205,7 @@ const EXTRA = Array.from({ length: EXTRA_COUNT }, (_, i) => {
     rooms: 1 + (i % 4),
     beds: 1 + (i % 3),
     availability: i % 7 === 6 ? 'Fully Booked' : AVAIL[i % 2],
+    availableFrom: i % 5 === 3 ? '2027-02-01' : null,
     featured: false,
     description: `Demo listing ${n}: a ${type.toLowerCase()} in ${area}, close to ${uni.split(',')[0]}. Generated for testing search, filters and pagination.`,
     rules: ['Quiet hours after 11:00 PM'],
@@ -306,6 +307,8 @@ async function main() {
       rooms: l.rooms,
       availableBeds: l.beds,
       availability: l.availability,
+      // Demo: fully booked listings are free again from a later day; some others from the start of next term.
+      availableFrom: l.availability === 'Fully Booked' ? '2027-09-15' : l.availableFrom ?? null,
       featured: l.featured,
       rating: 0, // set below from the reviews
       reviewCount: 0,

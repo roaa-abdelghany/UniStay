@@ -480,6 +480,29 @@ describe('listing room count', () => {
   });
 });
 
+describe('listing free-from day', () => {
+  const from = (value) => updateDoc(doc(db('ll1'), 'properties', 'p1'), { availableFrom: value });
+
+  it('create and owner edits take a yyyy-mm-dd day or null', async () => {
+    for (const bad of ['soon', '2027-13-01', '2027-00-10', '2027-1-5', '27-09-15', '2027-09-32', 20270915, true, '']) {
+      await assertFails(newListing(db('ll1'), 'p3', listing('ll1', { availableFrom: bad })));
+      await assertFails(from(bad));
+    }
+    await assertSucceeds(newListing(db('ll1'), 'p3', listing('ll1', { availableFrom: '2027-09-15' })));
+    await assertSucceeds(newListing(db('ll1'), 'p4', listing('ll1', { availableFrom: null })));
+    await assertSucceeds(from('2027-02-01'));
+    await assertSucceeds(from(null));
+  });
+
+  it('a listing saved without the field can still be edited', async () => {
+    await assertSucceeds(updateDoc(doc(db('ll1'), 'properties', 'p1'), { availability: 'Fully Booked' }));
+  });
+
+  it('another landlord cannot set it', async () => {
+    await assertFails(updateDoc(doc(db('ll2'), 'properties', 'p1'), { availableFrom: '2027-02-01' }));
+  });
+});
+
 describe('client inbox writes are refused (the functions own the inbox)', () => {
   it('a booking party cannot send another user any notification, free text or a booking notice', async () => {
     await assertFails(

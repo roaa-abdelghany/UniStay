@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../catalog.dart';
 import '../enums.dart';
 import '../logic/geo.dart';
+import 'property.dart';
 
 class FilterState {
   const FilterState({
@@ -19,6 +20,7 @@ class FilterState {
     this.sortBy = SortBy.recommended,
     this.distanceFrom,
     this.maxWalkMinutes,
+    this.moveIn,
   });
 
   static const FilterState defaults = FilterState();
@@ -57,6 +59,10 @@ class FilterState {
   /// Only listings about this many minutes' walk away; `null` for no limit (see `walkingMinutes`).
   final int? maxWalkMinutes;
 
+  /// Only listings a student moving in on this day (`yyyy-mm-dd`) can have a bed in (see
+  /// `Property.isAvailableOn`); `null` for any day.
+  final String? moveIn;
+
   /// The one campus every distance of this search is measured from; `null` when each listing is
   /// measured from its own and several universities are shown.
   String? get measureCampus => distanceFrom ?? (university == Catalog.allUniversities ? null : university);
@@ -93,6 +99,7 @@ class FilterState {
         'sortBy': sortBy.value,
         'distanceFrom': distanceFrom,
         'maxWalkMinutes': maxWalkMinutes,
+        'moveIn': moveIn,
       };
 
   /// Reads [toMap]. A value that is missing or no longer offered reads as the default, and a number
@@ -109,7 +116,9 @@ class FilterState {
     final maxRent = whole('maxRent', rentSliderMax, rentSliderMin, rentSliderMax);
     final from = m['distanceFrom'];
     final walk = m['maxWalkMinutes'];
+    final day = m['moveIn'];
     return FilterState(
+      moveIn: day is String && Property.isCalendarDay(day) ? day : null,
       distanceFrom: from is String && Catalog.selectableUniversities.contains(from) ? from : null,
       maxWalkMinutes: walk is int ? walk.clamp(1, walkMinutesMax).toInt() : null,
       university: university is String && Catalog.universities.contains(university)
@@ -152,6 +161,8 @@ class FilterState {
     bool clearDistanceFrom = false,
     int? maxWalkMinutes,
     bool clearMaxWalk = false,
+    String? moveIn,
+    bool clearMoveIn = false,
   }) =>
       FilterState(
         university: university ?? this.university,
@@ -167,5 +178,6 @@ class FilterState {
         sortBy: sortBy ?? this.sortBy,
         distanceFrom: clearDistanceFrom ? null : (distanceFrom ?? this.distanceFrom),
         maxWalkMinutes: clearMaxWalk ? null : (maxWalkMinutes ?? this.maxWalkMinutes),
+        moveIn: clearMoveIn ? null : (moveIn ?? this.moveIn),
       );
 }

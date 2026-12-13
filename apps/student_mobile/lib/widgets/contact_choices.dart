@@ -6,8 +6,8 @@ import 'package:unistay_domain/unistay_domain.dart';
 import 'package:unistay_shared_features/unistay_shared_features.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// The ways to reach a listing's landlord: chat at once, and email and a phone call once the
-/// landlord has accepted a visit or move-in request.
+/// The ways to reach a listing's landlord: chat at once, and email, a phone call and WhatsApp once
+/// the landlord has accepted a visit or move-in request.
 class ContactChoices extends StatefulWidget {
   const ContactChoices({
     super.key,
@@ -16,6 +16,7 @@ class ContactChoices extends StatefulWidget {
     required this.phoneKnown,
     required this.onChat,
     required this.onCall,
+    this.launch = _launchExternally,
   });
 
   final Property property;
@@ -28,6 +29,11 @@ class ContactChoices extends StatefulWidget {
 
   final VoidCallback onChat;
   final ValueChanged<String> onCall;
+
+  /// Opens a link in the app that handles it (WhatsApp); false when none could. Tests replace it.
+  final Future<bool> Function(Uri uri) launch;
+
+  static Future<bool> _launchExternally(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
 
   @override
   State<ContactChoices> createState() => _ContactChoicesState();
@@ -63,6 +69,14 @@ class _ContactChoicesState extends State<ContactChoices> {
     if (mounted) showToast(context, context.l10n.contactEmailCopied(address), ToastType.info);
   }
 
+  Future<void> _whatsApp(String phone) async {
+    final l = context.l10n;
+    final uri = whatsAppUri(phone, message: l.contactWhatsAppMessage(widget.property.title));
+    if (uri == null) return showToast(context, l.detailNoPhone, ToastType.info);
+    final opened = await widget.launch(uri).catchError((_) => false);
+    if (!opened && mounted) showToast(context, context.l10n.contactWhatsAppFailed, ToastType.error);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -79,6 +93,17 @@ class _ContactChoicesState extends State<ContactChoices> {
         tooltip: l.contactChatLandlord(name),
         onTap: widget.onChat,
       ),
+      // Offered while locked, like Call, and once the number may be read only when WhatsApp can be
+      // reached on it (a landline cannot, and nothing is shown when there is no number).
+      if (locked || (phone.isNotEmpty && whatsAppNumber(phone) != null))
+        _Choice(
+          key: const Key('contact-whatsapp'),
+          icon: locked ? Icons.lock_outline_rounded : Icons.perm_phone_msg_outlined,
+          label: l.contactWhatsApp,
+          tooltip: locked ? l.contactLocked : l.contactWhatsAppLandlord(name),
+          locked: locked,
+          onTap: locked ? _tellLocked : () => _whatsApp(phone),
+        ),
       if (contacts != null)
         _Choice(
           key: const Key('contact-email'),
@@ -102,17 +127,21 @@ class _ContactChoicesState extends State<ContactChoices> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, choice) in choices.indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: choice),
+        // Up to three in a row; with more, two to a row so that the labels keep their room.
+        for (final (r, row) in _rows(choices).indexed) ...[
+          if (r > 0) const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, choice) in row.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(child: choice),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
+        ],
         if (locked && widget.phoneKnown) ...[
           const SizedBox(height: 8),
           Text(l.detailPhoneAfterVisit,
@@ -121,6 +150,14 @@ class _ContactChoicesState extends State<ContactChoices> {
       ],
     );
   }
+}
+
+List<List<Widget>> _rows(List<Widget> choices) {
+  final perRow = choices.length > 3 ? 2 : choices.length;
+  return [
+    for (var i = 0; i < choices.length; i += perRow)
+      choices.sublist(i, i + perRow > choices.length ? choices.length : i + perRow),
+  ];
 }
 
 class _Choice extends StatelessWidget {

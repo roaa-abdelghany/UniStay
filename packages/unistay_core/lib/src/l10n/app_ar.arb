@@ -496,7 +496,7 @@
   "contactCall": "اتصال",
   "contactChatLandlord": "مراسلة {name}",
   "contactEmailLandlord": "إرسال بريد إلى {name}",
-  "contactLocked": "يمكنك المراسلة بالبريد أو الاتصال بعد أن يقبل المؤجر زيارتك أو حجزك.",
+  "contactLocked": "يمكنك المراسلة بالبريد أو الاتصال أو المراسلة على واتساب بعد أن يقبل المؤجر زيارتك أو حجزك.",
   "contactNoEmail": "ليس لدى المؤجر عنوان بريد إلكتروني.",
   "contactEmailFailed": "تعذّر تحميل عنوان البريد. حاول مرة أخرى.",
   "contactEmailCopied": "تم نسخ العنوان: {email}",
@@ -1403,5 +1403,17 @@
   "supportClose": "إغلاق التذكرة",
   "supportReopen": "إعادة الفتح",
   "supportClosedNote": "هذه التذكرة مغلقة. أي رسالة جديدة تعيد فتحها.",
-  "supportInboxEmpty": "لا توجد تذاكر هنا."
+  "supportInboxEmpty": "لا توجد تذاكر هنا.",
+  "availableFromLabel": "متاح من (اختياري)",
+  "availableFromNotSet": "غير محدد",
+  "moveInLabel": "تاريخ الانتقال",
+  "moveInAnyDate": "أي تاريخ",
+  "dayClear": "مسح التاريخ",
+  "detailAvailableFrom": "الأسرّة متاحة من",
+  "badgeAvailableFrom": "من {date}",
+  "chipMoveIn": "الانتقال {date}",
+  "contactWhatsApp": "واتساب",
+  "contactWhatsAppLandlord": "مراسلة {name} على واتساب",
+  "contactWhatsAppMessage": "مرحباً، أنا مهتم بالإعلان \"{title}\" على UniStay.",
+  "contactWhatsAppFailed": "تعذر فتح واتساب."
 }

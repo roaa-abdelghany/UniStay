@@ -485,19 +485,30 @@ List<AIRecommendation> _pick(List<_Scored> scored, int limit, {required int forN
   double adjusted(_Scored s) =>
       s.score - 0.05 * (landlords[s.property.landlordId] ?? 0) - 0.03 * (areas[s.property.area] ?? 0);
 
+  // The order the listings are taken in: a total order (the id breaks every tie), so the first one
+  // in it can be found with one pass instead of sorting everything again after each pick.
+  int before(_Scored a, _Scored b) {
+    if (a.alreadyChosen != b.alreadyChosen) return a.alreadyChosen ? 1 : -1;
+    final byScore = adjusted(b).compareTo(adjusted(a));
+    if (byScore != 0) return byScore;
+    final byRating = b.property.rating.compareTo(a.property.rating);
+    return byRating != 0 ? byRating : a.property.id.compareTo(b.property.id);
+  }
+
   while (picked.length < limit && left.isNotEmpty) {
-    left.sort((a, b) {
-      if (a.alreadyChosen != b.alreadyChosen) return a.alreadyChosen ? 1 : -1;
-      final byScore = adjusted(b).compareTo(adjusted(a));
-      if (byScore != 0) return byScore;
-      final byRating = b.property.rating.compareTo(a.property.rating);
-      return byRating != 0 ? byRating : a.property.id.compareTo(b.property.id);
-    });
     var next = 0;
+    for (var i = 1; i < left.length; i++) {
+      if (before(left[i], left[next]) < 0) next = i;
+    }
     final start = page == null ? 0 : picked.length - picked.length % page;
     final end = page == null ? limit : start + page;
     if (end - picked.length <= forNew - picked.skip(start).where((x) => x.isNew).length) {
-      next = math.max(0, left.indexWhere(suits));
+      // The first suitable listing in that order, or the first one when none is suitable.
+      var suitable = -1;
+      for (var i = 0; i < left.length; i++) {
+        if (suits(left[i]) && (suitable < 0 || before(left[i], left[suitable]) < 0)) suitable = i;
+      }
+      if (suitable >= 0) next = suitable;
     }
     final chosen = left.removeAt(next);
     picked.add(chosen);

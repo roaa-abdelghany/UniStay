@@ -32,6 +32,7 @@ class SearchFilterChips extends StatelessWidget {
         SearchChipKind.campus => l.searchDistancesFrom(shortUniversityLabel(l, f.distanceFrom ?? '')),
         SearchChipKind.rooms => l.filtersMinRoomsValue(f.minRooms),
         SearchChipKind.near => l.chipNear(f.near?.localized(l) ?? ''),
+        SearchChipKind.moveIn => l.chipMoveIn(isoDateText(l, f.moveIn ?? '')),
       };
 
   static String _price(AppLocalizations l, FilterState f) {
