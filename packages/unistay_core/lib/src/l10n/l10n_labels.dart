@@ -182,6 +182,13 @@ String stayDurationLabel(AppLocalizations l, int months, String label) => switch
     };
 
 /// Report reason as stored (the English text from the report form).
+/// The words for the reason a landlord gave when rejecting a request ([Booking.rejectReasons]).
+String rejectReasonLabel(AppLocalizations l, String reason) => switch (reason) {
+      'full' => l.rejectReasonFull,
+      'date' => l.rejectReasonDate,
+      _ => l.rejectReasonOther,
+    };
+
 String reportReasonLabel(AppLocalizations l, String reason) => switch (reason) {
       'Misleading photos or details' => l.reportReasonMisleading,
       'Fake or scam listing' => l.reportReasonFakeListing,

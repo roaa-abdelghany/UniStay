@@ -152,7 +152,8 @@ class _Properties implements PropertyRepository {
   }
 
   @override
-  Future<void> setAvailability(String propertyId, AvailabilityStatus status, {int? availableBeds}) async =>
+  Future<void> setAvailability(String propertyId, AvailabilityStatus status,
+      {int? availableBeds, String? Function()? availableFrom}) async =>
       availability.add((propertyId, status));
 
   @override

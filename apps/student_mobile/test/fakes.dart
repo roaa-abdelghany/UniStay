@@ -183,7 +183,7 @@ class FakeBookingRepository implements BookingRepository {
 
   @override
   Future<void> updateStatus(String bookingId, BookingStatus status,
-          {required String updatedBy, String? date, String? timeSlot}) async =>
+          {required String updatedBy, String? date, String? timeSlot, String? rejectReason, String? rejectNote}) async =>
       updated.add((bookingId, status));
 
   @override

@@ -781,9 +781,16 @@ service cloud.firestore {
       }
       // Every update records who made it (updatedBy == caller); the functions write 'system'.
       allow update: if signedIn()
-        && changedKeys().hasOnly(['status', 'date', 'timeSlot', 'updatedBy'])
+        && changedKeys().hasOnly(['status', 'date', 'timeSlot', 'updatedBy', 'rejectReason', 'rejectNote'])
         && request.resource.data.updatedBy == request.auth.uid
         && resource.data.status in ['Pending', 'Accepted']
+        // Only the landlord's rejection explains itself: a known reason, and a short note with it.
+        && (!changedKeys().hasAny(['rejectReason', 'rejectNote'])
+          || (resource.data.landlordId == request.auth.uid
+            && request.resource.data.status == 'Rejected'
+            && request.resource.data.rejectReason in ['full', 'date', 'other']
+            && (!changedKeys().hasAny(['rejectNote'])
+              || (request.resource.data.rejectNote is string && request.resource.data.rejectNote.size() <= 300))))
         && (!changedKeys().hasAny(['date'])
           || (request.resource.data.date is string
             && request.resource.data.date.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))

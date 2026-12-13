@@ -275,7 +275,9 @@ abstract interface class PropertyRepository {
   /// reviews (see [Property.ownerMayDelete]).
   Future<void> delete(Property property);
   /// Marks the listing's availability; [availableBeds], when given, replaces its count of free beds.
-  Future<void> setAvailability(String propertyId, AvailabilityStatus status, {int? availableBeds});
+  /// [availableFrom], when given, sets the day beds are free from (its result null clears it).
+  Future<void> setAvailability(String propertyId, AvailabilityStatus status,
+      {int? availableBeds, String? Function()? availableFrom});
   /// Counts one view by [uid] (at most once per listing and user).
   Future<void> incrementViews(String propertyId, String uid);
 
@@ -360,7 +362,7 @@ abstract interface class BookingRepository {
 
   /// [updatedBy] is the uid of the user making the change.
   Future<void> updateStatus(String bookingId, BookingStatus status,
-      {required String updatedBy, String? date, String? timeSlot});
+      {required String updatedBy, String? date, String? timeSlot, String? rejectReason, String? rejectNote});
 }
 
 abstract interface class ChatRepository {

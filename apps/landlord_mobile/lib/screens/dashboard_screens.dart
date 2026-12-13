@@ -10,6 +10,8 @@ import 'package:unistay_domain/unistay_domain.dart';
 import 'package:unistay_shared_features/unistay_shared_features.dart';
 
 import '../state/landlord_state.dart';
+import '../widgets/availability_dialog.dart';
+import '../widgets/reject_dialog.dart';
 import '../widgets/hidden_listing_mark.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -371,14 +373,37 @@ class _StatCard extends StatelessWidget {
 class MyPropertiesScreen extends StatelessWidget {
   const MyPropertiesScreen({super.key});
 
+  /// Marks a listing full, or asks how many beds are free before marking it available: an available
+  /// listing has a free bed (a move-in can only be accepted into one), and the landlord knows how many.
   Future<void> _toggleAvailability(BuildContext context, Property prop) async {
-    final next = prop.availability == AvailabilityStatus.fullyBooked
-        ? AvailabilityStatus.available
-        : AvailabilityStatus.fullyBooked;
-    // An available listing has a free bed: a move-in can only be accepted into one.
-    final beds = next == AvailabilityStatus.available && prop.availableBeds <= 0 ? 1 : null;
+    if (prop.availability == AvailabilityStatus.fullyBooked) {
+      final choice = await showAvailabilityDialog(context, prop, markingAvailable: true);
+      if (choice == null || !context.mounted) return;
+      return _save(context, prop, choice);
+    }
+    return _write(context, prop, AvailabilityStatus.fullyBooked);
+  }
+
+  /// The "beds and dates" editor: no free bed means fully booked, any free bed means available.
+  Future<void> _editAvailability(BuildContext context, Property prop) async {
+    final choice = await showAvailabilityDialog(context, prop);
+    if (choice == null || !context.mounted) return;
+    return _save(context, prop, choice);
+  }
+
+  Future<void> _save(BuildContext context, Property prop, AvailabilityChoice choice) => _write(
+        context,
+        prop,
+        choice.beds <= 0 ? AvailabilityStatus.fullyBooked : AvailabilityStatus.available,
+        beds: choice.beds,
+        from: () => choice.from,
+      );
+
+  Future<void> _write(BuildContext context, Property prop, AvailabilityStatus next,
+      {int? beds, String? Function()? from}) async {
     try {
-      await context.services.actions.setAvailability(prop.landlordId, prop.id, next, availableBeds: beds);
+      await context.services.actions
+          .setAvailability(prop.landlordId, prop.id, next, availableBeds: beds, availableFrom: from);
       if (context.mounted) showToast(context, context.l10n.landlordPropertyUpdated);
     } on AppFailure catch (e) {
       if (context.mounted) showToast(context, failureText(context.l10n, e), ToastType.error);
@@ -539,6 +564,17 @@ class MyPropertiesScreen extends StatelessWidget {
                 icon: Icon(Icons.more_vert_rounded, color: p.textSecondary),
                 itemBuilder: (_) => [
                   PopupMenuItem<void>(
+                    key: ValueKey('beds-${prop.id}'),
+                    onTap: () => _editAvailability(context, prop),
+                    child: Row(
+                      children: [
+                        Icon(Icons.bed_outlined, size: 20, color: p.textBody),
+                        const SizedBox(width: 10),
+                        Flexible(child: Text(l.landlordAvailabilityEdit)),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<void>(
                     onTap: () => _delete(context, prop),
                     child: Row(
                       children: [
@@ -655,11 +691,17 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     );
   }
 
-  Future<void> _update(Booking b, BookingStatus status) async {
+  Future<void> _update(Booking b, BookingStatus status, {RejectAnswer? why}) async {
     final me = context.read<SessionCubit>().state.profile;
     if (me == null) return;
     try {
-      await context.services.actions.updateBookingStatus(me: me, booking: b, status: status);
+      await context.services.actions.updateBookingStatus(
+        me: me,
+        booking: b,
+        status: status,
+        rejectReason: why?.reason,
+        rejectNote: why?.note,
+      );
       if (mounted) showToast(context, context.l10n.bookingUpdatedTo(status.localized(context.l10n)));
     } on AppFailure catch (e) {
       if (mounted) showToast(context, failureText(context.l10n, e), ToastType.error);
@@ -681,17 +723,10 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     if (ok && mounted) await _update(b, BookingStatus.cancelled);
   }
 
-  /// Asks first: a rejected request cannot be reopened.
+  /// Asks first, and for an optional reason the student will see: a rejected request cannot be reopened.
   Future<void> _reject(Booking b) async {
-    final l = context.l10n;
-    final ok = await showConfirmDialog(
-      context,
-      title: l.landlordRejectRequestTitle,
-      message: l.landlordRejectRequestBody,
-      confirmLabel: l.commonReject,
-      danger: true,
-    );
-    if (ok && mounted) await _update(b, BookingStatus.rejected);
+    final answer = await showRejectDialog(context);
+    if (answer != null && mounted) await _update(b, BookingStatus.rejected, why: answer);
   }
 
   void _chat(Booking b) {
@@ -823,6 +858,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     );
   }
 
+  /// The student's number is for an accepted request: before that, the chat is the way to reach them.
+  bool _phoneShown(Booking b) => b.status == BookingStatus.accepted;
+
   /// The student's name (and phone, when the request carries one). It opens their profile, unless
   /// their account is deleted or the landlord blocked them.
   Widget _studentLine(Booking b) {
@@ -839,7 +877,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
           TextSpan(
               text: context.inSentence(personNameText(l, b.studentName)),
               style: TextStyle(fontWeight: FontWeight.w700, color: opens ? p.primaryText : null)),
-          if (b.studentPhone.isNotEmpty) TextSpan(text: ' (${context.inSentence(b.studentPhone)})'),
+          if (b.studentPhone.isNotEmpty && _phoneShown(b))
+            TextSpan(text: ' (${context.inSentence(b.studentPhone)})'),
         ],
       ),
     );
@@ -992,6 +1031,13 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
                     style: TextStyle(color: p.dangerText)),
               ),
             ),
+          if (_phoneShown(b) && b.studentPhone.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            PhoneButtons(
+              phone: b.studentPhone,
+              message: context.l10n.landlordStudentWhatsAppMessage(b.propertyTitle),
+            ),
+          ],
           RequestActions(booking: b),
         ],
       ),

@@ -274,9 +274,12 @@ class UniStayActions {
       uid, () => _s.properties.uploadPhoto(landlordId: uid, bytes: bytes, fileName: fileName));
 
   /// Changes a listing's availability and, when given, its free beds.
-  Future<void> setAvailability(String uid, String propertyId, AvailabilityStatus status, {int? availableBeds}) =>
+  Future<void> setAvailability(String uid, String propertyId, AvailabilityStatus status,
+          {int? availableBeds, String? Function()? availableFrom}) =>
       _explained(
-          uid, () => _s.properties.setAvailability(propertyId, status, availableBeds: availableBeds));
+          uid,
+          () => _s.properties
+              .setAvailability(propertyId, status, availableBeds: availableBeds, availableFrom: availableFrom));
 
   /// Whether signing out now would lose changes that never reached the server.
   Future<bool> hasUnsentChanges() async {
@@ -428,6 +431,8 @@ class UniStayActions {
     required BookingStatus status,
     String? date,
     String? timeSlot,
+    String? rejectReason,
+    String? rejectNote,
   }) async {
     // The rules let an unverified account cancel, and nothing else.
     if (status != BookingStatus.cancelled) requireVerified();
@@ -445,6 +450,8 @@ class UniStayActions {
           updatedBy: me.id,
           date: reschedules ? date : null,
           timeSlot: reschedules ? timeSlot : null,
+          rejectReason: status == BookingStatus.rejected ? rejectReason : null,
+          rejectNote: status == BookingStatus.rejected ? rejectNote : null,
         );
     // A plain cancel is refused for neither reason.
     if (status == BookingStatus.cancelled) return write();

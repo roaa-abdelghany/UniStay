@@ -567,4 +567,24 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  group('the phone number of the student', () {
+    testWidgets('is not shown while the request waits for an answer', (tester) async {
+      await _pump(tester, _Bookings()..put([_request('Sara')]));
+
+      expect(find.textContaining('01000000000', findRichText: true), findsNothing);
+      expect(find.byKey(const Key('phone-call')), findsNothing);
+      expect(find.byKey(const Key('phone-whatsapp')), findsNothing);
+      expect(find.text('Chat'), findsOneWidget, reason: 'the chat is how to reach them before accepting');
+    });
+
+    testWidgets('is shown with Call and WhatsApp once the request is accepted', (tester) async {
+      await _pump(tester, _Bookings()..put([_request('Mona', status: BookingStatus.accepted)]));
+      await _choose(tester, 'Upcoming');
+
+      expect(find.textContaining('01000000000', findRichText: true), findsOneWidget);
+      expect(find.byKey(const Key('phone-call')), findsOneWidget);
+      expect(find.byKey(const Key('phone-whatsapp')), findsOneWidget);
+    });
+  });
 }

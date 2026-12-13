@@ -4775,4 +4775,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactWhatsAppFailed => 'Could not open WhatsApp.';
+
+  @override
+  String get landlordAvailabilityTitle => 'Beds free';
+
+  @override
+  String get landlordAvailabilityBeds => 'Beds free now';
+
+  @override
+  String get landlordAvailabilityFrom => 'Free from (optional)';
+
+  @override
+  String get landlordAvailabilityFromHint =>
+      'Set when no bed is free now but one will be.';
+
+  @override
+  String get landlordAvailabilitySave => 'Save';
+
+  @override
+  String get landlordAvailabilityEdit => 'Beds & dates';
+
+  @override
+  String get landlordAvailabilityMinus => 'One bed fewer';
+
+  @override
+  String get landlordAvailabilityPlus => 'One bed more';
+
+  @override
+  String landlordStudentWhatsAppMessage(String title) {
+    return 'Hello, about your request for \"$title\" on UniStay.';
+  }
+
+  @override
+  String get rejectReasonTitle => 'Why are you rejecting this?';
+
+  @override
+  String get rejectReasonFull => 'No bed is free';
+
+  @override
+  String get rejectReasonDate => 'That date does not work';
+
+  @override
+  String get rejectReasonOther => 'Another reason';
+
+  @override
+  String get rejectNoteLabel => 'Message to the student (optional)';
+
+  @override
+  String rejectReasonShown(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get rejectFromLandlord => 'From the landlord';
 }
