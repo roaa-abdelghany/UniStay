@@ -1,0 +1,21 @@
+# Caddy gets and renews the HTTPS certificate by itself.
+{$API_DOMAIN} {
+	encode gzip
+	handle /v1/* {
+		reverse_proxy api:3000
+	}
+	handle /health {
+		reverse_proxy api:3000
+	}
+	# Flutter web builds of the apps (admin dashboard and student/landlord app).
+	handle_path /admin/* {
+		root * /srv/web/admin
+		try_files {path} /index.html
+		file_server
+	}
+	handle {
+		root * /srv/web/app
+		try_files {path} /index.html
+		file_server
+	}
+}

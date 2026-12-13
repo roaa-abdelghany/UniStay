@@ -1,0 +1,347 @@
+// UniStay database on PostgreSQL (Oracle Cloud VM).
+//
+// Design: the columns the API filters, joins or checks are real columns with constraints; the rest of each
+// record is kept in `data` (JSONB) in the same shape the Flutter models read with `fromMap`, so the apps keep
+// their models unchanged. Timestamps the apps read are epoch milliseconds.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  student
+  landlord
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique
+  passwordHash  String?  @map("password_hash")
+  googleSub     String?  @unique @map("google_sub")
+  role          Role
+  emailVerified Boolean  @default(false) @map("email_verified")
+  disabled      Boolean  @default(false)
+  /// UserProfile.toMap() minus id; name, university, budget, favorites, history, language ...
+  profile       Json     @default("{}")
+  phone         String   @default("")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  admin         Admin?
+  properties    Property[]
+  refreshTokens RefreshToken[]
+  devices       Device[]
+  notifications Notification[]
+  verification  Verification?
+  suspension    Suspension?
+
+  @@map("users")
+}
+
+model Admin {
+  userId    String   @id @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("admins")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique @map("token_hash")
+  family     String    @db.Uuid
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model EmailCode {
+  userId    String   @id @map("user_id") @db.Uuid
+  codeHash  String   @map("code_hash")
+  expiresAt DateTime @map("expires_at")
+  attempts  Int      @default(0)
+  sentAt    DateTime @default(now()) @map("sent_at")
+
+  @@map("email_codes")
+}
+
+model Property {
+  id           String   @id @default(uuid()) @db.Uuid
+  landlordId   String   @map("landlord_id") @db.Uuid
+  landlord     User     @relation(fields: [landlordId], references: [id], onDelete: Cascade)
+  university   String
+  area         String   @default("")
+  type         String
+  gender       String   @default("Any")
+  monthlyRent  Int      @map("monthly_rent")
+  availableBeds Int     @default(0) @map("available_beds")
+  availability String   @default("Available")
+  availableFrom String? @map("available_from")
+  lat          Float?
+  lng          Float?
+  /// Lower-case search words, written by the API from title, area, address and amenities.
+  keywords     String[] @default([])
+  featured     Boolean  @default(false)
+  /// Written by the owner: hidden from students while true.
+  paused       Boolean  @default(false)
+  /// Written by moderation only.
+  hidden       Boolean  @default(false)
+  rating       Float    @default(0)
+  reviewCount  Int      @default(0) @map("review_count")
+  views        Int      @default(0)
+  favoritesCount Int    @default(0) @map("favorites_count")
+  requestsCount Int     @default(0) @map("requests_count")
+  /// Private: only the owner, admins and students with an accepted request may read it.
+  contactPhone String   @default("") @map("contact_phone")
+  /// Inspection mark written by admins, or null.
+  inspection   Json?
+  /// The rest of Property.toMap(): title, address, description, photos, rules, amenities, nearbyServices ...
+  data         Json     @default("{}")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  bookings     Booking[]
+  reviews      Review[]
+  favorites    Favorite[]
+  views_       PropertyView[]
+  dailyStats   DailyStat[]
+
+  @@index([landlordId])
+  @@index([university, monthlyRent])
+  @@index([featured, createdAt])
+  @@index([keywords], type: Gin)
+  @@map("properties")
+}
+
+model Favorite {
+  userId     String   @map("user_id") @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@id([userId, propertyId])
+  @@map("favorites")
+}
+
+model PropertyView {
+  userId     String   @map("user_id") @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@id([userId, propertyId])
+  @@map("property_views")
+}
+
+model DailyStat {
+  propertyId String   @map("property_id") @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  /// yyyyMMdd
+  day        String
+  views      Int      @default(0)
+  favorites  Int      @default(0)
+  requests   Int      @default(0)
+
+  @@id([propertyId, day])
+  @@map("daily_stats")
+}
+
+model Booking {
+  id          String   @id @default(uuid()) @db.Uuid
+  propertyId  String   @map("property_id") @db.Uuid
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  studentId   String   @map("student_id") @db.Uuid
+  landlordId  String   @map("landlord_id") @db.Uuid
+  /// booking | visit
+  kind        String
+  /// Pending | Accepted | Rejected | Cancelled
+  status      String   @default("Pending")
+  /// yyyy-MM-dd
+  date        String
+  rejectReason String  @default("") @map("reject_reason")
+  rejectNote  String   @default("") @map("reject_note")
+  updatedBy   String   @default("") @map("updated_by")
+  /// The rest of Booking.toMap(): titles, photo, rent, timeSlot, durationMonths, notes ...
+  data        Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([studentId, createdAt])
+  @@index([landlordId, createdAt])
+  @@index([landlordId, status, date])
+  @@index([propertyId])
+  @@map("bookings")
+}
+
+model Conversation {
+  /// Same thread id the apps build from the two members and the listing.
+  id          String   @id
+  memberA     String   @map("member_a") @db.Uuid
+  memberB     String   @map("member_b") @db.Uuid
+  propertyId  String?  @map("property_id")
+  lastAt      DateTime @default(now()) @map("last_at")
+  unreadA     Int      @default(0) @map("unread_a")
+  unreadB     Int      @default(0) @map("unread_b")
+  data        Json     @default("{}")
+
+  messages    Message[]
+
+  @@index([memberA, lastAt])
+  @@index([memberB, lastAt])
+  @@map("conversations")
+}
+
+model Message {
+  id          String       @id @default(uuid()) @db.Uuid
+  threadId    String       @map("thread_id")
+  thread      Conversation @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  fromId      String       @map("from_id") @db.Uuid
+  toId        String       @map("to_id") @db.Uuid
+  read        Boolean      @default(false)
+  data        Json         @default("{}")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  @@index([threadId, createdAt])
+  @@index([toId, read])
+  @@map("messages")
+}
+
+model ChatContact {
+  landlordId String   @map("landlord_id") @db.Uuid
+  studentId  String   @map("student_id") @db.Uuid
+  data       Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@id([landlordId, studentId])
+  @@map("contacts")
+}
+
+model Block {
+  userId    String   @map("user_id") @db.Uuid
+  otherId   String   @map("other_id") @db.Uuid
+  data      Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([userId, otherId])
+  @@index([otherId])
+  @@map("blocks")
+}
+
+model Review {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  studentId  String   @map("student_id") @db.Uuid
+  rating     Int
+  data       Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([propertyId, studentId])
+  @@index([createdAt])
+  @@map("reviews")
+}
+
+/// Reports of every kind: listing, message, review, booking.
+model Report {
+  id         String   @id @default(uuid()) @db.Uuid
+  kind       String
+  /// open | resolved | dismissed
+  status     String   @default("open")
+  reporterId String   @map("reporter_id") @db.Uuid
+  targetId   String   @map("target_id")
+  data       Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+  closedAt   DateTime? @map("closed_at")
+
+  @@unique([kind, reporterId, targetId])
+  @@index([kind, status, createdAt])
+  @@map("reports")
+}
+
+model Verification {
+  userId      String    @id @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// none | pending | approved | rejected | moreInfo ...
+  status      String
+  submittedAt DateTime? @map("submitted_at")
+  data        Json      @default("{}")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([status, submittedAt])
+  @@map("verifications")
+}
+
+model Suspension {
+  userId    String   @id @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason    String
+  adminId   String   @map("admin_id") @db.Uuid
+  data      Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("suspensions")
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  read      Boolean  @default(false)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model Device {
+  token     String   @id
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform  String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("devices")
+}
+
+/// Append-only: the app's database role gets INSERT and SELECT only (see migration).
+model AdminLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String   @map("admin_id") @db.Uuid
+  action    String
+  targetId  String   @default("") @map("target_id")
+  data      Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("admin_log")
+}
+
+/// Small switches set by admins, such as `verificationEnforced`.
+model Config {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("config")
+}
+
+/// Fixed-window counters for rate limits (replaces Firestore `rateLimits`).
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime @map("reset_at")
+
+  @@map("rate_limits")
+}
