@@ -169,6 +169,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   onPressed: () => context.push(LandlordRoutes.newProperty),
                 ),
                 const SizedBox(height: 12),
+                _AgendaCard(waiting: pending, waitingCount: exact),
+                const SizedBox(height: 12),
                 SurfaceCard(
                   shadow: false,
                   padding: const EdgeInsets.all(16),
@@ -246,6 +248,151 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// What is coming up: the accepted visits and move-ins of today and the next week, and how many
+/// requests wait for an answer. Each entry opens its request.
+class _AgendaCard extends StatelessWidget {
+  const _AgendaCard({required this.waiting, required this.waitingCount});
+
+  /// The count of requests waiting, as shown ('…' while it is not known).
+  final String waiting;
+  final int? waitingCount;
+
+  /// The most entries shown; the rest are one tap away on the requests page.
+  static const _shown = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = context.l10n;
+    final state = context.watch<LandlordAgendaCubit>().state;
+    final now = DateTime.now();
+    final today = isoDate(now);
+    final tomorrow = isoDate(DateTime(now.year, now.month, now.day, 12).add(const Duration(days: 1)));
+    final blocked = context.watch<BlockedCubit>().ids;
+    final days = agendaFor(
+      state.items.where((b) => !blocked.contains(b.studentId)),
+      today: today,
+    );
+    final entries = [
+      for (final d in days)
+        for (final b in d.items) (day: d.date, booking: b),
+    ];
+    String dayLabel(String iso) =>
+        iso == today ? l.commonToday : (iso == tomorrow ? l.agendaTomorrow : isoDateText(l, iso));
+    final failed = state.error != null && state.items.isEmpty;
+
+    return SurfaceCard(
+      key: const Key('agenda-card'),
+      shadow: false,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.event_available_outlined, size: 16, color: p.primaryText),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(l.agendaTitle,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.textPrimary)),
+              ),
+            ],
+          ),
+          if ((waitingCount ?? 1) > 0) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(l.agendaWaiting(waiting),
+                      key: const Key('agenda-waiting'),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.dangerText)),
+                ),
+                TextButton(
+                  key: const Key('agenda-review'),
+                  onPressed: () => context.go(LandlordRoutes.requests),
+                  child: Text(l.agendaReview),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          if (failed)
+            LoadFailedRow(message: l.requestsLoadFailed, onRetry: context.read<LandlordAgendaCubit>().retry)
+          else if (state.loading && state.items.isEmpty)
+            LoadingState(label: l.commonLoadingDots)
+          else if (entries.isEmpty)
+            Text(l.agendaEmpty, key: const Key('agenda-empty'), style: TextStyle(fontSize: 14, color: p.textSecondary))
+          else ...[
+            for (final (i, e) in entries.take(_shown).indexed) ...[
+              if (i == 0 || entries[i - 1].day != e.day)
+                Padding(
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : 8, bottom: 2),
+                  child: Text(dayLabel(e.day),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.textSecondary)),
+                ),
+              _AgendaRow(booking: e.booking),
+            ],
+            if (entries.length > _shown)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const Key('agenda-more'),
+                  onPressed: () => context.go(LandlordRoutes.requests),
+                  child: Text(l.agendaMore('${entries.length - _shown}')),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AgendaRow extends StatelessWidget {
+  const _AgendaRow({required this.booking});
+
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = context.l10n;
+    final b = booking;
+    final what = b.isVisit ? l.agendaVisit : l.agendaMoveIn;
+    final who = b.studentName.trim().isEmpty ? '' : personNameText(l, b.studentName);
+    return InkWell(
+      key: ValueKey('agenda-${b.id}'),
+      onTap: () => context.go(LandlordRoutes.requests, extra: RequestsTarget(b.kind, focus: b)),
+      borderRadius: BorderRadius.circular(8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 76,
+              child: Text(b.isVisit ? timeSlotLabel(l, b.timeSlot) : l.agendaMoveIn,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.primaryText)),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  UserText(who.isEmpty ? what : l.agendaItem(who, what),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: p.textPrimary)),
+                  UserText(b.propertyTitle,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.textSecondary)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 18, color: p.textMuted),
+          ],
+        ),
       ),
     );
   }

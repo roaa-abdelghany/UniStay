@@ -4828,4 +4828,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rejectFromLandlord => 'From the landlord';
+
+  @override
+  String get agendaTitle => 'Today and the next 7 days';
+
+  @override
+  String get agendaEmpty =>
+      'No visits or move-ins coming up in the next 7 days.';
+
+  @override
+  String get agendaTomorrow => 'Tomorrow';
+
+  @override
+  String agendaWaiting(String count) {
+    return 'Waiting for your answer: $count';
+  }
+
+  @override
+  String get agendaReview => 'Review';
+
+  @override
+  String agendaMore(String count) {
+    return 'See $count more';
+  }
+
+  @override
+  String agendaItem(String who, String what) {
+    return '$who · $what';
+  }
+
+  @override
+  String get agendaMoveIn => 'Move-in';
+
+  @override
+  String get agendaVisit => 'Visit';
 }

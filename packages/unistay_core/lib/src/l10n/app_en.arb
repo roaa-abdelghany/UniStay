@@ -1567,5 +1567,17 @@
   "rejectNoteLabel": "Message to the student (optional)",
   "rejectReasonShown": "Reason: {reason}",
   "@rejectReasonShown": {"placeholders": {"reason": {"type": "String"}}},
-  "rejectFromLandlord": "From the landlord"
+  "rejectFromLandlord": "From the landlord",
+  "agendaTitle": "Today and the next 7 days",
+  "agendaEmpty": "No visits or move-ins coming up in the next 7 days.",
+  "agendaTomorrow": "Tomorrow",
+  "agendaWaiting": "Waiting for your answer: {count}",
+  "@agendaWaiting": {"placeholders": {"count": {"type": "String"}}},
+  "agendaReview": "Review",
+  "agendaMore": "See {count} more",
+  "@agendaMore": {"placeholders": {"count": {"type": "String"}}},
+  "agendaItem": "{who} · {what}",
+  "@agendaItem": {"placeholders": {"who": {"type": "String"}, "what": {"type": "String"}}},
+  "agendaMoveIn": "Move-in",
+  "agendaVisit": "Visit"
 }

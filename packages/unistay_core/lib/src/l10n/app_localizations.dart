@@ -8232,6 +8232,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From the landlord'**
   String get rejectFromLandlord;
+
+  /// No description provided for @agendaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Today and the next 7 days'**
+  String get agendaTitle;
+
+  /// No description provided for @agendaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No visits or move-ins coming up in the next 7 days.'**
+  String get agendaEmpty;
+
+  /// No description provided for @agendaTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get agendaTomorrow;
+
+  /// No description provided for @agendaWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your answer: {count}'**
+  String agendaWaiting(String count);
+
+  /// No description provided for @agendaReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get agendaReview;
+
+  /// No description provided for @agendaMore.
+  ///
+  /// In en, this message translates to:
+  /// **'See {count} more'**
+  String agendaMore(String count);
+
+  /// No description provided for @agendaItem.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} · {what}'**
+  String agendaItem(String who, String what);
+
+  /// No description provided for @agendaMoveIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Move-in'**
+  String get agendaMoveIn;
+
+  /// No description provided for @agendaVisit.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit'**
+  String get agendaVisit;
 }
 
 class _AppLocalizationsDelegate

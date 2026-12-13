@@ -1,3 +1,4 @@
+import 'package:unistay_core/unistay_core.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 import 'package:unistay_shared_features/unistay_shared_features.dart';
 
@@ -20,6 +21,15 @@ class LandlordBookingsCubit extends UserListCubit<Booking> {
       : super.paged(
           source: (me, limit) => bookings.watchForLandlord(me.id, limit: limit),
           pageSize: PageSizes.bookings,
+        );
+}
+
+/// The accepted visits and move-ins from today on, soonest first: the dashboard's agenda. Read on
+/// their own, so that what is coming up is there however long ago it was asked for.
+class LandlordAgendaCubit extends UserListCubit<Booking> {
+  LandlordAgendaCubit({required super.session, required BookingRepository bookings})
+      : super(
+          source: (me) => bookings.watchAcceptedAheadForLandlord(me.id, fromDay: isoDate(DateTime.now()), limit: 50),
         );
 }
 

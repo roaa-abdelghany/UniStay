@@ -168,6 +168,11 @@ class _Bookings implements BookingRepository {
   Future<List<Booking>> allForLandlord(String landlordId, {String? propertyId}) async => const [];
 
   @override
+  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
+      {required String fromDay, required int limit}) =>
+      Stream.value(const []);
+
+  @override
   Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit}) => Stream.value(const []);
 
   @override
@@ -257,6 +262,7 @@ Future<({_Properties properties, _Users users})> _pump(
           BlocProvider(create: (_) => LandlordPropertiesCubit(session: session, properties: properties)),
           BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: services.bookings)),
           BlocProvider(create: (_) => LandlordPendingCubit(session: session, bookings: services.bookings)),
+          BlocProvider<LandlordAgendaCubit>(create: (_) => LandlordAgendaCubit(session: session, bookings: services.bookings)),
           BlocProvider(create: (_) => BlockedCubit(session: session, chat: services.chat)),
           BlocProvider(create: (_) => NotificationsCubit(session: session, notifications: services.notifications)),
         ],

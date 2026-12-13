@@ -1190,6 +1190,18 @@ class FirestoreBookingRepository implements BookingRepository {
       limit);
 
   @override
+  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
+          {required String fromDay, required int limit}) =>
+      _db.bookings
+          .where('landlordId', isEqualTo: landlordId)
+          .where('status', isEqualTo: BookingStatus.accepted.label)
+          .where('date', isGreaterThanOrEqualTo: fromDay)
+          .orderBy('date')
+          .limit(min(limit, QueryCaps.bookings))
+          .snapshots()
+          .map(_map);
+
+  @override
   Future<List<Booking>> allForLandlord(String landlordId, {String? propertyId}) {
     // The rules need the landlord filter.
     var query = _db.bookings.where('landlordId', isEqualTo: landlordId);

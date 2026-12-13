@@ -346,6 +346,11 @@ abstract interface class BookingRepository {
   /// The newest [limit] requests still waiting for the landlord's answer, newest first.
   Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit});
 
+  /// The landlord's accepted requests dated [fromDay] (`yyyy-MM-dd`) or later, soonest first, at
+  /// most [limit]: what is coming up, however long ago it was asked for.
+  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
+      {required String fromDay, required int limit});
+
   /// Every request for the landlord's listings (for one of them with [propertyId]), however many,
   /// in no particular order. Read from the server: it throws rather than answer with a part of them.
   Future<List<Booking>> allForLandlord(String landlordId, {String? propertyId});
