@@ -25,6 +25,8 @@ export class MemoryMarketStore implements MarketStore {
         activeBookingsOf: async (sid) => [...b.keys()].map((id) => withId(b, id)!).filter((x) => x.studentId === sid && ['Pending', 'Accepted'].includes(x.status)),
         acceptedAt: async (pid, date, slot, except) => [...b.keys()].filter((id) => id !== except).map((id) => withId(b, id)!)
           .filter((x) => x.propertyId === pid && x.date === date && x.timeSlot === slot && x.status === 'Accepted'),
+        pendingBetween: async (x, y) => [...b.keys()].map((id) => withId(b, id)!).filter((q) => q.status === 'Pending'
+          && ((q.studentId === x && q.landlordId === y) || (q.studentId === y && q.landlordId === x))),
         stay: async (id) => withId(s, id),
         putStay: async (id, doc) => { s.set(id, clone(doc)); },
         deleteStay: async (id) => { s.delete(id); },

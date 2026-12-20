@@ -5,6 +5,11 @@ import { AuthController } from './identity/auth.controller';
 import { AuthService } from './identity/auth.service';
 import { MemoryIdentityStore, MemoryLimiter } from './identity/memory.identity';
 import { IDENTITY, IdentityStore, LIMITER, Limiter } from './identity/store';
+import { ChatController } from './chat/chat.controller';
+import { ChatService } from './chat/chat.service';
+import { MemoryChatStore } from './chat/memory.chat';
+import { CHAT_STORE, ChatStore } from './chat/store';
+import { SupportService } from './chat/support.service';
 import { MarketController } from './market/market.controller';
 import { MarketService } from './market/market.service';
 import { MemoryMarketStore } from './market/memory.market';
@@ -45,17 +50,20 @@ const logNotifier: Notifier = { tell: async (n) => void console.log('notice', n.
 
 /** The module, with its parts overridable: tests pass their own store, clock and providers. */
 export function buildModule(parts: {
-  store?: BillingStore; market?: MarketStore; identity?: IdentityStore; listings?: ListingStore; limiter?: Limiter; db?: MemoryDb;
+  store?: BillingStore; market?: MarketStore; chat?: ChatStore; identity?: IdentityStore; listings?: ListingStore; limiter?: Limiter; db?: MemoryDb;
   notifier?: Notifier; now?: () => number; providers?: any; secret?: string;
 } = {}) {
   const db = parts.db ?? new MemoryDb();
   @Module({
-    controllers: [HealthController, BillingController, AuthController, ListingsController, MarketController],
+    controllers: [HealthController, BillingController, AuthController, ListingsController, MarketController, ChatController],
     providers: [
       BillingService,
       AuthService,
       ListingsService,
       MarketService,
+      ChatService,
+      SupportService,
+      { provide: CHAT_STORE, useValue: parts.chat ?? new MemoryChatStore(db) },
       { provide: MARKET_STORE, useValue: parts.market ?? new MemoryMarketStore(db) },
       AuthGuard,
       { provide: IDENTITY, useValue: parts.identity ?? new MemoryIdentityStore(db) },

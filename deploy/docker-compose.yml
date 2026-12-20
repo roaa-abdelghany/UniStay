@@ -1,0 +1,41 @@
+# One server: PostgreSQL + the API + Caddy (HTTPS by itself). Run from this folder: `docker compose up -d`.
+# Secrets come from `.env` next to this file (see .env.example); it is never committed.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: unistay
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: unistay
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unistay"]
+      interval: 10s
+      retries: 5
+    # No published port: only the API (same network) can reach the database.
+
+  api:
+    build: ../api
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://unistay:${DB_PASSWORD}@db:5432/unistay
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: "3000"
+    # No published port either: Caddy is the only way in.
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [api]
+
+volumes:
+  dbdata:
+  caddydata:

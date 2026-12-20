@@ -15,7 +15,7 @@ const token = (sub: string) => `Bearer ${signToken({ sub }, SECRET, 3600, NOW)}`
 beforeEach(async () => {
   w = await makeWorld();
   const mod = await Test.createTestingModule({
-    imports: [buildModule({ identity: w.identity, listings: w.listingStore, market: w.marketStore, db: w.db, notifier: { tell: async (n) => void w.notices.push(n) }, store: w.store, now: () => w.clock.now, providers: w.providers, secret: SECRET })],
+    imports: [buildModule({ identity: w.identity, listings: w.listingStore, market: w.marketStore, chat: w.chatStore, db: w.db, notifier: { tell: async (n) => void w.notices.push(n) }, store: w.store, now: () => w.clock.now, providers: w.providers, secret: SECRET })],
   }).compile();
   app = mod.createNestApplication();
   await app.init();
@@ -166,5 +166,30 @@ describe('bookings, reviews and favourites over HTTP', () => {
     await http.delete(`/v1/favourites/${place}`).set('Authorization', S).expect(200);
     await http.post(`/v1/listings/${place}/reviews`).set('Authorization', S).send({ rating: 5, comment: 'x', categories: {} }).expect(400);
     expect((await http.get(`/v1/listings/${place}/reviews`).set('Authorization', S).expect(200)).body).toEqual([]);
+  });
+});
+
+describe('chat, blocking and support over HTTP', () => {
+  it('writes, reads, blocks and asks support', async () => {
+    const http = request(app.getHttpServer());
+    const reg = async (email: string, role: string) => (await http.post('/v1/auth/register').send({ email, password: 'a-long-enough-pass', name: 'Some Person', role }).expect(201)).body.accessToken;
+    const L = `Bearer ${await reg('chatlandlord@example.test', 'landlord')}`;
+    const S = `Bearer ${await reg('chatstudent@example.test', 'student')}`;
+    const place = (await http.post('/v1/listings').set('Authorization', L).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed' }).expect(201)).body.id;
+    await http.post('/v1/messages').send({ propertyId: place, text: 'hi' }).expect(401);
+    const sent = await http.post('/v1/messages').set('Authorization', S).send({ propertyId: place, text: 'Is it free?' }).expect(201);
+    const threads = (await http.get('/v1/threads').set('Authorization', L).expect(200)).body;
+    expect(threads[0]).toMatchObject({ unread: 1, lastMessage: 'Is it free?' });
+    const msgs = (await http.get(`/v1/threads/${sent.body.threadId}/messages`).set('Authorization', L).expect(200)).body;
+    expect(msgs.length).toBe(1);
+    await http.get(`/v1/threads/${sent.body.threadId}/messages`).set('Authorization', `Bearer ${await reg('nosy@example.test', 'student')}`).expect(404);
+    const studentId = threads[0].withId;
+    await http.put(`/v1/blocks/${studentId}`).set('Authorization', L).expect(200);
+    await http.post('/v1/messages').set('Authorization', S).send({ propertyId: place, text: 'again' }).expect(403);
+    await http.delete(`/v1/blocks/${studentId}`).set('Authorization', L).expect(200);
+    const t = await http.post('/v1/support/tickets').set('Authorization', S).send({ subject: 'Help', category: 'other', text: 'Please help' }).expect(201);
+    expect((await http.get(`/v1/support/tickets/${t.body.id}`).set('Authorization', S).expect(200)).body.messages.length).toBe(1);
+    await http.get('/v1/admin/support/tickets').set('Authorization', S).expect(403);
+    await http.get(`/v1/support/tickets/${t.body.id}`).set('Authorization', L).expect(404);
   });
 });
