@@ -8,6 +8,7 @@ import 'package:unistay_core/unistay_core.dart';
 import 'package:unistay_design_system/unistay_design_system.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 import 'package:unistay_shared_features/unistay_shared_features.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../state/landlord_state.dart';
 
@@ -15,7 +16,10 @@ import '../state/landlord_state.dart';
 /// bought and where each payment stands. Prices come from the catalog the administrators keep; the server works out
 /// every price again when an order is made.
 class GrowScreen extends StatefulWidget {
-  const GrowScreen({super.key});
+  const GrowScreen({super.key, this.openUrl});
+
+  /// Opens the payment page. The phone's browser unless a test gives another.
+  final Future<bool> Function(Uri url)? openUrl;
 
   @override
   State<GrowScreen> createState() => _GrowScreenState();
@@ -77,6 +81,24 @@ class _GrowScreenState extends State<GrowScreen> {
         } else {
           showToast(context, t('Order created. Pay, then send the receipt below.', 'تم إنشاء الطلب. ادفع ثم أرسل الإيصال بالأسفل.'));
         }
+      });
+
+  Future<void> _payOnline(BillingOrder order) => _run(() async {
+        final url = await _billing!.startOnlinePayment(order.id);
+        final uri = Uri.tryParse(url);
+        // Only the payment page over a secure link is ever opened.
+        if (uri == null || uri.scheme != 'https') {
+          throw const AppFailure('The payment page could not be opened.');
+        }
+        final opened = await (widget.openUrl ?? (u) => launchUrl(u, mode: LaunchMode.externalApplication))(uri);
+        if (!mounted) return;
+        showToast(
+          context,
+          opened
+              ? t('Finish paying on the page that opened. This order updates by itself.', 'أكمل الدفع في الصفحة التي فُتحت. سيتحدث الطلب تلقائيا.')
+              : t('Could not open the payment page.', 'تعذر فتح صفحة الدفع.'),
+          opened ? ToastType.info : ToastType.error,
+        );
       });
 
   Future<void> _sendReceipt(BillingOrder order) => _run(() async {
@@ -267,6 +289,7 @@ class _GrowScreenState extends State<GrowScreen> {
       OrderStatus.paid => (t('Paid', 'تم الدفع'), Colors.green.shade700),
       OrderStatus.rejected => (t('Not accepted', 'غير مقبول'), Colors.red.shade700),
       OrderStatus.cancelled => (t('Cancelled', 'ملغي'), p.textSecondary),
+      OrderStatus.refunded => (t('Refunded', 'تم الرد'), p.textSecondary),
     };
     final pay = catalog.payment;
     return Padding(
@@ -288,6 +311,18 @@ class _GrowScreenState extends State<GrowScreen> {
               Text(t('Receipt ${o.receiptNo}', 'إيصال ${o.receiptNo}'), style: TextStyle(color: p.textSecondary)),
             if (o.status == OrderStatus.rejected && o.reason.isNotEmpty) Text(o.reason, style: TextStyle(color: color)),
             if (o.status.isOpen && o.finalPrice > 0) ...[
+              if (o.status == OrderStatus.pendingPayment && pay.onlineEnabled) ...[
+                const SizedBox(height: 8),
+                PrimaryButton(
+                  key: ValueKey('online-${o.id}'),
+                  label: t('Pay ${formatEgp(o.finalPrice)} online', 'ادفع ${formatEgp(o.finalPrice)} أونلاين'),
+                  icon: Icons.lock_outline,
+                  height: 44,
+                  onPressed: _busy ? null : () => _payOnline(o),
+                ),
+                const SizedBox(height: 4),
+                Text(t('Or pay by transfer:', 'أو ادفع بالتحويل:'), style: TextStyle(color: p.textSecondary)),
+              ],
               const SizedBox(height: 8),
               Text(t('Pay ${formatEgp(o.finalPrice)} to:', 'ادفع ${formatEgp(o.finalPrice)} إلى:'), style: const TextStyle(fontWeight: FontWeight.w700)),
               if (pay.walletNumber.isNotEmpty) SelectableText(t('Wallet: ${pay.walletNumber}', 'المحفظة: ${pay.walletNumber}')),

@@ -14,6 +14,8 @@ class _Billing implements BillingRepository {
   final List<BillingOrder> orders;
   final approved = <String>[];
   final rejected = <(String, String)>[];
+  final refunded = <(String, String)>[];
+  PaymentCheck check = const PaymentCheck();
   final granted = <Map<String, String?>>[];
   BillingCatalog? saved;
   OrderStatus? lastFilter;
@@ -40,6 +42,16 @@ class _Billing implements BillingRepository {
     saved = c;
   }
 
+  @override
+  Future<String> startOnlinePayment(String orderId) async => 'https://pay.example.test/$orderId';
+  @override
+  Future<bool> refundOrder(String orderId, String reason) async {
+    refunded.add((orderId, reason));
+    return false;
+  }
+
+  @override
+  Future<PaymentCheck> paymentCheck({int days = 30}) async => check;
   @override
   Future<String> receiptUrl(String path) async => 'https://example.test/r.jpg';
   @override
@@ -245,6 +257,54 @@ void main() {
       {'landlord': 'l9', 'item': 'pro', 'property': null, 'note': 'Launch partner'}
     ]);
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a paid order can be refunded with a reason; a free one cannot', (tester) async {
+    final b = await _pump(tester, _Billing(orders: [_order('o1', OrderStatus.paid, paid: 250), _order('o2', OrderStatus.paid, paid: 0)]));
+    await tester.tap(find.byKey(const ValueKey('filter-paid')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('refund-o2')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('refund-o1')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byKey(const ValueKey('refundReason')), 'Listing was wrong');
+    await tester.tap(find.byKey(const ValueKey('refundOk')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(b.refunded, [('o1', 'Listing was wrong')]);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('the online payment switch is saved with the catalog', (tester) async {
+    final b = await _pump(tester, _Billing(catalog: const BillingCatalog(freeTierOn: true)));
+    await _tab(tester, 'Pricing & offers');
+    await tester.ensureVisible(find.byKey(const ValueKey('onlineSwitch')));
+    await tester.tap(find.byKey(const ValueKey('onlineSwitch')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('saveCatalog')));
+    await tester.tap(find.byKey(const ValueKey('saveCatalog')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(b.saved!.payment.onlineEnabled, isTrue);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('the payment check lists what does not add up, or says all is well', (tester) async {
+    final b = _Billing()
+      ..check = const PaymentCheck(
+        matched: 4,
+        paidEgp: 1200,
+        issues: [PaymentIssue(orderId: 'o9', what: 'unpaid', amountEgp: 500, transactionId: 't9')],
+      );
+    await _pump(tester, b);
+    await _tab(tester, 'Revenue');
+    await tester.ensureVisible(find.byKey(const ValueKey('checkPayments')));
+    await tester.tap(find.byKey(const ValueKey('checkPayments')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Money taken, order not paid · EGP 500'), findsOneWidget);
+    expect(find.textContaining('o9'), findsOneWidget);
+    expect(find.byKey(const ValueKey('checkClean')), findsNothing);
+    b.check = const PaymentCheck(matched: 2, paidEgp: 400);
+    await tester.tap(find.byKey(const ValueKey('checkPayments')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('checkClean')), findsOneWidget);
   });
 
   testWidgets('reads in Arabic', (tester) async {

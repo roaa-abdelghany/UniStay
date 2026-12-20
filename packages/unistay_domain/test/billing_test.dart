@@ -12,6 +12,7 @@ BillingOrder _order(String item, int list, int paid, int paidAt, {OrderStatus st
 
 void main() {
   _spreadTests();
+  _paymentTests();
   group('BillingCatalog.priceOf', () {
     BillingOffer offer(String id, {bool free = false, int percent = 50, List<String> items = const [], int from = 0, int to = 0, bool active = true}) =>
         BillingOffer(id: id, labelEn: id, free: free, percent: percent, appliesTo: items, startsAt: from, endsAt: to, active: active);
@@ -159,6 +160,41 @@ void _spreadTests() {
     test('when only featured listings are left they fill the end', () {
       final out = spreadFeatured([p('f0', featured: true), p('f1', featured: true), p('f2', featured: true), p('n0')]).map((x) => x.id);
       expect(out, ['f0', 'n0', 'f1', 'f2']);
+    });
+  });
+}
+
+void _paymentTests() {
+  group('online payment', () {
+    test('the switch is off unless set, and survives a save', () {
+      expect(const BillingPayment().onlineEnabled, isFalse);
+      expect(BillingPayment.fromMap({'onlineEnabled': true}).onlineEnabled, isTrue);
+      expect(BillingPayment.fromMap(const BillingPayment(onlineEnabled: true).toMap()).onlineEnabled, isTrue);
+      expect(BillingPayment.fromMap('junk').onlineEnabled, isFalse);
+    });
+
+    test('refunded is a status of its own, and not open', () {
+      expect(OrderStatus.of('refunded'), OrderStatus.refunded);
+      expect(OrderStatus.refunded.isOpen, isFalse);
+    });
+
+    test('the payment check reads the server report into one list of things to look at', () {
+      final r = PaymentCheck.fromMap({
+        'days': 30, 'orders': 5, 'payments': 6, 'matched': 4, 'paidEgp': 900, 'truncated': false,
+        'unpaidPayments': [{'orderId': 'a', 'paidEgp': 200, 'transactionId': 't1', 'orderStatus': 'cancelled'}],
+        'missingPayments': [{'orderId': 'b', 'amountEgp': 300}],
+        'amountMismatches': [{'orderId': 'c', 'orderEgp': 200, 'paidEgp': 150, 'transactionId': 't3'}],
+        'flagged': [{'orderId': 'd', 'flag': 'already_paid', 'amountEgp': 200, 'transactionId': 't4'}],
+      });
+      expect(r.matched, 4);
+      expect(r.paidEgp, 900);
+      expect(r.clean, isFalse);
+      expect(r.issues.map((i) => '${i.orderId}:${i.what}:${i.amountEgp}'), ['a:unpaid:200', 'b:missing:300', 'c:amount:150', 'd:already_paid:200']);
+    });
+
+    test('an empty or odd report is a clean check', () {
+      expect(PaymentCheck.fromMap(const {}).clean, isTrue);
+      expect(PaymentCheck.fromMap({'unpaidPayments': 'x', 'flagged': [1, null]}).clean, isTrue);
     });
   });
 }

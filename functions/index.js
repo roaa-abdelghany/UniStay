@@ -13,7 +13,7 @@ const {
 } = require('firebase-functions/v2/firestore');
 const { onObjectFinalized } = require('firebase-functions/v2/storage');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const functionsV1 = require('firebase-functions/v1');
 const logger = require('firebase-functions/logger');
@@ -28,6 +28,8 @@ const { decideAcceptance, releaseBed, releaseDeletedBed, releaseStay } = require
 const { unfeatureIfRewritten, uninspectIfRewritten } = require('./lib/listing');
 const { markDuplicate } = require('./lib/listing-quality');
 const billing = require('./lib/billing-calls');
+const paymentCalls = require('./lib/payments-calls');
+const payments = require('./lib/payments');
 const { endPendingBookings, hasBlocked, withholdsStatusNotice } = require('./lib/blocks');
 const { recordContact, recordMessageContact, followRename } = require('./lib/contacts');
 const {
@@ -718,6 +720,36 @@ const billingCall = (name, handler) => {
 };
 ['createOrder', 'attachReceipt', 'cancelOrder', 'reviewOrder', 'grantEntitlement', 'setCatalog']
   .forEach((name) => billingCall(name, billing[name]));
+
+// Online payment (lib/payments-calls.js). Paymob's settings are secrets in production; in the emulator they come
+// from the environment so the tests can point at a fake gateway. Nothing here is on until an administrator
+// switches "pay online" on in the pricing screen AND the secrets exist.
+const paymobSecrets = ['PAYMOB_API_KEY', 'PAYMOB_HMAC_SECRET', 'PAYMOB_INTEGRATION_ID', 'PAYMOB_IFRAME_ID']
+  .map((name) => defineSecret(name));
+const providerFor = (name) => payments.providerFor(name, { env: process.env });
+const paymentDeps = () => ({ ...billingDeps(), providerFor });
+const paymentCall = (name) => {
+  exports[name] = onCall({ maxInstances: 5, enforceAppCheck, secrets: paymobSecrets }, (request) =>
+    paymentCalls[name](paymentDeps(), { uid: request.auth?.uid, data: request.data }));
+};
+['startOnlinePayment', 'refundOrder', 'paymentReport'].forEach(paymentCall);
+
+// Paymob calls this when a payment is processed. It trusts nothing in the request until the signature checks.
+exports.paymobCallback = onRequest({ maxInstances: 5, secrets: paymobSecrets }, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).send('POST only');
+  const provider = providerFor('paymob');
+  if (!provider) return res.status(503).send('not set up');
+  try {
+    const result = await paymentCalls.handleWebhook(
+      { db: db(), tell: tellBilling, provider },
+      { hmac: String(req.query.hmac || ''), body: req.body },
+    );
+    return res.status(result.status).send(result.body);
+  } catch (e) {
+    logger.error('paymob callback failed', e);
+    return res.status(500).send('try again');
+  }
+});
 
 // Ends boosts, warns of plans about to end, pauses listings over the allowance after their notice and removes
 // old receipt pictures. Safe to run again.

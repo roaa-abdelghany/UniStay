@@ -69,8 +69,8 @@ test('an order moves only forward', () => {
   assert.ok(b.canMove('awaiting_review', 'paid'));
   assert.ok(b.canMove('awaiting_review', 'rejected'));
   assert.ok(b.canMove('pending_payment', 'cancelled'));
-  for (const from of ['paid', 'rejected', 'cancelled']) {
-    for (const to of ['pending_payment', 'awaiting_review', 'paid', 'rejected', 'cancelled']) {
+  for (const from of ['rejected', 'cancelled', 'refunded']) {
+    for (const to of ['pending_payment', 'awaiting_review', 'paid', 'rejected', 'cancelled', 'refunded']) {
       assert.equal(b.canMove(from, to), false, `${from} -> ${to}`);
     }
   }
@@ -190,4 +190,51 @@ test('a free offer needs no percent', () => {
   const c = goodCatalog();
   c.offers[0] = { id: 'free', labelEn: 'Free', mode: 'free' };
   assert.equal(b.validateCatalog(c).offers[0].percent, 100);
+});
+
+test('a paid order can be refunded, once, and nothing moves out of refunded', () => {
+  assert.ok(b.canMove('paid', 'refunded'));
+  assert.equal(b.canMove('paid', 'cancelled'), false);
+  assert.equal(b.canMove('pending_payment', 'refunded'), false);
+});
+
+test('a refund takes back the days that order added, never below now', () => {
+  const plan = { itemKind: 'plan', periodDays: 30 };
+  assert.equal(b.afterRefund(plan, { planEndsAt: NOW + 45 * b.DAY }, NOW).planEndsAt, NOW + 15 * b.DAY);
+  assert.equal(b.afterRefund(plan, { planEndsAt: NOW + 10 * b.DAY }, NOW).planEndsAt, NOW);
+  const boost = { itemKind: 'boost', periodDays: 7 };
+  assert.equal(b.afterRefund(boost, { featuredUntil: NOW + 10 * b.DAY }, NOW).featuredUntil, NOW + 3 * b.DAY);
+  assert.equal(b.afterRefund(boost, {}, NOW).featuredUntil, NOW);
+});
+
+test('payment instructions carry the online switch, off unless set', () => {
+  assert.equal(b.validateCatalog(goodCatalog()).payment.onlineEnabled, false);
+  assert.equal(b.validateCatalog({ ...goodCatalog(), payment: { onlineEnabled: true } }).payment.onlineEnabled, true);
+});
+
+const pay = (over) => ({ orderId: 'o1', transactionId: '1', amountCents: 20000, success: true, ...over });
+const ord = (over) => ({ id: 'o1', status: 'paid', finalPrice: 200, ...over });
+
+test('reconciliation: a paid order with its payment matches', () => {
+  const r = b.reconcile([ord()], [pay()]);
+  assert.deepEqual([r.matched, r.paidEgp, r.unpaidPayments, r.missingPayments, r.amountMismatches], [1, 200, [], [], []]);
+});
+
+test('reconciliation: money taken for an order that is not paid is reported', () => {
+  const r = b.reconcile([ord({ status: 'cancelled' })], [pay(), pay({ orderId: 'ghost', transactionId: '2' })]);
+  assert.deepEqual(r.unpaidPayments.map((x) => [x.orderId, x.orderStatus]), [['o1', 'cancelled'], ['ghost', 'unknown']]);
+  assert.equal(r.matched, 0);
+});
+
+test('reconciliation: a paid order with no payment, and a different amount, are reported', () => {
+  assert.deepEqual(b.reconcile([ord()], []).missingPayments, [{ orderId: 'o1', amountEgp: 200 }]);
+  const r = b.reconcile([ord()], [pay({ amountCents: 15000 })]);
+  assert.deepEqual(r.amountMismatches.map((x) => [x.orderEgp, x.paidEgp]), [[200, 150]]);
+  assert.equal(r.matched, 0);
+});
+
+test('reconciliation: failed payments and refunds are not money in; a refunded order still matches its payment', () => {
+  assert.equal(b.reconcile([], [pay({ success: false })]).unpaidPayments.length, 0);
+  assert.equal(b.reconcile([], [pay({ refund: true })]).unpaidPayments.length, 0);
+  assert.equal(b.reconcile([ord({ status: 'refunded' })], [pay()]).matched, 1);
 });

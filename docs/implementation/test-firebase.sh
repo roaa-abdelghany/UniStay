@@ -24,7 +24,7 @@ case "${1:-rules}" in
     ;;
   functions)
     only=auth,firestore,functions,storage
-    files="${2:-functions.test.js billing.test.js}"
+    files="${2:-functions.test.js billing.test.js payments.test.js}"
     ;;
   *) echo "usage: $0 rules|functions" >&2; exit 2 ;;
 esac

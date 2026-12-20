@@ -264,6 +264,13 @@ service cloud.firestore {
         && (resource.data.landlordId == request.auth.uid || isAdmin());
       allow write: if false;
     }
+    // What the payment provider reported, one document per transaction. Administrators read it; only the
+    // server writes it.
+    match /payments/{id} {
+      allow get: if signedIn() && isAdmin();
+      allow list: if signedIn() && atMost(200) && isAdmin();
+      allow write: if false;
+    }
     match /promotions/{id} {
       allow read: if signedIn() && (resource.data.landlordId == request.auth.uid || isAdmin());
       allow write: if false;
