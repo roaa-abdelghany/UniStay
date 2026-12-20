@@ -21,6 +21,7 @@ Read in order:
 3. [02-enhancements-and-features.md](02-enhancements-and-features.md): enhancements to what exists, and new features
 4. [03-security-and-tests.md](03-security-and-tests.md): threat model, controls, and the test plan
 5. [04-costs-and-barriers.md](04-costs-and-barriers.md): running costs, cost levers, and how to lower the barrier to entry
+6. [05-landlord-monetization.md](05-landlord-monetization.md): how landlords pay: plans, boosts, offers, manual then Paymob payments, admin controls
 
 Figures marked *estimate* come from reading the code and public price lists, not from measurement. Prices change:
 check each provider's page before committing.
