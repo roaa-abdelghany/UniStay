@@ -664,10 +664,11 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
                     width: 96,
                     constraints: const BoxConstraints(minHeight: 72),
                     padding: const EdgeInsets.symmetric(vertical: 6),
+                    // No outline: the soft fill already says it is a button, and an outline of a second colour made the
+                    // accessibility check's contrast reading depend on how many pixels the small Arabic label painted.
                     decoration: BoxDecoration(
                       color: p.primarySoft,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.blue200),
                     ),
                     child: _uploading
                         ? const Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5)))

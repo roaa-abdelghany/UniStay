@@ -33,10 +33,6 @@ jobs:
       - name: Domain tests
         working-directory: packages/unistay_domain
         run: dart test
-      # The apps bundle no fonts, and a Linux runner has no Arabic one: without it Arabic text is not drawn in tests,
-      # and the accessibility checks in Arabic see an empty button. (Windows and macOS have Arabic system fonts.)
-      - name: Install an Arabic font for the tests
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core
       - name: Flutter tests
         run: |
           for dir in packages/* apps/*; do
