@@ -3,7 +3,7 @@ import { Pool, PoolClient } from 'pg';
 import { Doc } from '../billing/store';
 import { MarketStore, MarketTx } from './store';
 
-const bk = (r: any): Doc => ({ id: r.id, studentId: r.student_id, landlordId: r.landlord_id, propertyId: r.property_id, ...r.data });
+const bk = (r: any): Doc => ({ id: r.id, studentId: r.student_id, landlordId: r.landlord_id, propertyId: r.property_id, ...r.data, status: r.status });
 const rv = (r: any): Doc => ({ id: r.id, propertyId: r.property_id, userId: r.user_id, ...r.data });
 const without = (d: Doc, ...keys: string[]) => Object.fromEntries(Object.entries(d).filter(([k]) => !keys.includes(k)));
 
@@ -25,7 +25,7 @@ class PgTx implements MarketTx {
   async insertBooking(doc: Doc) {
     const id = randomUUID();
     await this.q('insert into bookings (id, student_id, landlord_id, property_id, status, data) values ($1,$2,$3,$4,$5,$6::jsonb)',
-      [id, doc.studentId, doc.landlordId, doc.propertyId, doc.status, JSON.stringify(without(doc, 'studentId', 'landlordId', 'propertyId', 'id'))]);
+      [id, doc.studentId, doc.landlordId, doc.propertyId, doc.status, JSON.stringify(without(doc, 'studentId', 'landlordId', 'propertyId', 'id', 'status'))]);
     return id;
   }
   async patchBooking(id: string, patch: Doc) {
