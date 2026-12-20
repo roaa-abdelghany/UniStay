@@ -280,3 +280,12 @@ html.rm html { scroll-behavior: auto; }html.rm *,
 html.rm *::before,
 html.rm *::after { animation: none !important; transition: none !important; }html.rm .walker.enter { transform: none; }html.rm .chap { height: auto; }html.rm .stage { position: static; height: auto; min-height: 0; padding-block: 4rem 2rem; overflow: visible; }html.rm .board { height: 30rem; }html.rm .map-bubble { display: none; }html.rm .steps li { opacity: 1; }html.rm .steps li:not(.on) { display: block; }
 .wish .err { color: #BE123C; }
+
+/* hero: never let the copy run into the scene, on short or zoomed-in windows */
+.hero { padding-bottom: clamp(230px, 40vh, 380px); justify-content: center; }
+.hero-copy { padding-top: 5.5rem; padding-bottom: 1rem; max-width: 40rem; }
+.hero h1 { font-size: clamp(2.2rem, min(6vw, 10.5vh), 5rem); }
+.lead { font-size: clamp(1rem, min(1.8vw, 2.6vh), 1.25rem); }
+.scroll-cue { display: none; }
+.note { opacity: min(1, calc(var(--p) * 1.6)); }
+@media (max-width: 820px) { .hero { padding-bottom: 230px; } .hero h1 { font-size: 2.2rem; } }
