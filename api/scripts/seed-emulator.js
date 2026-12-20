@@ -16,7 +16,7 @@ const db = getFirestore(initializeApp({ projectId: process.env.GCLOUD_PROJECT ||
     db.doc('admins/ghost').set({ since: now }),
     db.doc('properties/p1').set({
       title: 'Sunny room', landlordId: 'landlord1', landlordName: 'Omar Hassan', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza',
-      monthlyRent: 3000, type: 'Private Room', gender: 'Mixed', furnished: true, availableBeds: 2, availability: 'Few spaces left',
+      monthlyRent: 3000, type: 'Private Room', gender: 'Any', furnished: true, availableBeds: 2, availability: 'Few spaces left',
       photos: ['https://img.example.test/a.jpg'], amenities: ['WiFi'], featured: true, featuredUntil: now + 86400000, rating: 4.5, reviewCount: 2,
       createdAt: Timestamp.fromMillis(now - 5000), legacyScore: 7,
     }),

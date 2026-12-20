@@ -104,7 +104,7 @@ void flat;
 
 describe('sign-in and listings over HTTP', () => {
   const body = { email: 'sara@example.test', password: 'a-long-enough-pass', name: 'Sara Ali' };
-  const mk = (over: object = {}) => ({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed', ...over });
+  const mk = (over: object = {}) => ({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any', ...over });
 
   it('registers, signs in, refreshes once, and the token opens "me"', async () => {
     const http = request(app.getHttpServer());
@@ -151,7 +151,7 @@ describe('bookings, reviews and favourites over HTTP', () => {
     const reg = async (email: string, role: string) => (await http.post('/v1/auth/register').send({ email, password: 'a-long-enough-pass', name: 'Some Person', role }).expect(201)).body.accessToken;
     const L = `Bearer ${await reg('newlandlord@example.test', 'landlord')}`;
     const S = `Bearer ${await reg('newstudent@example.test', 'student')}`;
-    const place = (await http.post('/v1/listings').set('Authorization', L).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed' }).expect(201)).body.id;
+    const place = (await http.post('/v1/listings').set('Authorization', L).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' }).expect(201)).body.id;
     const ask = { propertyId: place, kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM' };
     await http.post('/v1/bookings').send(ask).expect(401);
     await http.post('/v1/bookings').set('Authorization', L).send(ask).expect(403);
@@ -175,7 +175,7 @@ describe('chat, blocking and support over HTTP', () => {
     const reg = async (email: string, role: string) => (await http.post('/v1/auth/register').send({ email, password: 'a-long-enough-pass', name: 'Some Person', role }).expect(201)).body.accessToken;
     const L = `Bearer ${await reg('chatlandlord@example.test', 'landlord')}`;
     const S = `Bearer ${await reg('chatstudent@example.test', 'student')}`;
-    const place = (await http.post('/v1/listings').set('Authorization', L).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed' }).expect(201)).body.id;
+    const place = (await http.post('/v1/listings').set('Authorization', L).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' }).expect(201)).body.id;
     await http.post('/v1/messages').send({ propertyId: place, text: 'hi' }).expect(401);
     const sent = await http.post('/v1/messages').set('Authorization', S).send({ propertyId: place, text: 'Is it free?' }).expect(201);
     const threads = (await http.get('/v1/threads').set('Authorization', L).expect(200)).body;
@@ -203,7 +203,7 @@ describe('admin over HTTP', () => {
     const kid = await reg('kid@example.test', 'student');
     w.db.admins.add(boss.user.id);
     const [O, B, K] = [owner, boss, kid].map((x) => `Bearer ${x.accessToken}`);
-    const place = (await http.post('/v1/listings').set('Authorization', O).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed' }).expect(201)).body.id;
+    const place = (await http.post('/v1/listings').set('Authorization', O).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' }).expect(201)).body.id;
     await http.post(`/v1/listings/${place}/report`).set('Authorization', K).send({ reason: 'Fake' }).expect(201);
     await http.post(`/v1/listings/${place}/report`).set('Authorization', K).send({ reason: 'Fake' }).expect(409);
     await http.get('/v1/admin/stats').set('Authorization', K).expect(403);

@@ -54,7 +54,7 @@ export async function makeWorld({ withGateway = true, saveCatalog = true } = {})
   store.listings.set('p2', flat('other'));
   if (saveCatalog) await service.setCatalog('admin', CATALOG);
   const listingStore = new MemoryListingStore(db);
-  const listings = new ListingsService(listingStore, identity, () => clock.now, service);
+  const listings = new ListingsService(listingStore, identity, () => clock.now, service, new MemoryMarketStore(db));
   const auth = new AuthService(identity, new MemoryLimiter(), () => clock.now, 'x'.repeat(40));
   const marketStore = new MemoryMarketStore(db);
   const chatStore = new MemoryChatStore(db);

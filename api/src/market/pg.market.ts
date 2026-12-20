@@ -86,6 +86,12 @@ export class PgMarketStore implements MarketStore {
     const r = await this.pool.query('select * from bookings where id = $1', [id]);
     return r.rows[0] ? bk(r.rows[0]) : null;
   }
+  async hasAccess(studentId: string, propertyId: string) {
+    const r = await this.pool.query(
+      `select 1 from bookings where student_id = $1 and property_id = $2 and status = 'Accepted'
+       union all select 1 from stays where id = $3 limit 1`, [studentId, propertyId, `${propertyId}__${studentId}`]);
+    return r.rowCount === 1;
+  }
   async bookingCounts() {
     const out: Record<string, number> = {};
     for (const r of (await this.pool.query('select status, count(*) as n from bookings group by status')).rows) out[r.status] = Number(r.n);

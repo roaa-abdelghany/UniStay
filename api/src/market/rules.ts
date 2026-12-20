@@ -128,8 +128,8 @@ export function withBedTaken(l: Record<string, any>) {
   const left = l.availableBeds - 1;
   if (left < 0) return null;
   const patch: Record<string, any> = { availableBeds: left };
-  if (left === 0) patch.availability = 'Full';
-  else if (left === 1 && l.availability !== 'Full') patch.availability = 'Limited';
+  if (left === 0) patch.availability = 'Fully Booked';
+  else if (left === 1 && l.availability !== 'Fully Booked') patch.availability = 'Few spaces left';
   return patch;
 }
 
@@ -138,6 +138,6 @@ export function withBedReturned(l: Record<string, any>) {
   if (!hasBeds(l)) return {};
   const left = l.availableBeds + 1;
   const patch: Record<string, any> = { availableBeds: left };
-  if (l.availability === 'Full') patch.availability = left === 1 ? 'Limited' : 'Available';
+  if (l.availability === 'Fully Booked') patch.availability = left === 1 ? 'Few spaces left' : 'Available';
   return patch;
 }

@@ -4,9 +4,10 @@ import { HttpsError } from '../common/errors';
 // The search and its "at most one featured listing in every four results" mirror the apps'
 // packages/unistay_domain/lib/src/logic/property_query.dart.
 
-export const TYPES = ['Private Room', 'Shared Room', 'Studio', 'Apartment', 'Shared Apartment'];
-export const GENDERS = ['Male', 'Female', 'Mixed'];
-export const AVAILABILITY = ['Available', 'Limited', 'Full'];
+// The same words the apps use (packages/unistay_domain/lib/src/enums.dart), so a listing reads the same in both.
+export const TYPES = ['Apartment', 'Private Room', 'Shared Room', 'Bed'];
+export const GENDERS = ['Any', 'Male', 'Female'];
+export const AVAILABILITY = ['Available', 'Few spaces left', 'Fully Booked'];
 
 /** What the owner may write. Everything else (hidden, paused, featured, rating, counts ...) is the server's. */
 export const OWNER_KEYS = [
@@ -91,7 +92,16 @@ export function validateListing(input: any, { partial }: { partial: boolean }): 
   }
   if (has('rules')) out.rules = list(input.rules, 30, 120, 'Rules');
   if (has('amenities')) out.amenities = list(input.amenities, 40, 60, 'Amenities');
-  if (has('nearbyServices')) out.nearbyServices = list(input.nearbyServices, 30, 80, 'Nearby services');
+  if (has('nearbyServices')) {
+    // The same shape the apps write: { name, type, distance } with texts, at most 3 (the listing form's limit is lower than ours).
+    const v = input.nearbyServices;
+    if (!Array.isArray(v) || v.length > 10) throw bad('Nearby services: at most 10.');
+    out.nearbyServices = v.map((s: any) => {
+      if (!s || typeof s !== 'object' || typeof s.name !== 'string' || typeof s.type !== 'string' || typeof s.distance !== 'string') throw bad('Nearby service needs a name, a type and a distance.');
+      if (s.name.length > 80 || s.type.length > 40 || s.distance.length > 20) throw bad('Nearby service text is too long.');
+      return { name: s.name.trim(), type: s.type, distance: s.distance.trim() };
+    });
+  }
   if (has('photos')) {
     out.photos = list(input.photos, 30, 500, 'Photos');
     // Only pictures served over https are accepted: a listing cannot point at a local file or a script.
@@ -127,7 +137,13 @@ export interface SearchFilters {
   type?: string;
   gender?: string;
   furnished?: boolean;
-  sort?: 'recommended' | 'priceAsc' | 'priceDesc' | 'newest';
+  minRooms?: number;
+  /** Listings at most this far from their campus, in km. */
+  maxDistance?: number;
+  /** Every one of these must be offered. */
+  amenities?: string[];
+  featured?: boolean;
+  sort?: 'recommended' | 'priceAsc' | 'priceDesc' | 'newest' | 'distance' | 'rating';
   limit?: number;
   offset?: number;
 }
@@ -155,10 +171,14 @@ export function searchListings(all: Record<string, any>[], f: SearchFilters) {
   let list = all.filter((l) => isLive(l)).filter((l) => {
     if (f.university && l.university !== f.university) return false;
     if (f.type && l.type !== f.type) return false;
-    if (f.gender && l.gender !== f.gender && l.gender !== 'Mixed') return false;
+    if (f.gender && f.gender !== 'Any' && l.gender !== f.gender && l.gender !== 'Any') return false;
     if (f.furnished !== undefined && (l.furnished === true) !== f.furnished) return false;
     if (f.minRent !== undefined && l.monthlyRent < f.minRent) return false;
     if (f.maxRent !== undefined && l.monthlyRent > f.maxRent) return false;
+    if (f.minRooms !== undefined && (Number(l.rooms) || 1) < f.minRooms) return false;
+    if (f.maxDistance !== undefined && !(typeof l.distanceKm === 'number' && l.distanceKm <= f.maxDistance)) return false;
+    if (f.amenities?.length && !f.amenities.every((a) => Array.isArray(l.amenities) && l.amenities.includes(a))) return false;
+    if (f.featured !== undefined && (l.featured === true) !== f.featured) return false;
     if (q && ![l.title, l.area, l.address, l.university].some((x) => String(x ?? '').toLowerCase().includes(q))) return false;
     return true;
   });
@@ -167,6 +187,8 @@ export function searchListings(all: Record<string, any>[], f: SearchFilters) {
     case 'priceAsc': list.sort((a, b) => a.monthlyRent - b.monthlyRent || created(b) - created(a)); break;
     case 'priceDesc': list.sort((a, b) => b.monthlyRent - a.monthlyRent || created(b) - created(a)); break;
     case 'newest': list.sort((a, b) => created(b) - created(a)); break;
+    case 'distance': list.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || created(b) - created(a)); break;
+    case 'rating': list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || (Number(b.reviewCount) || 0) - (Number(a.reviewCount) || 0) || created(b) - created(a)); break;
     default: {
       list.sort((a, b) => created(b) - created(a));
       if (q) {

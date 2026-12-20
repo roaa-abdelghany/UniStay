@@ -33,6 +33,25 @@ export class PgListingStore implements ListingStore {
        on conflict (id) do update set landlord_id = excluded.landlord_id, data = excluded.data`,
       [id, landlordId, JSON.stringify(rest)]);
   }
+  async addView(id: string, uid: string) {
+    const c = await this.pool.connect();
+    try {
+      await c.query('begin');
+      const seen = await c.query('insert into listing_views (property_id, user_id) values ($1, $2) on conflict do nothing', [id, uid]);
+      let done = false;
+      if (seen.rowCount === 1) {
+        const r = await c.query(`update listings set data = jsonb_set(data, '{views}', to_jsonb(coalesce((data->>'views')::int, 0) + 1)) where id = $1`, [id]);
+        done = r.rowCount === 1;
+      }
+      await c.query(done ? 'commit' : 'rollback');
+      return done;
+    } catch (e) {
+      await c.query('rollback').catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
   async counts() {
     const r = (await this.pool.query(
       `select count(*) as total,

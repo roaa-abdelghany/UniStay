@@ -5,7 +5,7 @@ type World = Awaited<ReturnType<typeof makeWorld>>;
 let w: World;
 let pid: string;
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: HttpsError) => e.code);
-const place = { title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed' };
+const place = { title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' };
 
 beforeEach(async () => {
   w = await makeWorld({ withGateway: false });

@@ -7,7 +7,7 @@ type World = Awaited<ReturnType<typeof makeWorld>>;
 let w: World;
 let pid: string;
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: HttpsError) => e.code);
-const place = { title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed' };
+const place = { title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' };
 const move = (over: any = {}) => ({ propertyId: pid, kind: 'booking', date: '2026-12-25', timeSlot: 'Move-in', ...over });
 
 beforeEach(async () => {
@@ -21,11 +21,11 @@ describe('beds', () => {
   it('the bed rules', () => {
     expect(withBedTaken({})).toEqual({});
     expect(withBedTaken({ availableBeds: 3 })).toEqual({ availableBeds: 2 });
-    expect(withBedTaken({ availableBeds: 2, availability: 'Available' })).toEqual({ availableBeds: 1, availability: 'Limited' });
-    expect(withBedTaken({ availableBeds: 1 })).toEqual({ availableBeds: 0, availability: 'Full' });
+    expect(withBedTaken({ availableBeds: 2, availability: 'Available' })).toEqual({ availableBeds: 1, availability: 'Few spaces left' });
+    expect(withBedTaken({ availableBeds: 1 })).toEqual({ availableBeds: 0, availability: 'Fully Booked' });
     expect(withBedTaken({ availableBeds: 0 })).toBeNull();
-    expect(withBedReturned({ availableBeds: 0, availability: 'Full' })).toEqual({ availableBeds: 1, availability: 'Limited' });
-    expect(withBedReturned({ availableBeds: 1, availability: 'Full' })).toEqual({ availableBeds: 2, availability: 'Available' });
+    expect(withBedReturned({ availableBeds: 0, availability: 'Fully Booked' })).toEqual({ availableBeds: 1, availability: 'Few spaces left' });
+    expect(withBedReturned({ availableBeds: 1, availability: 'Fully Booked' })).toEqual({ availableBeds: 2, availability: 'Available' });
     expect(withBedReturned({ availableBeds: 1, availability: 'Available' })).toEqual({ availableBeds: 2 });
   });
 
@@ -34,11 +34,11 @@ describe('beds', () => {
     const a = (await w.market.request('student', move())).id;
     const b = (await w.market.request('student2', move())).id;
     await w.market.change('owner', a, { status: 'Accepted' });
-    expect(await w.listingStore.get(pid)).toMatchObject({ availableBeds: 0, availability: 'Full' });
+    expect(await w.listingStore.get(pid)).toMatchObject({ availableBeds: 0, availability: 'Fully Booked' });
     expect(await w.marketStore.booking(a)).toMatchObject({ bedTaken: true });
     expect(await code(w.market.change('owner', b, { status: 'Accepted' }))).toBe('failed-precondition');
     await w.market.change('student', a, { status: 'Cancelled' });
-    expect(await w.listingStore.get(pid)).toMatchObject({ availableBeds: 1, availability: 'Limited' });
+    expect(await w.listingStore.get(pid)).toMatchObject({ availableBeds: 1, availability: 'Few spaces left' });
     expect(await w.marketStore.booking(a)).toMatchObject({ bedTaken: false });
     expect(await code(w.market.change('owner', b, { status: 'Accepted' }))).toBe('ok');
   });

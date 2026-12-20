@@ -1,7 +1,7 @@
 import { Doc } from '../billing/store';
 import { IdentityStore, UserRecord } from '../identity/store';
 import { ListingStore } from '../listings/store';
-import { AVAILABILITY, OWNER_KEYS } from '../listings/rules';
+import { AVAILABILITY, GENDERS, OWNER_KEYS, TYPES } from '../listings/rules';
 
 // The copy of Firestore data into this API's database (Stage 2 of docs/plans/DEPLOY.md). It only READS Firestore.
 // Conversions are pure and lenient: old documents may lack fields or hold them in older shapes, so nothing is
@@ -16,7 +16,6 @@ export interface Source {
 const SERVER_KEYS = ['hidden', 'paused', 'pausedReason', 'featured', 'featuredUntil', 'landlordVerified', 'landlordName',
   'landlordAvatarUrl', 'rating', 'reviewCount', 'views', 'favoritesCount', 'createdAt', 'keywords', 'videoUrl', 'nearbyServices', 'deposit', 'additionalCosts'];
 const KNOWN = new Set<string>([...OWNER_KEYS, ...SERVER_KEYS, 'landlordId']);
-const AVAILABILITY_ALIASES: Record<string, string> = { 'Few spaces left': 'Limited', 'Fully Booked': 'Full' };
 
 const str = (v: unknown, max = 5000) => (typeof v === 'string' ? v.slice(0, max) : undefined);
 const int = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : undefined);
@@ -46,13 +45,14 @@ export function convertListing(id: string, d: Record<string, any>): { listing: D
     out[k] = v;
   }
   if (typeof out.availability === 'string') {
-    out.availability = AVAILABILITY_ALIASES[out.availability] ?? out.availability;
     if (!AVAILABILITY.includes(out.availability)) delete out.availability;
   }
   out.createdAt = int(out.createdAt) ?? 0;
   for (const k of ['monthlyRent', 'rooms', 'availableBeds', 'reviewCount', 'views', 'favoritesCount']) {
     if (k in out) { const n = int(out[k]); if (n === undefined) delete out[k]; else out[k] = n; }
   }
+  if (typeof out.type === 'string' && !TYPES.includes(out.type)) delete out.type;
+  if (typeof out.gender === 'string' && !GENDERS.includes(out.gender)) delete out.gender;
   for (const k of ['hidden', 'paused', 'featured']) out[k] = out[k] === true;
   if (Array.isArray(out.photos)) out.photos = out.photos.filter((p: unknown) => typeof p === 'string');
   if (Array.isArray(out.amenities)) out.amenities = out.amenities.filter((p: unknown) => typeof p === 'string');

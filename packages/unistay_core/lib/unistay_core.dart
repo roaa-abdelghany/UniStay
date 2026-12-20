@@ -1,6 +1,9 @@
 /// UniStay core: Firebase data layer, app-wide state, localization, utilities.
 library;
 
+export 'src/api/api_client.dart';
+export 'src/api/api_config.dart';
+export 'src/api/api_property_repository.dart';
 export 'src/firebase/action_code_gateway.dart';
 export 'src/firebase/bootstrap.dart';
 export 'src/firebase/emulators.dart';
