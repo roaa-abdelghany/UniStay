@@ -22,7 +22,7 @@ function photoOwner(name) {
 
 /** The owner's uid for a path under avatars/{uid}/ (profile pictures) or property_videos/{uid}/, or null. */
 function mediaOwner(name) {
-  const m = /^(avatars|property_videos)\/([^/]+)\/.+$/.exec(String(name || ''));
+  const m = /^(avatars|property_videos|receipts)\/([^/]+)\/.+$/.exec(String(name || ''));
   return m ? { folder: m[1], uid: m[2] } : null;
 }
 
@@ -74,6 +74,13 @@ function decideUpload({ counted, files, maxFiles = MAX_FILES, maxBytes = MAX_BYT
 }
 
 /** The limits on the folder a file is in, or null for a file in neither folder. */
+// Files and bytes an account may keep in each folder of its own besides property photos.
+const MEDIA_LIMITS = {
+  avatars: { maxFiles: 50, maxBytes: 100 * 1024 ** 2 },
+  receipts: { maxFiles: 30, maxBytes: 100 * 1024 ** 2 },
+  property_videos: { maxFiles: 100, maxBytes: 5 * 1024 ** 3 },
+};
+
 function folderOf(name) {
   const document = documentOwner(name);
   if (document) {
@@ -86,7 +93,7 @@ function folderOf(name) {
   if (media) {
     return {
       uid: media.uid, document: false, kind: 'upload', prefix: `${media.folder}/${media.uid}/`, media: media.folder,
-      maxFiles: media.folder === 'avatars' ? 50 : 100, maxBytes: media.folder === 'avatars' ? 100 * 1024 ** 2 : 5 * 1024 ** 3,
+      ...MEDIA_LIMITS[media.folder],
     };
   }
   const uid = photoOwner(name);

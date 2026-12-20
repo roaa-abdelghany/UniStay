@@ -68,6 +68,8 @@ class Property {
     this.hidden = false,
     this.landlordVerified = false,
     this.requestsCount = 0,
+    this.paused = false,
+    this.featuredUntil = 0,
   });
 
   final String id;
@@ -126,6 +128,14 @@ class Property {
   /// How many students have asked for a visit or to move in, which recommendations weigh against
   /// [views]. Read only, like [hidden]: the server counts it (`functions/lib/daily.js`).
   final int requestsCount;
+
+  /// Paused because the landlord has more listings than their plan allows. A paused listing is also
+  /// [hidden] (students do not see it), but nothing is deleted: renewing the plan shows it again. Read
+  /// only: the server sets it (`functions/lib/billing-calls.js`).
+  final bool paused;
+
+  /// When a paid boost ends, in milliseconds (0: not boosted by a purchase). Read only, like [paused].
+  final int featuredUntil;
 
   /// Whether [other] names the same title and place, which is what an inspection vouches for. The
   /// server removes the mark when these change (`functions/lib/listing.js`).
@@ -211,6 +221,9 @@ class Property {
     'hidden',
     'landlordVerified',
     'requestsCount',
+    'paused',
+    'pausedReason',
+    'featuredUntil',
   };
 
   /// [toMap] without [serverManagedKeys], for landlord edits of an existing listing. With
@@ -280,6 +293,8 @@ class Property {
         hidden: hidden ?? this.hidden,
         landlordVerified: landlordVerified ?? this.landlordVerified,
         requestsCount: requestsCount,
+        paused: paused,
+        featuredUntil: featuredUntil,
       );
 
   Map<String, dynamic> toMap() => {
@@ -359,8 +374,10 @@ class Property {
             : const [],
         createdAt: readMillis(m['createdAt']),
         inspection: Inspection.fromValue(m['inspection']),
-        hidden: readBool(m['hidden']),
+        hidden: readBool(m['hidden']) || readBool(m['paused']),
         landlordVerified: readBool(m['landlordVerified']),
         requestsCount: readInt(m['requestsCount']),
+        paused: readBool(m['paused']),
+        featuredUntil: readInt(m['featuredUntil']),
       );
 }

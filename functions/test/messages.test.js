@@ -7,6 +7,7 @@ const CODES = [
   'welcome', 'visit_scheduled', 'booking_sent', 'new_visit_request', 'new_booking_request',
   'booking_status', 'booking_invalid', 'listing_published', 'listing_limit', 'verification_expired',
   'message_refused', 'fridge_alarm', 'fridge_verdict', 'chore_check', 'chore_done', 'chore_refused',
+  'order_paid', 'order_rejected', 'plan_expiring', 'listings_over_limit', 'listings_paused',
 ];
 const ARGS = {
   welcome: { name: 'Sam', role: 'student' },
@@ -25,6 +26,11 @@ const ARGS = {
   chore_check: { task: 'Dishes' },
   chore_done: { task: 'Dishes', points: 10 },
   chore_refused: { task: 'Dishes' },
+  order_paid: { item: 'Boost 7 days', receipt: 'UNI-2026-000001' },
+  order_rejected: { item: 'Boost 7 days', reason: 'Amount does not match' },
+  plan_expiring: { plan: 'Pro', days: 7 },
+  listings_over_limit: { count: 2, days: 7 },
+  listings_paused: { count: 2 },
 };
 
 test('every code has English and Arabic text and an inbox type', () => {
