@@ -83,5 +83,26 @@ List<Property> queryProperties(
       final c = cmp(x.value, y.value);
       return c != 0 ? c : x.key.compareTo(y.key);
     });
-  return indexed.map((e) => e.value).toList();
+  final sorted = indexed.map((e) => e.value).toList();
+  return filters.sortBy == SortBy.recommended ? spreadFeatured(sorted) : sorted;
+}
+
+/// Puts at most one featured (boosted) listing in every four results, the first at the top, and keeps the order of the
+/// rest. A boost buys visibility, not the whole page; featured listings beyond that share follow the others in their
+/// own order, and fill the end when nothing else is left.
+List<Property> spreadFeatured(List<Property> list, {int every = 4}) {
+  final featured = [for (final p in list) if (p.featured) p];
+  if (featured.length < 2) return featured.isEmpty ? list : [...featured, for (final p in list) if (!p.featured) p];
+  final others = [for (final p in list) if (!p.featured) p];
+  final out = <Property>[];
+  var f = 0, o = 0;
+  while (f < featured.length || o < others.length) {
+    final slot = out.length % every == 0;
+    if (f < featured.length && (slot || o >= others.length)) {
+      out.add(featured[f++]);
+    } else {
+      out.add(others[o++]);
+    }
+  }
+  return out;
 }

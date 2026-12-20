@@ -3047,6 +3047,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adminNavActivity => 'سجل النشاط';
 
   @override
+  String get adminNavBilling => 'المدفوعات';
+
+  @override
   String get adminToggleTheme => 'تبديل الوضع الداكن';
 
   @override

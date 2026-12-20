@@ -57,5 +57,8 @@ abstract final class LandlordRoutes {
 
   /// The figures of every listing together.
   static const analytics = '/analytics';
+
+  /// Plans, boosts and orders.
+  static const grow = '/grow';
   static String analyticsOf(String propertyId) => '/analytics/$propertyId';
 }

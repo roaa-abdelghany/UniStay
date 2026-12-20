@@ -5275,6 +5275,12 @@ abstract class AppLocalizations {
   /// **'Activity log'**
   String get adminNavActivity;
 
+  /// No description provided for @adminNavBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Money'**
+  String get adminNavBilling;
+
   /// No description provided for @adminToggleTheme.
   ///
   /// In en, this message translates to:
