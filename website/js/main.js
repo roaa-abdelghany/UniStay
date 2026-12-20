@@ -163,7 +163,7 @@
       if (idx !== last || force) {
         last = idx;
         var txt = idx < 0 ? t('sb0') : t('sb' + (idx + 1));
-        if (!rm) { var bx = q[0]; bub.style.left = clamp(bx, 22, 78) + '%'; say(bub, txt, 2600); }
+        if (!rm) { var bx = q[0]; bub.style.left = clamp(bx, 22, 78) + '%'; bub.style.top = q[1] < 60 ? '80%' : '4%'; say(bub, txt, 2600); }
         if (idx === 3) { Characters.play(walker, 'jump', 1200); Characters.mood(walker, 'big', 1800); }
         if (idx === 4) { Characters.play(walker, 'cheer', 2000); Characters.mood(walker, 'big'); }
       }
