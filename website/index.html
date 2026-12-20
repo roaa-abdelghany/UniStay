@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniStay: a room near your university, without the chase</title>
+<meta name="description" content="UniStay helps students in Egypt find a room near their university and helps landlords find the right student. Join the early-access wishlist.">
+<meta name="theme-color" content="#144272">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/characters.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="#top" aria-label="UniStay"><img src="assets/logo.svg" alt="" width="30" height="32"><span>UniStay</span></a>
+  <nav class="top-nav" aria-label="Main">
+    <button type="button" class="lang-btn" data-lang-toggle aria-label="Switch language" lang="ar">العربية</button>
+    <a class="btn btn-sm" href="#join" data-i18n="nav_join">Join the wishlist</a>
+  </nav>
+</header>
+
+<main id="main">
+
+<!-- 1. ARRIVAL -->
+<section class="hero" id="top">
+  <div class="hero-copy">
+    <p class="kicker" data-i18n="hero_kicker">Student housing in Egypt</p>
+    <h1 data-i18n="hero_h1">A room near your university. <em>Without the chase.</em></h1>
+    <p class="lead" data-i18n="hero_lead">UniStay is where students find a place near campus and landlords find the right student. Ask for a visit, chat, move in.</p>
+    <div class="cta-row">
+      <a class="btn" href="#join" data-i18n="cta_join">Join the wishlist</a>
+      <a class="btn btn-ghost" href="#download" data-i18n="cta_apk">Get the APK</a>
+    </div>
+  </div>
+  <div class="hero-scene" aria-hidden="false">
+    <div class="sky-layer far" data-skyline="far" aria-hidden="true"></div>
+    <div class="sky-layer near" data-skyline="near" aria-hidden="true"></div>
+    <div class="sun" aria-hidden="true"></div>
+    <div class="ground" aria-hidden="true"></div>
+    <div class="walker enter" id="heroWalker">
+      <div class="bubble" id="heroBubble" role="status" aria-live="polite"></div>
+      <button type="button" class="char-btn" data-char="student" data-hello aria-label="Say hi to Nour, the student">
+      </button>
+      <div class="suitcase" aria-hidden="true"><i></i></div>
+    </div>
+  </div>
+  <p class="scroll-cue" aria-hidden="true"><span data-i18n="cue">scroll</span><i></i></p>
+</section>
+
+<!-- 2. THE HUNT -->
+<section class="chap chaos" id="hunt" data-chap>
+  <div class="stage">
+    <div class="chap-copy">
+      <p class="kicker" data-i18n="c1_kicker">Day two</p>
+      <h2 data-i18n="c1_h2">Every tab open. Every chat unread.</h2>
+      <p data-i18n="c1_p">Facebook groups. Voice notes. A broker who “knows a guy”. The price changes between the first message and the visit.</p>
+      <p class="hint" id="chaosHint" data-i18n="c1_hint" aria-live="polite">Tap a note to throw it away.</p>
+    </div>
+    <div class="board" id="board">
+      <div class="board-char" data-char="student" data-mood="dizzy" id="chaosChar"></div>
+      <button type="button" class="note n1" data-i18n="n1">Dokki, 2 beds, 4,500?</button>
+      <button type="button" class="note n2" data-i18n="n2">Still available??</button>
+      <button type="button" class="note n3" data-i18n="n3">Price changed. Again.</button>
+      <button type="button" class="note n4" data-i18n="n4">Call me, I’m at the gate</button>
+      <button type="button" class="note n5" data-i18n="n5">Girls only, maybe?</button>
+      <button type="button" class="note n6" data-i18n="n6">10 min from campus* (*by car, 6 am)</button>
+      <button type="button" class="note n7" data-i18n="n7">Send the deposit first</button>
+      <button type="button" class="note n8" data-i18n="n8">Voice note · 4:12</button>
+      <button type="button" class="note n9" data-i18n="n9">Ain Shams or Helwan?</button>
+    </div>
+  </div>
+</section>
+
+<!-- 3. THE PATH -->
+<section class="chap path" id="path" data-chap>
+  <div class="stage">
+    <div class="chap-copy">
+      <p class="kicker" data-i18n="c2_kicker">Then</p>
+      <h2 data-i18n="c2_h2">It becomes a path.</h2>
+      <p data-i18n="c2_p">Search by your university, see the rent in EGP, and walk five steps that all live in one place.</p>
+      <ol class="steps" id="steps">
+        <li style="--n:1"><b data-i18n="s1_t">Search near campus</b><span data-i18n="s1_d">Pick your university. Rooms close to it come first.</span></li>
+        <li style="--n:2"><b data-i18n="s2_t">Ask for a visit</b><span data-i18n="s2_d">Choose a time. The landlord agrees or suggests another.</span></li>
+        <li style="--n:3"><b data-i18n="s3_t">Chat in the app</b><span data-i18n="s3_d">Questions and answers stay with the listing.</span></li>
+        <li style="--n:4"><b data-i18n="s4_t">Request your move-in</b><span data-i18n="s4_d">Send it once you are sure.</span></li>
+        <li style="--n:5"><b data-i18n="s5_t">Leave a review</b><span data-i18n="s5_d">So the next student knows.</span></li>
+      </ol>
+    </div>
+    <div class="map" id="map">
+      <div class="mapbox" id="mapbox">
+        <svg viewBox="0 0 800 520" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+          <g id="mapScenery"></g>
+          <path id="route" d="M46 468 C150 468 170 380 270 392 S 400 470 470 400 S 520 270 590 280 S 650 190 712 196" fill="none" stroke="#2B82F6" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 14" opacity=".28"/>
+          <path id="routeDone" d="M46 468 C150 468 170 380 270 392 S 400 470 470 400 S 520 270 590 280 S 650 190 712 196" fill="none" stroke="#1D6FE0" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 9999"/>
+          <g id="mapPin" transform="translate(712 196)"><path d="M0 0c-16-18-22-26-22-38a22 22 0 0 1 44 0c0 12-6 20-22 38z" transform="translate(0 0) scale(1.1)" fill="#1D6FE0"/><path d="M-10-34 0-44l10 10v12h-6v-8h-8v8h-6z" fill="#fff"/></g>
+        </svg>
+        <div class="stops" id="stops" aria-hidden="true"></div>
+        <div class="walker map-walker" id="mapWalker"><div class="char-btn" data-char="student" data-mood="smile"></div></div>
+      </div>
+      <div class="map-bubble" id="mapBubble" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. LANDLORD -->
+<section class="landlord" id="landlord">
+  <div class="ll-wrap">
+    <div class="ll-copy">
+      <p class="kicker" data-i18n="c3_kicker">Your side of the door</p>
+      <h2 data-i18n="c3_h2">Landlords: list it, then let students come to you.</h2>
+      <p data-i18n="c3_p">Add a room, set the rent in EGP, answer the students who ask. Want to be seen first? Boost a listing. Growing past a few rooms? There are bigger plans.</p>
+      <p class="hint" data-i18n="c3_hint">Try it: tap a room to open or close it, then boost the house.</p>
+      <button type="button" class="boost" id="boost" aria-pressed="false">
+        <span class="boost-dot" aria-hidden="true"></span><span data-i18n="boost_off" id="boostLabel">Boost this listing</span>
+      </button>
+      <p class="fine" data-i18n="c3_fine">An example house, not a real listing.</p>
+    </div>
+    <div class="dollhouse" id="doll">
+      <div class="flag" id="flag" aria-hidden="true"><span data-i18n="featured">Featured</span></div>
+      <div class="roof" aria-hidden="true"><i class="chimney"></i></div>
+      <div class="house">
+        <button type="button" class="room r1 on" aria-pressed="true"><span class="win"><i class="bed"></i></span><b data-i18n="r1">Single · 3,500 EGP</b><em class="st"></em></button>
+        <button type="button" class="room r2 on" aria-pressed="true"><span class="win"><i class="bed"></i><i class="bed b2"></i></span><b data-i18n="r2">Double · 2,400 EGP / bed</b><em class="st"></em></button>
+        <button type="button" class="room r3" aria-pressed="false"><span class="win"><i class="bed"></i><i class="bed b2"></i><i class="bed b3"></i></span><b data-i18n="r3">Shared · 1,900 EGP / bed</b><em class="st"></em></button>
+        <button type="button" class="room r4 on" aria-pressed="true"><span class="win"><i class="bed"></i></span><b data-i18n="r4">Studio · 5,200 EGP</b><em class="st"></em></button>
+        <div class="door" aria-hidden="true"></div>
+      </div>
+      <div class="ll-char" data-char="landlord" id="llChar"></div>
+      <div class="peek" id="peek" data-char="friend" aria-hidden="true"></div>
+      <div class="bubble ll-bubble" id="llBubble" role="status" aria-live="polite"></div>
+      <div class="ground-strip" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. JOIN -->
+<section class="join" id="join">
+  <div class="join-wrap">
+    <div class="join-copy">
+      <p class="kicker" data-i18n="j_kicker">The invitation</p>
+      <h2 data-i18n="j_h2">Be first through the door.</h2>
+      <p data-i18n="j_p">UniStay is not in the stores yet. Leave your email and we’ll tell you the day it opens.</p>
+      <div class="join-char"><div class="bubble" id="joinBubble" role="status" aria-live="polite"></div><div data-char="student" id="joinChar" data-mood="smile"></div></div>
+    </div>
+    <form class="wish" id="wish" novalidate autocomplete="on">
+      <div class="field">
+        <label for="f-name"><span data-i18n="f_name">Name</span> <small data-i18n="optional">(optional)</small></label>
+        <input id="f-name" name="name" type="text" autocomplete="given-name" maxlength="80">
+      </div>
+      <div class="field">
+        <label for="f-email" data-i18n="f_email">Email</label>
+        <input id="f-email" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="120" aria-describedby="e-email" dir="ltr">
+        <p class="err" id="e-email" role="alert" hidden></p>
+      </div>
+      <fieldset class="field role">
+        <legend data-i18n="f_role">I am a</legend>
+        <label class="pick"><input type="radio" name="role" value="student" checked><span data-i18n="role_s">Student</span></label>
+        <label class="pick"><input type="radio" name="role" value="landlord"><span data-i18n="role_l">Landlord</span></label>
+      </fieldset>
+      <div class="field">
+        <label for="f-uni"><span data-i18n="f_uni">University</span> <small data-i18n="optional">(optional)</small></label>
+        <input id="f-uni" name="university" type="text" list="unis" maxlength="100" autocomplete="off">
+        <datalist id="unis">
+          <option value="Cairo University"><option value="Ain Shams University"><option value="Helwan University"><option value="Alexandria University"><option value="American University in Cairo"><option value="German University in Cairo"><option value="Al-Azhar University"><option value="Mansoura University">
+        </datalist>
+      </div>
+      <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="btn btn-block" type="submit" id="submitBtn"><span data-i18n="f_submit">Add me to the wishlist</span></button>
+      <p class="status" id="status" role="status" aria-live="polite" hidden></p>
+      <p class="fine" data-i18n="f_privacy">We use your email only to tell you when UniStay opens. We never sell it, and you can ask us to delete it.</p>
+    </form>
+  </div>
+</section>
+
+<!-- 6. DOWNLOAD -->
+<section class="download" id="download">
+  <div class="dl-wrap">
+    <div class="apk">
+      <p class="kicker" data-i18n="d_kicker">Android, today</p>
+      <h2 data-i18n="d_h2">Try it before the stores.</h2>
+      <p data-i18n="d_p">Android phones can install UniStay straight from this page.</p>
+      <div class="apk-card">
+        <div class="apk-ico" aria-hidden="true"><img src="assets/logo.svg" alt="" width="34" height="36"></div>
+        <div class="apk-meta">
+          <b>UniStay <span id="apkVer"></span></b>
+          <span id="apkMeta" data-i18n="apk_meta_none">Android APK · not published yet</span>
+        </div>
+        <a class="btn" id="apkBtn" href="#download" aria-disabled="true"><span id="apkLabel" data-i18n="apk_soon">APK coming soon</span></a>
+      </div>
+      <p class="fine" id="apkSha" hidden></p>
+      <details class="how" id="how">
+        <summary data-i18n="how_t">How to install an APK safely</summary>
+        <ol>
+          <li data-i18n="how1">Download the file on your phone, and only from this page.</li>
+          <li data-i18n="how2">Open it. If Android asks, allow installs from this source (your browser or files app). Switch that permission off again afterwards.</li>
+          <li data-i18n="how3">If a SHA-256 checksum is shown above, compare it with the file before installing.</li>
+          <li data-i18n="how4">Keep Google Play Protect on. It will scan the app as it installs.</li>
+        </ol>
+      </details>
+    </div>
+    <div class="stores">
+      <p class="kicker" data-i18n="st_kicker">Soon in the stores</p>
+      <div class="badges">
+        <div class="badge-wrap">
+          <a class="badge play" id="playBadge" href="#download" aria-disabled="true">
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M5 3.500v17l15-8.500z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span><small data-i18n="play_s">GET IT ON</small><strong>Google Play</strong></span>
+            <i class="stamp" data-i18n="mockup">Mockup</i>
+          </a>
+          <p class="fine" data-i18n="soon_note">Illustration only. Coming soon.</p>
+        </div>
+        <div class="badge-wrap">
+          <a class="badge apple" id="appleBadge" href="#download" aria-disabled="true">
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><rect x="3.500" y="3.500" width="17" height="17" rx="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 16.500l4-9 4 9M9.500 13.500h5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span><small data-i18n="app_s">DOWNLOAD ON THE</small><strong>App Store</strong></span>
+            <i class="stamp" data-i18n="mockup">Mockup</i>
+          </a>
+          <p class="fine" data-i18n="soon_note">Illustration only. Coming soon.</p>
+        </div>
+      </div>
+      <div class="crowd" id="crowd" aria-hidden="true"><div data-char="friend" data-mood="big"></div><div data-char="student" data-mood="big"></div><div data-char="landlord" data-mood="big"></div></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-wrap">
+    <a class="brand" href="#top" aria-label="UniStay"><img src="assets/logo.svg" alt="" width="26" height="28"><span>UniStay</span></a>
+    <p data-i18n="foot_line">Built for students and landlords in Egypt.</p>
+    <nav aria-label="Footer" class="foot-links">
+      <a data-link="privacy" href="#" data-i18n="l_privacy">Privacy</a>
+      <a data-link="terms" href="#" data-i18n="l_terms">Terms</a>
+      <a data-link="contact" href="#" data-i18n="l_contact">Contact</a>
+      <button type="button" class="lang-btn" data-lang-toggle aria-label="Switch language" lang="ar">العربية</button>
+    </nav>
+  </div>
+</footer>
+
+<script src="js/characters.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
