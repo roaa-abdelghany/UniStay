@@ -5,6 +5,10 @@ import { AuthController } from './identity/auth.controller';
 import { AuthService } from './identity/auth.service';
 import { MemoryIdentityStore, MemoryLimiter } from './identity/memory.identity';
 import { IDENTITY, IdentityStore, LIMITER, Limiter } from './identity/store';
+import { MarketController } from './market/market.controller';
+import { MarketService } from './market/market.service';
+import { MemoryMarketStore } from './market/memory.market';
+import { MARKET_STORE, MarketStore } from './market/store';
 import { ListingsController } from './listings/listings.controller';
 import { ListingsService } from './listings/listings.service';
 import { MemoryListingStore } from './listings/memory.listings';
@@ -41,16 +45,18 @@ const logNotifier: Notifier = { tell: async (n) => void console.log('notice', n.
 
 /** The module, with its parts overridable: tests pass their own store, clock and providers. */
 export function buildModule(parts: {
-  store?: BillingStore; identity?: IdentityStore; listings?: ListingStore; limiter?: Limiter; db?: MemoryDb;
+  store?: BillingStore; market?: MarketStore; identity?: IdentityStore; listings?: ListingStore; limiter?: Limiter; db?: MemoryDb;
   notifier?: Notifier; now?: () => number; providers?: any; secret?: string;
 } = {}) {
   const db = parts.db ?? new MemoryDb();
   @Module({
-    controllers: [HealthController, BillingController, AuthController, ListingsController],
+    controllers: [HealthController, BillingController, AuthController, ListingsController, MarketController],
     providers: [
       BillingService,
       AuthService,
       ListingsService,
+      MarketService,
+      { provide: MARKET_STORE, useValue: parts.market ?? new MemoryMarketStore(db) },
       AuthGuard,
       { provide: IDENTITY, useValue: parts.identity ?? new MemoryIdentityStore(db) },
       { provide: LIMITER, useValue: parts.limiter ?? new MemoryLimiter() },

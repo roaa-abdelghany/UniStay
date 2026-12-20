@@ -10,8 +10,9 @@ src/billing/store.ts            the storage port; memory.store.ts and pg.store.t
 src/payments/                   the provider interface and Paymob (ported, same fake-gateway tests)
 src/identity/                   accounts: register, login, refresh-token rotation, logout, scrypt passwords, login limits
 src/listings/                   listings: validation, owner-only edits, public view, search with the featured spread
+src/market/                     visit and move-in requests, stays, reviews, favourites
 src/auth/                       HS256 access tokens and the request guard
-migrations/                     PostgreSQL tables (001 billing, 002 accounts and listings)
+migrations/                     PostgreSQL tables (001 billing, 002 accounts and listings, 003 market)
 ```
 
 ## Run
@@ -19,7 +20,7 @@ migrations/                     PostgreSQL tables (001 billing, 002 accounts and
 ```powershell
 cd api
 npm install
-npm test                 # about 105 tests, no database needed
+npm test                 # about 137 tests, no database needed
 $env:JWT_SECRET = "a-random-string-of-at-least-32-characters"
 npm run build; npm start # in memory, or set DATABASE_URL for PostgreSQL (migrations run on start)
 ```
@@ -45,3 +46,6 @@ Until Phase 5 retires the functions, `test/parity.spec.ts` runs the original `fu
 `src/billing/rules.ts` on the same cases (catalog validation and its error words, prices at many moments, the order
 state machine, plan and boost dates, refunds, allowances, reconciliation). `test/paymob.spec.ts` checks the ported
 signature against the original. Change a rule in the functions first, then port it; the tests fail if they differ.
+
+Phase 6 routes: `POST/GET /v1/bookings`, `GET/PATCH /v1/bookings/:id`, `GET/POST /v1/listings/:id/reviews`,
+`DELETE /v1/listings/:id/reviews/:userId`, `GET /v1/favourites`, `PUT/DELETE /v1/favourites/:id`.

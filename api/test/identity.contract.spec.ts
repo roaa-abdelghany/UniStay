@@ -9,13 +9,16 @@ import { IdentityStore } from '../src/identity/store';
 import { MemoryListingStore } from '../src/listings/memory.listings';
 import { PgListingStore } from '../src/listings/pg.listings';
 import { ListingStore } from '../src/listings/store';
+import { MemoryMarketStore } from '../src/market/memory.market';
+import { PgMarketStore } from '../src/market/pg.market';
+import { MarketStore } from '../src/market/store';
 
 const url = process.env.TEST_DATABASE_URL;
-interface Kit { identity: IdentityStore; listings: ListingStore; makeAdmin: (id: string) => Promise<void>; done: () => Promise<void> }
+interface Kit { identity: IdentityStore; listings: ListingStore; market: MarketStore; makeAdmin: (id: string) => Promise<void>; done: () => Promise<void> }
 
 const memory = async (): Promise<Kit> => {
   const db = new MemoryDb();
-  return { identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db), makeAdmin: async (id) => void db.admins.add(id), done: async () => undefined };
+  return { identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db), market: new MemoryMarketStore(db), makeAdmin: async (id) => void db.admins.add(id), done: async () => undefined };
 };
 
 const postgres = async (): Promise<Kit> => {
@@ -24,7 +27,7 @@ const postgres = async (): Promise<Kit> => {
   await admin.query(`create schema ${schema}`);
   const store = await PgBillingStore.connect(`${url}${url!.includes('?') ? '&' : '?'}options=-c%20search_path%3D${schema}`);
   return {
-    identity: new PgIdentityStore(store.pool), listings: new PgListingStore(store.pool),
+    identity: new PgIdentityStore(store.pool), listings: new PgListingStore(store.pool), market: new PgMarketStore(store.pool),
     makeAdmin: async (id) => void (await admin.query(`insert into ${schema}.admins (user_id) values ($1)`, [id])),
     done: async () => { await store.close(); await admin.query(`drop schema ${schema} cascade`); await admin.end(); },
   };
@@ -86,5 +89,50 @@ describe.each(kits)('accounts and listings storage: %s', (_n, make) => {
     expect(await k.listings.remove(a)).toBe(true);
     expect(await k.listings.remove(a)).toBe(false);
     void c;
+  });
+
+  it('requests: a unit of work is all or nothing, finds a student\'s open ones and the accepted slot', async () => {
+    const l = await k.listings.create({ landlordId: 'l1', title: 'A', monthlyRent: 1, createdAt: 1 });
+    const mk = (student: string, date: string, status = 'Pending') => ({ studentId: student, landlordId: 'l1', propertyId: l, status, kind: 'visit', date, timeSlot: '10:00 AM', createdAt: Date.now() });
+    const a = await k.market.tx('t', (t) => t.insertBooking(mk('s1', '2026-12-25')));
+    await expect(k.market.tx('t', async (t) => { await t.insertBooking(mk('s1', '2026-12-26')); throw new Error('boom'); })).rejects.toThrow('boom');
+    expect((await k.market.bookingsOf('s1', 10)).length).toBe(1);
+    expect(await k.market.booking(a)).toMatchObject({ id: a, studentId: 's1', landlordId: 'l1', propertyId: l, status: 'Pending', date: '2026-12-25' });
+    await k.market.tx('t', (t) => t.patchBooking(a, { status: 'Accepted', updatedBy: 'l1' }));
+    expect(await k.market.booking(a)).toMatchObject({ status: 'Accepted', updatedBy: 'l1', date: '2026-12-25' });
+    await k.market.tx('t', async (t) => {
+      expect((await t.activeBookingsOf('s1')).length).toBe(1);
+      expect((await t.acceptedAt(l, '2026-12-25', '10:00 AM', 'none')).length).toBe(1);
+      expect((await t.acceptedAt(l, '2026-12-25', '10:00 AM', a)).length).toBe(0);
+      expect((await t.acceptedAt(l, '2026-12-25', '11:00 AM', 'none')).length).toBe(0);
+    });
+    expect((await k.market.bookingsOf('l1', 10)).length).toBe(1);
+    expect(await k.market.booking('missing')).toBeNull();
+  });
+
+  it('stays, reviews and favourites', async () => {
+    const l = await k.listings.create({ landlordId: 'l1', title: 'A', monthlyRent: 1, createdAt: 1, rating: 0, reviewCount: 0 });
+    await k.market.tx('t', async (t) => {
+      await t.putStay(`${l}__s1`, { studentId: 's1', fromDay: 20261225 });
+      await t.putReview(`${l}__s1`, { propertyId: l, userId: 's1', rating: 5, createdAt: 2 });
+      await t.putReview(`${l}__s2`, { propertyId: l, userId: 's2', rating: 3, createdAt: 3 });
+      await t.patchListing(l, { rating: 4, reviewCount: 2 });
+    });
+    await k.market.tx('t', async (t) => {
+      expect(await t.stay(`${l}__s1`)).toMatchObject({ fromDay: 20261225 });
+      expect(await t.review(`${l}__s2`)).toMatchObject({ rating: 3, userId: 's2' });
+      expect(await t.listing(l)).toMatchObject({ rating: 4, reviewCount: 2, title: 'A' });
+      await t.deleteStay(`${l}__s1`);
+      await t.deleteReview(`${l}__s2`);
+    });
+    expect((await k.market.reviewsOf(l, 10)).map((r) => r.userId)).toEqual(['s1']);
+    await k.market.tx('t', async (t) => expect(await t.stay(`${l}__s1`)).toBeNull());
+    expect(await k.market.addFavourite('s1', l, 10)).toBe(true);
+    expect(await k.market.addFavourite('s1', l, 11)).toBe(false);
+    expect(await k.market.addFavourite('s1', 'other', 12)).toBe(true);
+    expect(await k.market.favouritesOf('s1', 10)).toEqual(['other', l]);
+    expect(await k.market.removeFavourite('s1', l)).toBe(true);
+    expect(await k.market.removeFavourite('s1', l)).toBe(false);
+    expect(await k.market.favouritesOf('s2', 10)).toEqual([]);
   });
 });

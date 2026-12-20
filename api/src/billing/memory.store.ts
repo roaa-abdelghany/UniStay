@@ -20,10 +20,9 @@ export class MemoryBillingStore implements BillingStore {
   readonly adminLog: Doc[] = [];
   private catalogDoc: Doc | null = null;
   private receipts = 0;
-  private queue: Promise<unknown> = Promise.resolve();
 
   async tx<T>(fn: (t: BillingTx) => Promise<T>): Promise<T> {
-    const run = this.queue.then(async () => {
+    const run = this.db.queue.then(async () => {
       // Work on copies and publish only if `fn` finishes, so a throw leaves nothing half done.
       const orders = new Map([...this.orders].map(([k, v]) => [k, clone(v)]));
       const billings = new Map([...this.billings].map(([k, v]) => [k, clone(v)]));
@@ -56,7 +55,7 @@ export class MemoryBillingStore implements BillingStore {
       this.adminLog.push(...logs);
       return result;
     });
-    this.queue = run.catch(() => undefined);
+    this.db.queue = run.catch(() => undefined);
     return run;
   }
 

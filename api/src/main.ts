@@ -7,6 +7,8 @@ import { PgBillingStore } from './billing/pg.store';
 import { MemoryDb } from './common/memory.db';
 import { MemoryIdentityStore } from './identity/memory.identity';
 import { PgIdentityStore } from './identity/pg.identity';
+import { MemoryMarketStore } from './market/memory.market';
+import { PgMarketStore } from './market/pg.market';
 import { MemoryListingStore } from './listings/memory.listings';
 import { PgListingStore } from './listings/pg.listings';
 
@@ -19,11 +21,11 @@ async function main() {
   let parts;
   if (process.env.DATABASE_URL) {
     const store = await PgBillingStore.connect(process.env.DATABASE_URL);
-    parts = { store, identity: new PgIdentityStore(store.pool), listings: new PgListingStore(store.pool) };
+    parts = { store, identity: new PgIdentityStore(store.pool), listings: new PgListingStore(store.pool), market: new PgMarketStore(store.pool) };
   } else {
     console.warn('No DATABASE_URL: using the in-memory store. Nothing is kept.');
     const db = new MemoryDb();
-    parts = { db, store: new MemoryBillingStore(db), identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db) };
+    parts = { db, store: new MemoryBillingStore(db), identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db), market: new MemoryMarketStore(db) };
   }
   const app = await NestFactory.create(buildModule(parts));
   app.enableShutdownHooks();
