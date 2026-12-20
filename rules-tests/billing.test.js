@@ -223,6 +223,9 @@ describe('billing: slots, expiry and pausing', () => {
   const tell = async (n) => { tells.push(n); };
   const mk = async (uid, n) => {
     for (let i = 1; i <= n; i++) await db.doc(`properties/${uid}-s${i}`).set(flat(uid, { createdAt: NOW0 - (n - i) * 1000 }));
+    // Each new listing runs a trigger that checks the landlord's slots at real time. Wait for them all to finish, or on a slow
+    // machine one lands in the middle of a later step and moves the listings this test pauses and resumes at its own times.
+    await until(async () => (await db.collection(`rateLimits/${uid}/events`).where('done', '==', true).get()).size >= n, `the listing triggers of ${uid}`);
   };
   const pausedIds = async (uid) => (await db.collection('properties').where('landlordId', '==', uid).where('paused', '==', true).get()).docs.map((d) => d.id).sort();
 
@@ -271,8 +274,10 @@ describe('billing: slots, expiry and pausing', () => {
 
   it('a listing made over the allowance is paused at once', async () => {
     await person('bl-new', 'landlord');
-    await mk('bl-new', 3);
-    assert.equal((await calls.reconcileSlots(db, 'bl-new', { now: NOW0, tell, immediate: true })).paused, 1);
+    await mk('bl-new', 3); // returns once the listings' own triggers have run: they do the pausing
+    assert.deepEqual(await pausedIds('bl-new'), ['bl-new-s3']);
+    // Checking again changes nothing.
+    assert.equal((await calls.reconcileSlots(db, 'bl-new', { now: NOW0, tell, immediate: true })).paused, 0);
     assert.deepEqual(await pausedIds('bl-new'), ['bl-new-s3']);
   });
 
