@@ -34,5 +34,5 @@ Branch `phase-10-bookings-api`. Nothing deployed. Off by default, like Phase 9.
   covered by the API's own tests.
 * The API returns up to 500 requests per person; Firestore's "all of them" call has no such limit.
 * The student's phone is sent to the landlord with the request, as in Firestore (the apps only show it after acceptance).
-* Chat and notifications still use Firestore, so a booking made through the API notifies through the API's own notifier (a log until Phase 12 wires push).
+* Notifications: the API's notifier only writes a log line today (`logNotifier`), so a request or answer made through the API sends no push or in-app notice yet. Wiring the notifier to Firestore/FCM is needed before this area goes to real users.
 * Until every area's parity gaps close, use the flags on a staging copy, not for real users.
