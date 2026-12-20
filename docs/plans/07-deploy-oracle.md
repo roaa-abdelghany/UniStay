@@ -1,5 +1,8 @@
 # Deploying UniStay for free: the choice and the step-by-step plan
 
+> **Superseded in part by `08-hybrid-roadmap.md`** (staged hybrid: Firebase now, Oracle takes data and logic later; two servers, A = API, B = database).
+> The server steps below still apply; where they say one machine, use A for the API and B for PostgreSQL.
+
 Nothing here has been done yet. This is a plan to follow when you decide to go live. (The standing rule stands: I do not
 deploy anything myself.) Prices and free limits change: check each provider's own "free tier" page before you start.
 

@@ -1,0 +1,20 @@
+# Server A: the API and Caddy (HTTPS by itself). Run here: `docker compose -f server-a.compose.yml up -d --build`.
+# .env needs DB_PASSWORD, JWT_SECRET and DB_HOST (server B's PRIVATE address, e.g. 10.0.1.12).
+services:
+  api:
+    build: ../api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://unistay:${DB_PASSWORD}@${DB_HOST}:5432/unistay
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: "3000"
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [api]
+volumes:
+  caddydata:

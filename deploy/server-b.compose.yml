@@ -1,0 +1,19 @@
+# Server B: the database only. Run here: `docker compose -f server-b.compose.yml up -d` (needs .env with DB_PASSWORD).
+# Port 5432 is open ONLY to server A's private address (set that in the Oracle security list), never to the internet.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: unistay
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: unistay
+    ports: ["5432:5432"]
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unistay"]
+      interval: 10s
+      retries: 5
+volumes:
+  dbdata:
