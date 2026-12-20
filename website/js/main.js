@@ -97,8 +97,8 @@
     });
     // parallax of the two skylines
     var far = $('.sky-layer.far'), near = $('.sky-layer.near');
-    addEventListener('scroll', function () { var y = scrollY; far.style.transform = 'translateX(' + (-y * .03) + 'px)'; near.style.transform = 'translateX(' + (-y * .07) + 'px)'; }, { passive: true });
-    document.addEventListener('pointermove', function (e) { var k = (e.clientX / innerWidth - .5); far.style.translate = (k * -10) + 'px'; near.style.translate = (k * -22) + 'px'; }, { passive: true });
+    addEventListener('scroll', function () { var y = scrollY, d = isRtl() ? -1 : 1; far.style.transform = 'translateX(' + (-y * .03 * d) + 'px)'; near.style.transform = 'translateX(' + (-y * .07 * d) + 'px)'; }, { passive: true });
+    document.addEventListener('pointermove', function (e) { var k = (e.clientX / innerWidth - .5) * (isRtl() ? -1 : 1); far.style.translate = (k * -10) + 'px'; near.style.translate = (k * -22) + 'px'; }, { passive: true });
   }
 
   /* ---------- scroll-driven chapters ---------- */
