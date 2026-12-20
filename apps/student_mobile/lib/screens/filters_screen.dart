@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:unistay_core/unistay_core.dart';
 import 'package:unistay_design_system/unistay_design_system.dart';
 import 'package:unistay_domain/unistay_domain.dart';
+import 'package:unistay_shared_features/unistay_shared_features.dart' show UniversityField;
 
 import '../state/student_state.dart';
 
@@ -134,20 +135,21 @@ class FiltersScreen extends StatelessWidget {
             onChanged: (v) => update((x) => x.copyWith(maxDistance: (v * 2).round() / 2)),
           ),
           const SizedBox(height: 8),
-          UniDropdown<String?>(
+          UniversityField(
             key: const Key('measured-from'),
             label: context.l10n.filtersMeasuredFrom,
-            value: f.distanceFrom,
-            items: [null, ...Catalog.selectableUniversities],
-            labelOf: (u) => u == null ? context.l10n.filtersOwnCampus : universityLabel(context.l10n, u),
-            fontSize: 14,
-            bold: true,
-            dense: true,
+            value: f.distanceFrom ?? context.l10n.filtersOwnCampus,
             // A distance from one campus counts the listings of every university.
-            onChanged: (u) => update((x) => u == null
-                ? x.copyWith(clearDistanceFrom: true)
-                : x.copyWith(distanceFrom: u, university: Catalog.allUniversities)),
+            onChanged: (u) => update((x) => x.copyWith(distanceFrom: u, university: Catalog.allUniversities)),
           ),
+          if (f.distanceFrom != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => update((x) => x.copyWith(clearDistanceFrom: true)),
+                child: Text(context.l10n.filtersOwnCampus),
+              ),
+            ),
           const SizedBox(height: 4),
           Text(context.l10n.filtersMeasuredFromNote, style: TextStyle(fontSize: 14, color: p.textMuted)),
           const SizedBox(height: 16),

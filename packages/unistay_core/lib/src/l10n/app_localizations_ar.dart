@@ -789,6 +789,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get failurePhotoTooLarge => 'يجب ألا يتجاوز حجم الصورة 8 ميغابايت.';
 
   @override
+  String get failureVideoType => 'يرجى اختيار فيديو بصيغة MP4 أو MOV أو WebM.';
+
+  @override
+  String get failureVideoTooLarge => 'يجب ألا يتجاوز حجم الفيديو 50 ميغابايت.';
+
+  @override
+  String get failureUploadFailed => 'فشل الرفع. حاول مرة أخرى.';
+
+  @override
   String get failureAlreadyReviewed => 'لقد قيّمت هذا العقار من قبل.';
 
   @override
@@ -1465,6 +1474,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get recReasonBudget => 'يناسب ميزانيتك الشهرية';
+
+  @override
+  String get recReasonMatchesAllFilters => 'يطابق كل فلاترك';
+
+  @override
+  String recReasonMatchesSomeFilters(int met, int total) {
+    return 'يطابق $met من $total من فلاترك';
+  }
 
   @override
   String recReasonNearUniversity(String university) {

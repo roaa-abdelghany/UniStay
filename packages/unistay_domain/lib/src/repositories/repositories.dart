@@ -55,6 +55,9 @@ abstract final class FailureCodes {
   static const somethingWrong = 'somethingWrong';
   static const photoType = 'photoType';
   static const photoTooLarge = 'photoTooLarge';
+  static const videoType = 'videoType';
+  static const videoTooLarge = 'videoTooLarge';
+  static const uploadFailed = 'uploadFailed';
   static const alreadyReviewed = 'alreadyReviewed';
   static const listingUnavailable = 'listingUnavailable';
   static const listingHidden = 'listingHidden';

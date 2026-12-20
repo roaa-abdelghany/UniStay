@@ -234,7 +234,7 @@ describe('listing distance', () => {
       { ...good, distanceKm: NaN },
       { ...good, distanceKm: '11.1' },
       { ...good, distanceKm: good.distanceKm + 1 },
-      { ...good, university: 'Cairo University' },
+      { ...good, distanceKm: 20101 },
       noPin,
     ]) {
       await assertFails(newListing(db('ll1'), 'p3', bad));
@@ -245,6 +245,17 @@ describe('listing distance', () => {
     await assertSucceeds(
       updateDoc(p1(), { lat: 30.1277, distanceKm: appKm('Cairo University, Giza', 30.1277, 31.2101) }),
     );
+  });
+
+  it('a university outside the first four campuses needs only a sane distance (the rules cannot hold every campus)', async () => {
+    const other = (distanceKm, university = 'Alexandria University') =>
+      listing('ll1', { university, lat: 31.2, lng: 29.9, distanceKm });
+    await assertSucceeds(newListing(db('ll1'), 'alex', other(1.4)));
+    await assertSucceeds(newListing(db('ll1'), 'typed', other(2, 'A university the landlord typed')));
+    await assertFails(newListing(db('ll1'), 'neg', other(-1)));
+    await assertFails(newListing(db('ll1'), 'huge', other(30000)));
+    await assertFails(newListing(db('ll1'), 'text', other('1.4')));
+    await assertFails(newListing(db('ll1'), 'long', other(1, 'x'.repeat(201))));
   });
 
   it('an older listing with a wrong distance or no pin can still be edited otherwise', async () => {

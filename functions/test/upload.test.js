@@ -93,9 +93,16 @@ function world() {
       bucket.names().filter((n) => n.startsWith(prefix)).slice(0, maxResults)
         .map((name) => ({ name, metadata: files.get(name) })),
     ],
+    // What each file starts with: a real picture unless a test says otherwise ('fail': unreadable).
+    heads: {},
     file: (name, options) => ({
       delete: async () => {
         if (files.get(name)?.generation === options.generation) files.delete(name);
+      },
+      download: async () => {
+        const head = bucket.heads[name];
+        if (head === 'fail') throw new Error('unreadable');
+        return [Buffer.from(head ?? [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])];
       },
     }),
   };
@@ -162,6 +169,58 @@ test('a document over a limit that a pending record names is kept', async () => 
 
 test('a file in neither folder is left alone', async () => {
   const { upload, bucket } = world();
-  assert.equal(await upload('avatars/u/a.jpg'), null);
+  assert.equal(await upload('exports/u/a.jpg'), null);
   assert.equal(bucket.names().length, 1);
+});
+
+// ---- What a file really is (the first bytes), for photos, profile pictures and videos ----
+const { sniffMedia, fitsFolder, mediaOwner } = require('../lib/upload');
+
+test('the first bytes tell what a file is, whatever it is called', () => {
+  assert.equal(sniffMedia([0xff, 0xd8, 0xff, 0xe0, 0, 0]), 'jpeg');
+  assert.equal(sniffMedia([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]), 'png');
+  assert.equal(sniffMedia(Buffer.from('GIF89a......')), 'gif');
+  assert.equal(sniffMedia(Buffer.from('RIFF\0\0\0\0WEBPVP8 ')), 'webp');
+  assert.equal(sniffMedia(Buffer.from('\0\0\0\x18ftypmp42')), 'mp4');
+  assert.equal(sniffMedia([0x1a, 0x45, 0xdf, 0xa3, 1, 2]), 'webm');
+  assert.equal(sniffMedia(Buffer.from('<html><script>alert(1)</script>')), null);
+  assert.equal(sniffMedia(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg">')), null);
+  assert.equal(sniffMedia([]), null);
+  assert.equal(sniffMedia(undefined), null);
+});
+
+test('photos and avatars hold images, videos hold mp4 or webm', () => {
+  const jpeg = [0xff, 0xd8, 0xff, 0xe0];
+  const mp4 = Buffer.from('\0\0\0\x18ftypmp42');
+  assert.equal(fitsFolder('property_photos', jpeg), true);
+  assert.equal(fitsFolder('avatars', jpeg), true);
+  assert.equal(fitsFolder('property_photos', mp4), false);
+  assert.equal(fitsFolder('property_videos', mp4), true);
+  assert.equal(fitsFolder('property_videos', jpeg), false);
+});
+
+test('avatars and videos have an owner folder of their own', () => {
+  assert.deepEqual(mediaOwner('avatars/u1/me.jpg'), { folder: 'avatars', uid: 'u1' });
+  assert.deepEqual(mediaOwner('property_videos/u2/tour.mp4'), { folder: 'property_videos', uid: 'u2' });
+  assert.equal(mediaOwner('property_photos/u1/a.jpg'), null);
+  assert.equal(mediaOwner('avatars/u1'), null);
+});
+
+test('a file that is not what its folder holds is deleted, one that cannot be read is kept', async () => {
+  const { bucket, upload } = world();
+  bucket.heads['property_photos/u1/fake.jpg'] = '<html><script>';
+  bucket.heads['property_photos/u1/odd.jpg'] = 'fail';
+  bucket.heads['avatars/u1/me.png'] = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  bucket.heads['property_videos/u1/tour.mp4'] = Buffer.from('\0\0\0\x18ftypmp42');
+  bucket.heads['property_videos/u1/pic.mp4'] = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+
+  assert.equal((await upload('property_photos/u1/real.jpg')).kept, true);
+  assert.deepEqual(await upload('property_photos/u1/fake.jpg'), { uid: 'u1', document: false, kept: false });
+  assert.equal((await upload('property_photos/u1/odd.jpg')).kept, true);
+  assert.equal((await upload('avatars/u1/me.png')).kept, true);
+  assert.equal((await upload('property_videos/u1/tour.mp4')).kept, true);
+  assert.equal((await upload('property_videos/u1/pic.mp4')).kept, false);
+  assert.deepEqual(bucket.names(), [
+    'avatars/u1/me.png', 'property_photos/u1/odd.jpg', 'property_photos/u1/real.jpg', 'property_videos/u1/tour.mp4',
+  ]);
 });

@@ -32,6 +32,46 @@ service firebase.storage {
             && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))));
     }
 
+    // Profile pictures: anyone signed in can view; the owner uploads an image under 8 MB into their own folder. A
+    // signed-in account with a verified email only, and not blocked (as for property photos).
+    match /avatars/{uid}/{file} {
+      function notBlocked() {
+        let limitPath = /databases/(default)/documents/rateLimits/$(request.auth.uid);
+        let limit = firestore.exists(limitPath) ? firestore.get(limitPath).data : {};
+        return !('blockedUntil' in limit) || limit.blockedUntil < request.time;
+      }
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == uid
+        && notBlocked()
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Listing videos: a verified landlord who is not blocked, into their own folder, under 50 MB.
+    match /property_videos/{landlordId}/{file} {
+      function notBlocked() {
+        let limitPath = /databases/(default)/documents/rateLimits/$(request.auth.uid);
+        let limit = firestore.exists(limitPath) ? firestore.get(limitPath).data : {};
+        return !('blockedUntil' in limit) || limit.blockedUntil < request.time;
+      }
+      function isLandlord() {
+        let profilePath = /databases/(default)/documents/users/$(request.auth.uid);
+        return firestore.get(profilePath).data.role == 'landlord';
+      }
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == landlordId
+        && isLandlord()
+        && notBlocked()
+        && request.resource.size < 50 * 1024 * 1024
+        && request.resource.contentType.matches('video/(mp4|quicktime|webm|x-m4v)');
+      allow delete: if request.auth != null && request.auth.uid == landlordId;
+    }
+
     // Verification documents (ID, proof of enrolment ...). An account with a verified email uploads
     // images under 8 MB into its own folder, once per name. Only a verified admin reads them: the
     // dashboard reads the bytes (getData), and the apps never call getDownloadURL on them, since

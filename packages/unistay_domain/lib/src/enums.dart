@@ -96,7 +96,15 @@ enum NotificationType {
 enum NearbyServiceType {
   transport('transport'),
   supermarket('supermarket'),
-  pharmacy('pharmacy');
+  pharmacy('pharmacy'),
+  hospital('hospital'),
+  restaurant('restaurant'),
+  cafe('cafe'),
+  bank('bank'),
+  mosque('mosque'),
+  gym('gym'),
+  laundry('laundry'),
+  other('other');
 
   const NearbyServiceType(this.value);
   final String value;

@@ -256,6 +256,7 @@ Future<({_Properties properties, _Users users})> _pump(
           BlocProvider(create: (_) => LandlordPropertiesCubit(session: session, properties: properties)),
           BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: services.bookings)),
           BlocProvider(create: (_) => LandlordPendingCubit(session: session, bookings: services.bookings)),
+          BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: services.bookings)),
           BlocProvider(create: (_) => BlockedCubit(session: session, chat: services.chat)),
           BlocProvider(create: (_) => NotificationsCubit(session: session, notifications: services.notifications)),
         ],
@@ -358,7 +359,7 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
     });
 
-    testWidgets('its details and photos are edited, and the save leaves the mark alone', (tester) async {
+    testWidgets('its details are edited, and the save leaves the mark and the photos alone', (tester) async {
       final app = await _pump(
           tester, PropertyFormScreen(editing: _hidden, tileProvider: _MemoryTiles()),
           status: VerificationStatus.revoked, size: const Size(900, 3200));
@@ -367,18 +368,13 @@ void main() {
 
       await tester.enterText(
           find.descendant(of: find.byKey(const Key('title')), matching: find.byType(TextFormField)), 'Repainted Flat');
-      await tester.enterText(
-          find.descendant(of: find.byKey(const Key('photoUrl')), matching: find.byType(TextFormField)),
-          'https://example.test/a.jpg');
-      await tester.tap(find.text(_en.landlordFormAddUrl));
-      await _frames(tester);
       await tester.ensureVisible(find.byType(PrimaryButton));
       await tester.tap(find.byType(PrimaryButton));
       await _frames(tester);
 
       final saved = app.properties.saved.single;
       expect(saved.title, 'Repainted Flat');
-      expect(saved.photos, ['https://example.test/a.jpg']);
+      expect(saved.photos, _hidden.photos);
       expect(saved.toEditableMap().containsKey('hidden'), isFalse);
       await tester.pump(const Duration(seconds: 6));
     });

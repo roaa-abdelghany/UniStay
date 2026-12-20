@@ -319,6 +319,7 @@ Future<GoRouter> _app(WidgetTester tester,
       BlocProvider<LandlordBookingsCubit>(
           create: (_) => LandlordBookingsCubit(session: session, bookings: s.bookings)),
       BlocProvider<LandlordPendingCubit>(create: (_) => LandlordPendingCubit(session: session, bookings: s.bookings)),
+      BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: s.bookings)),
     ],
   ));
   auth.restore();
