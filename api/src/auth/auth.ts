@@ -1,5 +1,6 @@
-import { CanActivate, createParamDecorator, ExecutionContext, Inject, Injectable } from '@nestjs/common';
+import { CanActivate, createParamDecorator, ExecutionContext, Inject, Injectable, Optional } from '@nestjs/common';
 import { CLOCK } from '../billing/store';
+import { FIREBASE_VERIFIER, FirebaseVerifier } from './firebase';
 import { verifyToken } from './jwt';
 
 export const JWT_SECRET = Symbol('JWT_SECRET');
@@ -10,13 +11,20 @@ export const JWT_SECRET = Symbol('JWT_SECRET');
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(@Inject(JWT_SECRET) private readonly secret: string, @Inject(CLOCK) private readonly now: () => number) {}
+  constructor(
+    @Inject(JWT_SECRET) private readonly secret: string,
+    @Inject(CLOCK) private readonly now: () => number,
+    @Optional() @Inject(FIREBASE_VERIFIER) private readonly firebase?: FirebaseVerifier | null,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
     const header: string = req.headers?.authorization ?? '';
-    const claims = header.startsWith('Bearer ') ? verifyToken(header.slice(7), this.secret, this.now()) : null;
-    req.uid = claims?.sub;
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    // This API's own token (HS256) first; else, when Firebase is set up, a Firebase sign-in token (RS256).
+    let uid = token ? verifyToken(token, this.secret, this.now())?.sub : undefined;
+    if (!uid && token && this.firebase) uid = (await this.firebase.verify(token))?.uid;
+    req.uid = uid;
     return true;
   }
 }

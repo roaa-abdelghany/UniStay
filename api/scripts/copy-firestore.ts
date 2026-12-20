@@ -1,0 +1,75 @@
+// Copies users, administrators and listings from Firestore into this API's database. It only READS Firestore.
+//
+//   Rehearsal on the emulator:  FIRESTORE_EMULATOR_HOST=127.0.0.1:18080 GCLOUD_PROJECT=demo-unistay \
+//                               npx ts-node scripts/copy-firestore.ts --memory
+//   Count only (no writes):     add --dry-run
+//   Real database:              DATABASE_URL=postgres://... npx ts-node scripts/copy-firestore.ts
+//   Production Firestore:       also GOOGLE_APPLICATION_CREDENTIALS=<service account key> and --production
+//
+// Without FIRESTORE_EMULATOR_HOST it refuses to run unless you pass --production, so a rehearsal can never touch the real project by mistake.
+import 'reflect-metadata';
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { PgBillingStore } from '../src/billing/pg.store';
+import { MemoryDb } from '../src/common/memory.db';
+import { MemoryIdentityStore } from '../src/identity/memory.identity';
+import { PgIdentityStore } from '../src/identity/pg.identity';
+import { MemoryListingStore } from '../src/listings/memory.listings';
+import { PgListingStore } from '../src/listings/pg.listings';
+import { Source, copyFirestore } from '../src/migrate/firestore';
+
+const args = new Set(process.argv.slice(2));
+
+/** Firestore timestamps become milliseconds; everything else is kept as it is. */
+function plain(v: any): any {
+  if (v && typeof v === 'object') {
+    if (typeof v.toMillis === 'function') return v.toMillis();
+    if (Array.isArray(v)) return v.map(plain);
+    if (v.constructor === Object) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
+  }
+  return v;
+}
+
+async function main() {
+  const onEmulator = !!process.env.FIRESTORE_EMULATOR_HOST;
+  if (!onEmulator && !args.has('--production')) throw new Error('No FIRESTORE_EMULATOR_HOST: pass --production if you really mean to read the real Firestore.');
+  const app = initializeApp({ projectId: process.env.GCLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID });
+  const fs = getFirestore(app);
+  console.log(`Reading from ${onEmulator ? `the emulator ${process.env.FIRESTORE_EMULATOR_HOST}` : `PRODUCTION project ${app.options.projectId}`}`);
+
+  const pages = (col: string) => ({
+    async *[Symbol.asyncIterator]() {
+      let last: any;
+      for (;;) {
+        let q = fs.collection(col).orderBy('__name__').limit(500);
+        if (last) q = q.startAfter(last);
+        const snap = await q.get();
+        if (snap.empty) return;
+        for (const d of snap.docs) yield d;
+        last = snap.docs[snap.docs.length - 1];
+      }
+    },
+  });
+  const source: Source = {
+    async *users() { for await (const d of pages('users')) yield [d.id, plain(d.data())] as [string, Record<string, any>]; },
+    async *listings() { for await (const d of pages('properties')) yield [d.id, plain(d.data())] as [string, Record<string, any>]; },
+    async *admins() { for await (const d of pages('admins')) yield d.id; },
+  };
+
+  let target;
+  let close = async () => undefined as unknown;
+  if (args.has('--memory') || args.has('--dry-run') && !process.env.DATABASE_URL) {
+    const db = new MemoryDb();
+    target = { identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db) };
+  } else {
+    if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL (or use --memory for a rehearsal).');
+    const pg = await PgBillingStore.connect(process.env.DATABASE_URL);
+    target = { identity: new PgIdentityStore(pg.pool), listings: new PgListingStore(pg.pool) };
+    close = () => pg.close();
+  }
+  const report = await copyFirestore(source, target, { dryRun: args.has('--dry-run') });
+  console.log(JSON.stringify(report, null, 2));
+  await close();
+}
+
+main().catch((e) => { console.error(e.message ?? e); process.exit(1); });

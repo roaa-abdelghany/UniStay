@@ -20,6 +20,11 @@ export class MemoryListingStore implements ListingStore {
     this.db.listings.set(id, { ...l, ...rest });
     return true;
   }
+  async put(id: string, doc: Doc) { this.db.listings.set(id, clone(doc)); }
+  async counts() {
+    const all = [...this.db.listings.values()];
+    return { total: all.length, hidden: all.filter((l) => l.hidden === true).length, paused: all.filter((l) => l.paused === true).length, featured: all.filter((l) => l.featured === true).length };
+  }
   async remove(id: string) { return this.db.listings.delete(id); }
   async byLandlord(landlordId: string) {
     return [...this.db.listings.keys()].filter((id) => this.db.listings.get(id)!.landlordId === landlordId).map((id) => this.row(id));

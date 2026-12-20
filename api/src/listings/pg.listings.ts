@@ -26,6 +26,21 @@ export class PgListingStore implements ListingStore {
     return r.rowCount === 1;
   }
 
+  async put(id: string, doc: Doc) {
+    const { landlordId, id: _id, ...rest } = doc;
+    await this.pool.query(
+      `insert into listings (id, landlord_id, data) values ($1, $2, $3::jsonb)
+       on conflict (id) do update set landlord_id = excluded.landlord_id, data = excluded.data`,
+      [id, landlordId, JSON.stringify(rest)]);
+  }
+  async counts() {
+    const r = (await this.pool.query(
+      `select count(*) as total,
+              count(*) filter (where data->>'hidden' = 'true') as hidden,
+              count(*) filter (where data->>'paused' = 'true') as paused,
+              count(*) filter (where data->>'featured' = 'true') as featured from listings`)).rows[0];
+    return { total: Number(r.total), hidden: Number(r.hidden), paused: Number(r.paused), featured: Number(r.featured) };
+  }
   async remove(id: string) {
     return (await this.pool.query('delete from listings where id = $1', [id])).rowCount === 1;
   }

@@ -185,4 +185,39 @@ describe.each(kits)('accounts and listings storage: %s', (_n, make) => {
     expect(await k.chat.removeBlock('a', 'b')).toBe(true);
     expect(await k.chat.blockedBetween('b', 'a')).toBe(false);
   });
+
+  it('copy and admin helpers: upsert users, search, suspend, counts, listings under a given id, reports', async () => {
+    const u = (id: string, email: string, over: any = {}) => ({ id, role: 'student', name: `Name ${id}`, email, phone: '', suspended: false, createdAt: 5, ...over });
+    expect(await k.identity.putUser(u('a', 'a@example.test'))).toBe('created');
+    await k.identity.createUser({ ...u('b', 'b@example.test'), role: 'landlord', passwordHash: 'scrypt$1$1$1$a$b' });
+    expect(await k.identity.putUser(u('a', 'a2@example.test', { name: 'Renamed' }))).toBe('updated');
+    expect(await k.identity.putUser(u('b', 'b@example.test', { role: 'landlord', suspended: true }))).toBe('updated');
+    expect((await k.identity.user('b'))!.passwordHash).toBe('scrypt$1$1$1$a$b');
+    expect(await k.identity.putUser(u('c', 'a2@example.test'))).toBe('email-taken');
+    expect((await k.identity.searchUsers('renamed', 10)).map((x) => x.id)).toEqual(['a']);
+    expect((await k.identity.searchUsers('B@EXAMPLE', 10)).map((x) => x.id)).toEqual(['b']);
+    expect((await k.identity.searchUsers('', 10)).length).toBe(2);
+    expect((await k.identity.searchUsers('100%', 10)).length).toBe(0);
+    expect(await k.identity.setSuspended('a', true)).toBe(true);
+    expect(await k.identity.setSuspended('nobody', true)).toBe(false);
+    await k.identity.addAdmin('a');
+    await k.identity.addAdmin('a');
+    expect(await k.identity.isAdmin('a')).toBe(true);
+    expect(await k.identity.userCounts()).toEqual({ student: 1, landlord: 1, admin: 1, suspended: 2 });
+
+    await k.listings.put('fs-1', { landlordId: 'b', title: 'Copied', monthlyRent: 5, createdAt: 3, featured: true });
+    await k.listings.put('fs-1', { landlordId: 'b', title: 'Copied again', monthlyRent: 6, createdAt: 3, hidden: true });
+    await k.listings.put('fs-2', { landlordId: 'b', title: 'Two', monthlyRent: 7, createdAt: 4, paused: true });
+    expect(await k.listings.get('fs-1')).toMatchObject({ id: 'fs-1', landlordId: 'b', title: 'Copied again' });
+    expect(await k.listings.counts()).toEqual({ total: 2, hidden: 1, paused: 1, featured: 0 });
+
+    expect(await k.market.insertReport('p__s', { propertyId: 'p', status: 'open', createdAt: 9, reason: 'r' })).toBe(true);
+    expect(await k.market.insertReport('p__s', { propertyId: 'p', status: 'open', createdAt: 9, reason: 'again' })).toBe(false);
+    expect(await k.market.report('p__s')).toMatchObject({ id: 'p__s', propertyId: 'p', status: 'open', reason: 'r' });
+    expect(await k.market.patchReport('p__s', { status: 'resolved', resolvedBy: 'a' })).toBe(true);
+    expect(await k.market.patchReport('nope', { status: 'resolved' })).toBe(false);
+    expect((await k.market.reports('open', 10)).length).toBe(0);
+    expect((await k.market.reports(undefined, 10))[0]).toMatchObject({ status: 'resolved', resolvedBy: 'a' });
+    expect(await k.market.bookingCounts()).toEqual({});
+  });
 });

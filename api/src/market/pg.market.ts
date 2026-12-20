@@ -86,6 +86,25 @@ export class PgMarketStore implements MarketStore {
     const r = await this.pool.query('select * from bookings where id = $1', [id]);
     return r.rows[0] ? bk(r.rows[0]) : null;
   }
+  async bookingCounts() {
+    const out: Record<string, number> = {};
+    for (const r of (await this.pool.query('select status, count(*) as n from bookings group by status')).rows) out[r.status] = Number(r.n);
+    return out;
+  }
+  async insertReport(id: string, doc: Doc) {
+    const { propertyId, status, createdAt, ...rest } = doc;
+    return (await this.pool.query('insert into reports (id, property_id, status, created_at, data) values ($1,$2,$3,$4,$5::jsonb) on conflict do nothing',
+      [id, propertyId, status, createdAt, JSON.stringify(rest)])).rowCount === 1;
+  }
+  private rp = (r: any): Doc => ({ id: r.id, propertyId: r.property_id, status: r.status, createdAt: Number(r.created_at), ...r.data });
+  async report(id: string) { const r = await this.pool.query('select * from reports where id = $1', [id]); return r.rows[0] ? this.rp(r.rows[0]) : null; }
+  async reports(status: string | undefined, limit: number) {
+    return (await this.pool.query('select * from reports where ($1::text is null or status = $1) order by created_at desc limit $2', [status ?? null, limit])).rows.map(this.rp);
+  }
+  async patchReport(id: string, patch: Doc) {
+    const { status, ...rest } = patch;
+    return (await this.pool.query('update reports set data = data || $2::jsonb, status = coalesce($3, status) where id = $1', [id, JSON.stringify(rest), status ?? null])).rowCount === 1;
+  }
   async bookingsOf(uid: string, limit: number) {
     return (await this.pool.query(
       `select * from bookings where student_id = $1 or landlord_id = $1 order by coalesce((data->>'createdAt')::bigint, 0) desc limit $2`, [uid, limit])).rows.map(bk);

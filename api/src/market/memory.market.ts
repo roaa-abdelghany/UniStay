@@ -44,6 +44,26 @@ export class MemoryMarketStore implements MarketStore {
   }
 
   async booking(id: string) { return this.withId(this.db.bookings, id); }
+  async bookingCounts() {
+    const out: Record<string, number> = {};
+    for (const b of this.db.bookings.values()) out[b.status] = (out[b.status] ?? 0) + 1;
+    return out;
+  }
+  async insertReport(id: string, doc: Doc) {
+    if (this.db.reports.has(id)) return false;
+    this.db.reports.set(id, clone(doc));
+    return true;
+  }
+  async report(id: string) { return this.withId(this.db.reports, id); }
+  async reports(status: string | undefined, limit: number) {
+    return [...this.db.reports.keys()].map((id) => this.withId(this.db.reports, id)!).filter((r) => !status || r.status === status)
+      .sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
+  }
+  async patchReport(id: string, patch: Doc) {
+    if (!this.db.reports.has(id)) return false;
+    this.db.reports.set(id, { ...this.db.reports.get(id)!, ...clone(patch) });
+    return true;
+  }
   async bookingsOf(uid: string, limit: number) {
     return [...this.db.bookings.keys()].map((id) => this.withId(this.db.bookings, id)!)
       .filter((b) => b.studentId === uid || b.landlordId === uid)

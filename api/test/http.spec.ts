@@ -193,3 +193,27 @@ describe('chat, blocking and support over HTTP', () => {
     await http.get(`/v1/support/tickets/${t.body.id}`).set('Authorization', L).expect(404);
   });
 });
+
+describe('admin over HTTP', () => {
+  it('reports, people and numbers are for administrators only', async () => {
+    const http = request(app.getHttpServer());
+    const reg = async (email: string, role: string) => (await http.post('/v1/auth/register').send({ email, password: 'a-long-enough-pass', name: 'Some Person', role }).expect(201)).body;
+    const owner = await reg('adminlandlord@example.test', 'landlord');
+    const boss = await reg('boss@example.test', 'student');
+    const kid = await reg('kid@example.test', 'student');
+    w.db.admins.add(boss.user.id);
+    const [O, B, K] = [owner, boss, kid].map((x) => `Bearer ${x.accessToken}`);
+    const place = (await http.post('/v1/listings').set('Authorization', O).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed' }).expect(201)).body.id;
+    await http.post(`/v1/listings/${place}/report`).set('Authorization', K).send({ reason: 'Fake' }).expect(201);
+    await http.post(`/v1/listings/${place}/report`).set('Authorization', K).send({ reason: 'Fake' }).expect(409);
+    await http.get('/v1/admin/stats').set('Authorization', K).expect(403);
+    await http.get('/v1/admin/stats').expect(401);
+    const stats = (await http.get('/v1/admin/stats').set('Authorization', B).expect(200)).body;
+    expect(stats.openReports).toBe(1);
+    expect(stats.listings.total).toBeGreaterThanOrEqual(1);
+    expect((await http.get('/v1/admin/reports?status=open').set('Authorization', B).expect(200)).body.length).toBe(1);
+    expect((await http.get('/v1/admin/users?q=kid').set('Authorization', B).expect(200)).body[0].email).toBe('kid@example.test');
+    await http.post(`/v1/admin/users/${kid.user.id}/suspended`).set('Authorization', B).send({ suspended: true }).expect(201);
+    await http.post('/v1/messages').set('Authorization', K).send({ propertyId: place, text: 'hi' }).expect(403);
+  });
+});
