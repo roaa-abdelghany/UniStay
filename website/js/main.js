@@ -147,7 +147,7 @@
     function update(force) {
       var p = rm ? 1 : progress(sec);
       var pp = ease(clamp((p - .06) / .86, 0, 1)), len = L * pp;
-      done.setAttribute('stroke-dasharray', len + ' ' + L * 2);
+      done.setAttribute('stroke-dasharray', len + ' ' + L * 2); done.style.opacity = len < 2 ? 0 : 1;
       var q = pos(len); walker.style.left = q[0] + '%'; walker.style.top = q[1] + '%';
       var idx = -1; fr.forEach(function (f, i) { if (pp >= f - .015) idx = i; });
       stops.forEach(function (s, i) { s.classList.toggle('on', i <= idx); });
