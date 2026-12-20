@@ -61,6 +61,8 @@ const TEXT = {
     order_refunded: ['Payment refunded', '{amount} EGP for {item} is being returned to you.'],
     plan_expiring: ['Your plan ends soon', '{plan} ends in {days} day(s). Renew to keep your extra listings showing.'],
     listings_over_limit: ['Too many listings for your plan', '{count} listing(s) will be paused in {days} days unless you renew or upgrade. Nothing is deleted.'],
+    chat_message: ['New message', '{from} wrote to you about {property}.'],
+    support_reply: ['Support replied', 'The support team answered “{subject}”.'],
     listings_paused: ['Listings paused', '{count} listing(s) are paused because they are over your plan. Renew to show them again. Nothing was deleted.'],
   },
   ar: {
@@ -88,6 +90,8 @@ const TEXT = {
     order_refunded: ['تم رد المبلغ', 'يتم إرجاع {amount} جنيه مقابل {item} إليك.'],
     plan_expiring: ['باقتك على وشك الانتهاء', 'تنتهي {plan} خلال {days} يوم. جدّد لتبقى إعلاناتك الإضافية ظاهرة.'],
     listings_over_limit: ['إعلاناتك أكثر من باقتك', 'سيتم إيقاف {count} إعلان خلال {days} أيام ما لم تجدد أو ترقّي باقتك. لا يتم حذف أي شيء.'],
+    chat_message: ['رسالة جديدة', '{from} كتب لك بخصوص {property}.'],
+    support_reply: ['ردّ من الدعم', 'ردّ فريق الدعم على «{subject}».'],
     listings_paused: ['تم إيقاف إعلانات', 'تم إيقاف {count} إعلان لأنها تتجاوز باقتك. جدّد لإظهارها من جديد. لم يُحذف شيء.'],
   },
 };
@@ -116,6 +120,8 @@ const TYPE_FOR_CODE = {
   plan_expiring: 'match',
   listings_over_limit: 'availability',
   listings_paused: 'availability',
+  chat_message: 'message',
+  support_reply: 'message',
 };
 
 // What a tapped push of each notice opens. A booking notice opens its request (see pushData); the

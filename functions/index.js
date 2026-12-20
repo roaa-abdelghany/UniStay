@@ -20,6 +20,7 @@ const logger = require('firebase-functions/logger');
 const { enforceLimit, countWithinLimit } = require('./lib/enforce');
 const { markDone, claimDone } = require('./lib/events');
 const { notify, pushTo } = require('./lib/notify');
+const { mapApiNotice } = require('./lib/api-notices');
 const { messagePush } = require('./lib/messages');
 const { cairoToday, cairoMinutes } = require('./lib/booking');
 const { withoutReview } = require('./lib/review');
@@ -161,6 +162,20 @@ function requestMoment(event) {
   const at = Date.parse(event.time);
   return { today: cairoToday(at), minutes: cairoMinutes(at) };
 }
+
+// What the UniStay API wants said (it has its own database, so none of the triggers above see its writes): one notice per
+// document, through the same notify() as every other. The document is removed once handled; an unknown code is logged.
+exports.relayApiNotice = onDocumentCreated({ document: 'apiNotices/{id}', retry: true }, async (event) => {
+  if (!event.data) return;
+  const n = event.data.data();
+  const mapped = mapApiNotice(n);
+  if (!mapped) {
+    logger.warn('apiNotices: dropped a notice it cannot show', { id: event.params.id, code: n && n.code });
+  } else {
+    await notify(db(), { uid: n.uid, eventId: `api-${event.params.id}`, ...mapped });
+  }
+  await event.data.ref.delete();
+});
 
 // Bookings: rate limit, then the contact the request makes, then validation. Invalid requests are
 // cancelled by the system.

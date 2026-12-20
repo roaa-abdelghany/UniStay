@@ -8,6 +8,7 @@ const CODES = [
   'booking_status', 'booking_invalid', 'listing_published', 'listing_limit', 'verification_expired',
   'message_refused', 'fridge_alarm', 'fridge_verdict', 'chore_check', 'chore_done', 'chore_refused',
   'order_paid', 'order_rejected', 'order_refunded', 'plan_expiring', 'listings_over_limit', 'listings_paused',
+  'chat_message', 'support_reply',
 ];
 const ARGS = {
   welcome: { name: 'Sam', role: 'student' },
@@ -32,6 +33,8 @@ const ARGS = {
   plan_expiring: { plan: 'Pro', days: 7 },
   listings_over_limit: { count: 2, days: 7 },
   listings_paused: { count: 2 },
+  chat_message: { from: 'Omar', property: 'Nile View Flat' },
+  support_reply: { subject: 'Payment question' },
 };
 
 test('every code has English and Arabic text and an inbox type', () => {
