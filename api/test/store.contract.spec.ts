@@ -55,8 +55,6 @@ describe.each(adapters)('billing store contract: %s', (_name, make) => {
   beforeEach(async () => {
     ({ store, seed, done } = await make());
     await seed({
-      users: [{ id: 'l1', role: 'landlord', name: 'Omar', email: 'o@example.test', phone: '0100', suspended: false }],
-      admins: ['a1'],
       listings: [{ id: 'p1', landlordId: 'l1', title: 'Flat', featuredUntil: 5, featured: true }],
     });
   });
@@ -69,13 +67,6 @@ describe.each(adapters)('billing store contract: %s', (_name, make) => {
     await store.saveCatalog({ items: [], currency: 'EGP' });
     await store.saveCatalog({ items: [{ id: 'x' }], currency: 'EGP' });
     expect(await store.catalog()).toEqual({ items: [{ id: 'x' }], currency: 'EGP' });
-  });
-
-  it('users and admins', async () => {
-    expect(await store.user('l1')).toMatchObject({ id: 'l1', role: 'landlord', suspended: false });
-    expect(await store.user('nobody')).toBeNull();
-    expect(await store.isAdmin('a1')).toBe(true);
-    expect(await store.isAdmin('l1')).toBe(false);
   });
 
   it('orders: create, read, filter by landlord and status, newest first', async () => {

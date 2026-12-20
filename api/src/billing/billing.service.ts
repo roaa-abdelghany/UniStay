@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { HttpsError } from '../common/errors';
 import { PaymentProvider } from '../payments/provider';
 import * as b from './rules';
+import { IDENTITY, IdentityStore } from '../identity/store';
 import { BILLING_STORE, BillingStore, BillingTx, CLOCK, Doc, NOTIFIER, Notifier, PROVIDERS } from './store';
 
 // The billing rules of functions/lib/billing-calls.js and payments-calls.js on the storage port. The same words,
@@ -11,6 +12,7 @@ import { BILLING_STORE, BillingStore, BillingTx, CLOCK, Doc, NOTIFIER, Notifier,
 const OPEN = ['pending_payment', 'awaiting_review'];
 const MAX_OPEN_ORDERS = 5;
 const RECEIPT_KEEP_MS = 90 * b.DAY;
+const NOTICE_DAYS = [7, 1];
 const CLAIM_MS = 5 * 60 * 1000;
 const REPORT_DAYS = 90;
 const REPORT_LIMIT = 500;
@@ -31,6 +33,7 @@ export class BillingService {
     @Inject(NOTIFIER) private readonly notifier: Notifier,
     @Inject(CLOCK) private readonly now: () => number,
     @Inject(PROVIDERS) private readonly providers: Providers,
+    @Inject(IDENTITY) private readonly identity: IdentityStore,
   ) {}
 
   // ---- who is asking ----
@@ -41,12 +44,12 @@ export class BillingService {
 
   private async requireAdmin(uid?: string) {
     await this.requireUser(uid);
-    if (!(await this.store.isAdmin(uid!))) throw denied('Only administrators can do this.');
+    if (!(await this.identity.isAdmin(uid!))) throw denied('Only administrators can do this.');
   }
 
   private async requireLandlord(uid?: string) {
     await this.requireUser(uid);
-    const user = await this.store.user(uid!);
+    const user = await this.identity.user(uid!);
     if (user?.role !== 'landlord') throw denied('Only landlords can buy.');
     if (user.suspended) throw denied('This account is suspended.');
     return user;
@@ -179,7 +182,7 @@ export class BillingService {
     const catalog = await this.catalog();
     const item = b.findItem(catalog, itemId);
     if (!item) throw new HttpsError('not-found', 'This is not for sale.');
-    const profile = await this.store.user(landlordId);
+    const profile = await this.identity.user(landlordId);
     if (profile?.role !== 'landlord') throw invalid('That account is not a landlord.');
     if (item.kind === 'boost' && !isDocId(propertyId)) throw invalid('Choose the listing to boost.');
     const t = this.now();
@@ -248,6 +251,106 @@ export class BillingService {
     if (settled.already) return;
     const o = settled.order;
     await this.notifier.tell({ uid: o.landlordId, eventId: `order-paid-${o.id}`, code: 'order_paid', args: { item: o.itemNameEn, receipt: o.receiptNo } });
+    // A bigger plan lets listings that were paused for lack of room come back.
+    if (o.itemKind === 'plan') await this.reconcileSlots(o.landlordId);
+  }
+
+  // ---- listings against the plan ----
+
+  /**
+   * Brings a landlord's listings in line with what the plan allows. Over the allowance: a notice and 7 days, then the
+   * newest extras are paused (never deleted); `immediate` pauses at once (a listing made over the allowance). Room
+   * again: the paused ones come back, oldest first.
+   */
+  async reconcileSlots(uid: string, { now = this.now(), immediate = false, catalog }: { now?: number; immediate?: boolean; catalog?: Doc } = {}) {
+    const cat = catalog ?? (await this.catalog());
+    const out = { paused: 0, resumed: 0, noticeSent: false };
+    let notice: { code: string; id: string; args: Record<string, string> } | null = null;
+    await this.store.tx(async (tx) => {
+      const billing = (await tx.billing(uid)) ?? {};
+      const listings = (await tx.listingsOf(uid)).map((l) => ({
+        id: l.id as string, createdAt: Number(l.createdAt) || 0, paused: l.paused === true, reason: l.pausedReason as string | undefined,
+      }));
+      const allowed = b.allowedListings(cat as any, billing, now);
+      const extras = b.extrasOf(listings, allowed);
+      if (extras.length === 0) {
+        const back = b.roomFor(listings.filter((l) => l.reason === 'slots' || !l.paused), allowed).filter((l: any) => l.reason === 'slots');
+        for (const l of back) await tx.patchListing(l.id, { paused: false }, ['pausedReason']);
+        out.resumed = back.length;
+        if (billing.graceUntil) await tx.putBilling(uid, { graceUntil: 0 });
+        return;
+      }
+      const due = immediate || (billing.graceUntil && billing.graceUntil <= now);
+      if (due) {
+        for (const l of extras) await tx.patchListing(l.id, { paused: true, pausedReason: 'slots' });
+        await tx.putBilling(uid, { graceUntil: 0 });
+        out.paused = extras.length;
+        notice = { code: 'listings_paused', id: `paused-${uid}-${now}`, args: { count: String(extras.length) } };
+      } else if (!billing.graceUntil) {
+        await tx.putBilling(uid, { graceUntil: now + b.GRACE_DAYS * b.DAY });
+        out.noticeSent = true;
+        notice = { code: 'listings_over_limit', id: `over-${uid}-${now}`, args: { count: String(extras.length), days: String(b.GRACE_DAYS) } };
+      }
+    });
+    const n = notice as { code: string; id: string; args: Record<string, string> } | null;
+    if (n) await this.notifier.tell({ uid, eventId: n.id, code: n.code, args: n.args });
+    return out;
+  }
+
+  /**
+   * The daily job: ends boosts, sends plan notices at 7 and 1 days, brings listings in line with the allowance and
+   * removes old receipt pictures. Safe to run again at any time (and by more than one process: every step is a
+   * no-op the second time, and notices carry an event id the notifier de-duplicates).
+   */
+  async dailyUpkeep(uid: string | undefined, deleteFile?: (path: string) => Promise<void>) {
+    if (uid !== undefined) await this.requireAdmin(uid);
+    return this.runUpkeep(deleteFile);
+  }
+
+  async runUpkeep(deleteFile?: (path: string) => Promise<void>) {
+    const t = this.now();
+    const done = { boostsEnded: 0, notices: 0, landlordsChecked: 0, receiptsRemoved: 0 };
+    const catalog = await this.catalog();
+
+    for (;;) {
+      const ids = await this.store.endedBoosts(t, 400);
+      if (ids.length === 0) break;
+      await this.store.tx(async (tx) => {
+        for (const id of ids) await tx.patchListing(id, { featured: false }, ['featuredUntil']);
+      });
+      done.boostsEnded += ids.length;
+    }
+    await this.store.endPromotions(t);
+
+    const touched = new Set<string>();
+    for (const bill of await this.store.billingsEndingBefore(t + NOTICE_DAYS[0] * b.DAY)) {
+      const uid = bill.landlordId as string;
+      touched.add(uid);
+      const end = Number(bill.planEndsAt);
+      if (end <= t) continue;
+      const left = Math.ceil((end - t) / b.DAY);
+      const sent = Number(bill.planNoticeSent) || 0;
+      const step = left <= NOTICE_DAYS[1] ? NOTICE_DAYS[1] : NOTICE_DAYS[0];
+      if (sent === 0 || sent > step) {
+        await this.store.tx((tx) => tx.putBilling(uid, { planNoticeSent: step }));
+        await this.notifier.tell({ uid, eventId: `plan-expiring-${uid}-${end}-${step}`, code: 'plan_expiring', args: { plan: bill.planName || '', days: String(step) } });
+        done.notices += 1;
+      }
+    }
+    if (catalog.freeTier.enabled) for (const id of await this.store.landlordsWithListings()) touched.add(id);
+    for (const uid of touched) {
+      await this.reconcileSlots(uid, { now: t, catalog });
+      done.landlordsChecked += 1;
+    }
+
+    if (deleteFile) {
+      for (const o of await this.store.receiptsDue(t, 400)) {
+        await deleteFile(o.receiptPath).catch(() => undefined);
+        await this.store.tx((tx) => tx.putOrder(o.id, { receiptPath: '', receiptDeleteAt: 0 }));
+        done.receiptsRemoved += 1;
+      }
+    }
+    return done;
   }
 
   // ---- online payment ----
@@ -265,7 +368,7 @@ export class BillingService {
     if (!catalog.payment.onlineEnabled || !provider) {
       throw precondition('Paying online is not available. Use a transfer and upload the receipt.');
     }
-    const profile = await this.store.user(uid!);
+    const profile = await this.identity.user(uid!);
     let checkout;
     try {
       checkout = await provider.createCheckout(
@@ -369,6 +472,7 @@ export class BillingService {
       await tx.putOrder(orderId, { status: 'refunded', updatedAt: t, refundClaimAt: 0, refund: { by: uid, at: t, reason, providerRef: refundRef } });
       await tx.log({ adminId: uid!, action: 'order_refunded', targetId: orderId, summary: `Refunded ${order.finalPrice} EGP: ${reason}`, at: t });
     });
+    if (order.itemKind === 'plan') await this.reconcileSlots(order.landlordId, { now: t });
     await this.notifier.tell({ uid: order.landlordId, eventId: `order-refunded-${orderId}`, code: 'order_refunded', args: { item: order.itemNameEn, amount: String(order.finalPrice) } });
     return { status: 'refunded', manual: order.provider !== 'paymob' };
   }

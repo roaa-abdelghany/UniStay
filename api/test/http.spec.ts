@@ -15,7 +15,7 @@ const token = (sub: string) => `Bearer ${signToken({ sub }, SECRET, 3600, NOW)}`
 beforeEach(async () => {
   w = await makeWorld();
   const mod = await Test.createTestingModule({
-    imports: [buildModule({ notifier: { tell: async (n) => void w.notices.push(n) }, store: w.store, now: () => w.clock.now, providers: w.providers, secret: SECRET })],
+    imports: [buildModule({ identity: w.identity, listings: w.listingStore, db: w.db, notifier: { tell: async (n) => void w.notices.push(n) }, store: w.store, now: () => w.clock.now, providers: w.providers, secret: SECRET })],
   }).compile();
   app = mod.createNestApplication();
   await app.init();
@@ -101,3 +101,46 @@ describe('the API', () => {
 });
 
 void flat;
+
+describe('sign-in and listings over HTTP', () => {
+  const body = { email: 'sara@example.test', password: 'a-long-enough-pass', name: 'Sara Ali' };
+  const mk = (over: object = {}) => ({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed', ...over });
+
+  it('registers, signs in, refreshes once, and the token opens "me"', async () => {
+    const http = request(app.getHttpServer());
+    const reg = await http.post('/v1/auth/register').send({ ...body, role: 'landlord' }).expect(201);
+    expect(reg.body.accessToken).toBeTruthy();
+    const me = await http.get('/v1/me').set('Authorization', `Bearer ${reg.body.accessToken}`).expect(200);
+    expect(me.body).toMatchObject({ role: 'landlord', email: body.email, admin: false });
+    await http.post('/v1/auth/register').send({ ...body, role: 'student' }).expect(409);
+    await http.post('/v1/auth/login').send({ email: body.email, password: 'nope-nope-nope' }).expect(401);
+    const login = await http.post('/v1/auth/login').send({ email: body.email, password: body.password }).expect(201);
+    const next = await http.post('/v1/auth/refresh').send({ refreshToken: login.body.refreshToken }).expect(201);
+    expect(next.body.refreshToken).not.toBe(login.body.refreshToken);
+    await http.post('/v1/auth/refresh').send({ refreshToken: login.body.refreshToken }).expect(401);
+    await http.get('/v1/me').expect(401);
+  });
+
+  it('a landlord lists a place, students search it without the phone, and a student cannot list', async () => {
+    const http = request(app.getHttpServer());
+    const landlord = (await http.post('/v1/auth/register').send({ ...body, role: 'landlord' }).expect(201)).body;
+    const student = (await http.post('/v1/auth/register').send({ ...body, email: 'pupil@example.test', role: 'student' }).expect(201)).body;
+    const L = `Bearer ${landlord.accessToken}`;
+    const S = `Bearer ${student.accessToken}`;
+    await http.post('/v1/listings').set('Authorization', S).send(mk()).expect(403);
+    await http.post('/v1/listings').send(mk()).expect(401);
+    await http.post('/v1/listings').set('Authorization', L).send(mk({ monthlyRent: -5 })).expect(400);
+    const made = await http.post('/v1/listings').set('Authorization', L).send(mk({ landlordPhone: '+20 100 000 0000', featured: true })).expect(201);
+    const found = await http.get('/v1/listings?q=sunny&maxRent=4000').expect(200);
+    expect(found.body.total).toBe(1);
+    expect(found.body.items[0]).toMatchObject({ title: 'Sunny room', featured: false });
+    expect(found.body.items[0].landlordPhone).toBeUndefined();
+    expect((await http.get(`/v1/listings/${made.body.id}`).set('Authorization', L).expect(200)).body.landlordPhone).toBe('+20 100 000 0000');
+    await http.patch(`/v1/listings/${made.body.id}`).set('Authorization', S).send({ monthlyRent: 1 }).expect(403);
+    await http.patch(`/v1/listings/${made.body.id}`).set('Authorization', L).send({ monthlyRent: 2500 }).expect(200);
+    expect((await http.get('/v1/my/listings').set('Authorization', L).expect(200)).body[0].monthlyRent).toBe(2500);
+    await http.delete(`/v1/listings/${made.body.id}`).set('Authorization', S).expect(403);
+    await http.delete(`/v1/listings/${made.body.id}`).set('Authorization', L).expect(200);
+    await http.get(`/v1/listings/${made.body.id}`).expect(404);
+  });
+});

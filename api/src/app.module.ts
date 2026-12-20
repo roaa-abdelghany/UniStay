@@ -1,5 +1,14 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { AuthGuard, JWT_SECRET } from './auth/auth';
+import { MemoryDb } from './common/memory.db';
+import { AuthController } from './identity/auth.controller';
+import { AuthService } from './identity/auth.service';
+import { MemoryIdentityStore, MemoryLimiter } from './identity/memory.identity';
+import { IDENTITY, IdentityStore, LIMITER, Limiter } from './identity/store';
+import { ListingsController } from './listings/listings.controller';
+import { ListingsService } from './listings/listings.service';
+import { MemoryListingStore } from './listings/memory.listings';
+import { LISTING_STORE, ListingStore } from './listings/store';
 import { BillingController } from './billing/billing.controller';
 import { BillingService } from './billing/billing.service';
 import { MemoryBillingStore } from './billing/memory.store';
@@ -31,13 +40,22 @@ export const providersFromEnv = (env: NodeJS.ProcessEnv, fetchImpl?: typeof fetc
 const logNotifier: Notifier = { tell: async (n) => void console.log('notice', n.code, n.uid) };
 
 /** The module, with its parts overridable: tests pass their own store, clock and providers. */
-export function buildModule(parts: { store?: BillingStore; notifier?: Notifier; now?: () => number; providers?: any; secret?: string } = {}) {
+export function buildModule(parts: {
+  store?: BillingStore; identity?: IdentityStore; listings?: ListingStore; limiter?: Limiter; db?: MemoryDb;
+  notifier?: Notifier; now?: () => number; providers?: any; secret?: string;
+} = {}) {
+  const db = parts.db ?? new MemoryDb();
   @Module({
-    controllers: [HealthController, BillingController],
+    controllers: [HealthController, BillingController, AuthController, ListingsController],
     providers: [
       BillingService,
+      AuthService,
+      ListingsService,
       AuthGuard,
-      { provide: BILLING_STORE, useValue: parts.store ?? new MemoryBillingStore() },
+      { provide: IDENTITY, useValue: parts.identity ?? new MemoryIdentityStore(db) },
+      { provide: LIMITER, useValue: parts.limiter ?? new MemoryLimiter() },
+      { provide: LISTING_STORE, useValue: parts.listings ?? new MemoryListingStore(db) },
+      { provide: BILLING_STORE, useValue: parts.store ?? new MemoryBillingStore(db) },
       { provide: NOTIFIER, useValue: parts.notifier ?? logNotifier },
       { provide: CLOCK, useValue: parts.now ?? (() => Date.now()) },
       { provide: PROVIDERS, useValue: parts.providers ?? providersFromEnv(process.env) },

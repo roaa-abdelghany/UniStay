@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Pool, PoolClient } from 'pg';
-import { BillingStore, BillingTx, Doc, UserInfo } from './store';
+import { BillingStore, BillingTx, Doc } from './store';
 
 type Q = Pick<Pool | PoolClient, 'query'>;
 
@@ -11,7 +11,7 @@ const listingRow = (r: { id: string; landlord_id: string; data: Doc }) => ({ id:
 
 /** The billing store on PostgreSQL. Rows a unit of work reads are locked (`for update`) until it ends. */
 export class PgBillingStore implements BillingStore {
-  constructor(private readonly pool: Pool) {}
+  constructor(readonly pool: Pool) {}
 
   /** Connects and applies the migrations in /migrations (all are idempotent). */
   static async connect(url: string, dir = join(__dirname, '..', '..', 'migrations')): Promise<PgBillingStore> {
@@ -48,15 +48,6 @@ export class PgBillingStore implements BillingStore {
 
   async saveCatalog(c: Doc) {
     await this.pool.query('insert into billing_catalog (id, data) values ($1, $2) on conflict (id) do update set data = $2', ['config', c]);
-  }
-
-  async user(id: string): Promise<UserInfo | null> {
-    const r = await this.pool.query('select id, role, name, email, phone, suspended from users where id = $1', [id]);
-    return r.rows[0] ?? null;
-  }
-
-  async isAdmin(id: string) {
-    return (await this.pool.query('select 1 from admins where user_id = $1', [id])).rowCount === 1;
   }
 
   async order(id: string) {
@@ -114,6 +105,41 @@ export class PgBillingStore implements BillingStore {
     const r = await this.pool.query('select id, landlord_id, data from listings where id = $1', [id]);
     return r.rows[0] ? listingRow(r.rows[0]) : null;
   }
+
+  async endedBoosts(now: number, limit: number) {
+    const r = await this.pool.query(
+      `select id from listings where coalesce((data->>'featuredUntil')::bigint, 0) > 0 and (data->>'featuredUntil')::bigint <= $1 limit $2`,
+      [now, limit],
+    );
+    return r.rows.map((x) => x.id as string);
+  }
+
+  async endPromotions(now: number) {
+    await this.pool.query(
+      `update promotions set data = data || '{"status":"ended"}'::jsonb where data->>'status' = 'active' and (data->>'endsAt')::bigint <= $1`,
+      [now],
+    );
+  }
+
+  async billingsEndingBefore(before: number) {
+    const r = await this.pool.query(
+      `select landlord_id, data from landlord_billing where coalesce((data->>'planEndsAt')::bigint, 0) > 0 and (data->>'planEndsAt')::bigint <= $1`,
+      [before],
+    );
+    return r.rows.map((x) => ({ landlordId: x.landlord_id, ...x.data }));
+  }
+
+  async landlordsWithListings() {
+    return (await this.pool.query('select distinct landlord_id from listings')).rows.map((x) => x.landlord_id as string);
+  }
+
+  async receiptsDue(now: number, limit: number) {
+    const r = await this.pool.query(
+      `select id, data from orders where coalesce((data->>'receiptDeleteAt')::bigint, 0) > 0 and (data->>'receiptDeleteAt')::bigint <= $1 limit $2`,
+      [now, limit],
+    );
+    return r.rows.map(row);
+  }
 }
 
 function txOf(c: Q): BillingTx {
@@ -140,6 +166,10 @@ function txOf(c: Q): BillingTx {
     async listing(id) {
       const r = await c.query('select id, landlord_id, data from listings where id = $1 for update', [id]);
       return r.rows[0] ? listingRow(r.rows[0]) : null;
+    },
+    async listingsOf(landlordId) {
+      const r = await c.query('select id, landlord_id, data from listings where landlord_id = $1 for update', [landlordId]);
+      return r.rows.map(listingRow);
     },
     async patchListing(id, patch, remove = []) {
       // `data - key` takes a key out of the JSON document; the keys are bound, never joined into the text.
