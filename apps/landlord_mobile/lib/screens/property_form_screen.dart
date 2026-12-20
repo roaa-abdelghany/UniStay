@@ -458,6 +458,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       rooms: (int.tryParse(_rooms.text.trim()) ?? 1).clamp(1, 50).toInt(),
       availableBeds: beds,
       availableFrom: _availableFrom,
+      // Pausing is done from the list, not here: an edit keeps it as it was.
+      pausedByOwner: _e?.pausedByOwner ?? false,
       availability: Property.availabilityAfterEdit(
         beds: beds,
         previousBeds: e?.availableBeds,

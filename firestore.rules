@@ -393,7 +393,7 @@ service cloud.firestore {
       function listingKeys() {
         return ['title', 'address', 'area', 'university', 'distanceKm', 'monthlyRent', 'deposit',
           'additionalCosts', 'type', 'gender', 'furnished', 'rooms', 'availableBeds', 'availability',
-          'availableFrom', 'featured', 'rating', 'reviewCount', 'views', 'favoritesCount', 'description', 'rules',
+          'availableFrom', 'pausedByOwner', 'featured', 'rating', 'reviewCount', 'views', 'favoritesCount', 'description', 'rules',
           'amenities', 'photos', 'videoUrl', 'lat', 'lng', 'keywords', 'landlordId', 'landlordName',
           'landlordPhone', 'landlordAvatarUrl', 'nearbyServices', 'createdAt'];
       }
@@ -420,6 +420,7 @@ service cloud.firestore {
              .join('').size() <= 400
           && (d.get('landlordAvatarUrl', null) == null || text(d.landlordAvatarUrl, 2000))
           && d.get('availableBeds', 0) is int
+          && d.get('pausedByOwner', false) is bool
           && d.get('furnished', false) is bool
           && strings(d.photos, 24000) && strings(d.amenities, 1500) && strings(d.rules, 3000)
           && strings(d.get('keywords', []), 40000)
@@ -751,7 +752,8 @@ service cloud.firestore {
       function matchesListing(b) {
         let l = get(/databases/$(database)/documents/properties/$(b.propertyId)).data;
         let photos = l.get('photos', []);
-        return l.get('hidden', false) != true
+        return l.get('hidden', false) != true && l.get('paused', false) != true
+          && l.get('pausedByOwner', false) != true
           && b.landlordId == l.landlordId
           && b.propertyTitle == l.title
           && b.propertyRent == l.monthlyRent

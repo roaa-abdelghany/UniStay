@@ -222,7 +222,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
     // A blocked landlord can be neither booked, messaged nor called from here, and neither can the
     // landlord of a listing hidden from students.
     final block = blockOnLandlord(context, prop);
-    final reachable = block == null && !prop.hidden;
+    final reachable = block == null && !prop.hiddenFromStudents;
     final canBlock = block == null && me != null && prop.landlordId.isNotEmpty && prop.landlordId != me.id;
     final homeCampus = campusOf(me);
     final otherCampusKm =
@@ -701,7 +701,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
           top: false,
           child: block != null
               ? BlockedLandlordNotice(block: block, screen: context)
-              : prop.hidden
+              : prop.hiddenFromStudents
               ? const NotAvailableNotice()
               : Row(
                   children: [

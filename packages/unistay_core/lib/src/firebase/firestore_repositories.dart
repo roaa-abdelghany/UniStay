@@ -70,7 +70,7 @@ Future<List<Property>> pickNearest<D>({
     for (final doc in docs) {
       final p = parse(doc);
       // A hidden listing takes no place in the list: students are not shown it.
-      if (p == null || p.hidden) continue;
+      if (p == null || p.hiddenFromStudents) continue;
       seen.add(p);
       final owned = perOwner[p.landlordId] ?? 0;
       if (chosen.length < limit && owned < perLandlord) {
@@ -910,6 +910,10 @@ class FirestorePropertyRepository implements PropertyRepository {
       } catch (_) {}
     }
   }
+
+  @override
+  Future<void> setPaused(String propertyId, bool paused) =>
+      _db.properties.doc(propertyId).update({'pausedByOwner': paused});
 
   @override
   Future<void> setAvailability(String propertyId, AvailabilityStatus status,

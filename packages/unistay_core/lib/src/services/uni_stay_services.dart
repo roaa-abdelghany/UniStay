@@ -315,6 +315,10 @@ class UniStayActions {
         uid, () => media.upload(MediaKind.video, ownerId: uid, fileName: fileName, path: path, bytes: bytes));
   }
 
+  /// Pauses a listing, so that students no longer see it, or brings it back.
+  Future<void> setPaused(String uid, String propertyId, bool paused) =>
+      _explained(uid, () => _s.properties.setPaused(propertyId, paused));
+
   /// Changes a listing's availability and, when given, its free beds.
   Future<void> setAvailability(String uid, String propertyId, AvailabilityStatus status,
           {int? availableBeds, String? Function()? availableFrom}) =>
@@ -442,7 +446,7 @@ class UniStayActions {
     final isVisit = kind == BookingKind.visit;
     // The rules want the listing's title, rent and first photo as stored now.
     final listing = await _orNull(() => _s.properties.getById(property.id)) ?? property;
-    if (listing.hidden) throw _hiddenListing;
+    if (listing.hiddenFromStudents) throw _hiddenListing;
     final request = Booking(
       id: '',
       propertyId: property.id,

@@ -260,6 +260,18 @@ void main() {
       answer = (_) => _ok({'id': 'listing-1'});
       await repo.setAvailability('listing-1', AvailabilityStatus.fullyBooked, availableBeds: 0);
       expect(jsonDecode(requests.last.body), {'availability': 'Fully Booked', 'availableBeds': 0});
+      await repo.setAvailability('listing-1', AvailabilityStatus.available,
+          availableBeds: 2, availableFrom: () => '2027-02-01');
+      expect(jsonDecode(requests.last.body), {'availability': 'Available', 'availableBeds': 2, 'availableFrom': '2027-02-01'});
+      await repo.setAvailability('listing-1', AvailabilityStatus.available, availableFrom: () => null);
+      expect(jsonDecode(requests.last.body), {'availability': 'Available', 'availableFrom': null});
+    });
+
+    test('the owner\'s pause is its own field, never the server\'s paused', () async {
+      answer = (_) => _ok({'id': 'listing-1'});
+      await repo.setPaused('listing-1', true);
+      expect(requests.last.method, 'PATCH');
+      expect(jsonDecode(requests.last.body), {'pausedByOwner': true});
     });
 
     test('the owner\'s phone: the number, none yet (403 is null), and a view that fails stays quiet', () async {

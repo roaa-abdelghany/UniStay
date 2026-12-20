@@ -72,6 +72,7 @@ export class PgListingStore implements ListingStore {
     const r = await this.pool.query(
       `select id, landlord_id, data from listings
        where coalesce(data->>'hidden', 'false') <> 'true' and coalesce(data->>'paused', 'false') <> 'true'
+         and coalesce(data->>'pausedByOwner', 'false') <> 'true'
        order by coalesce((data->>'createdAt')::bigint, 0) desc limit $1`,
       [limit],
     );

@@ -8322,6 +8322,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Visit'**
   String get agendaVisit;
+
+  /// No description provided for @landlordPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause listing'**
+  String get landlordPause;
+
+  /// No description provided for @landlordResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume listing'**
+  String get landlordResume;
+
+  /// No description provided for @landlordPauseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause this listing?'**
+  String get landlordPauseTitle;
+
+  /// No description provided for @landlordPauseMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Students will not see \"{title}\" or send new requests while it is paused. Requests already made go on, and you can resume at any time.'**
+  String landlordPauseMessage(String title);
+
+  /// No description provided for @landlordPausedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused: hidden from students'**
+  String get landlordPausedBadge;
+
+  /// No description provided for @landlordPausedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing paused'**
+  String get landlordPausedToast;
+
+  /// No description provided for @landlordResumedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing is live again'**
+  String get landlordResumedToast;
 }
 
 class _AppLocalizationsDelegate

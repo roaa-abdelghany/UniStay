@@ -41,5 +41,6 @@ Read from `apps/landlord_mobile` (dashboard, My Properties, Requests, listing fo
 Built, tested, not yet committed: A1 (beds asked when marking available), A5 (Beds & dates editor in the listing menu), A4 (student phone only after accept, with Call and WhatsApp), A2 (reject reason chips and note, shown on the student's request card).
 Decided for later: tenants and stays (with bed release, master plan M3).
 Built after that, not yet committed: A6 (Today and next 7 days card on the dashboard; needs the new bookings index in firestore.indexes.json deployed).
-Open: A3 (slot conflict hint), A8 (hide a listing), the unchosen features in section 2.
+Built, not yet committed: A8 (pause / resume a listing from its menu; completely hidden from students, no new requests, existing requests go on, manual resume).
+Open: A3 (slot conflict hint) (hide a listing), the unchosen features in section 2.
 Known limits: the student phone is hidden in the app only; the booking document still carries it. The reject reason is not yet in the student's push/notice text, only on the request card.

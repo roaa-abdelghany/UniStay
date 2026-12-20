@@ -39,7 +39,7 @@ export class MemoryListingStore implements ListingStore {
   }
   async live(limit: number) {
     return [...this.db.listings.keys()].map((id) => this.row(id))
-      .filter((l) => l.hidden !== true && l.paused !== true)
+      .filter((l) => l.hidden !== true && l.paused !== true && l.pausedByOwner !== true)
       .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)).slice(0, limit);
   }
 }

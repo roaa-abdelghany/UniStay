@@ -153,6 +153,12 @@ describe('searching', () => {
     expect(ids('2027-03-10')).toEqual(['a', 'c', 'd']);
   });
 
+  it('leaves out a listing its owner paused, as one the plan paused', () => {
+    const all = [L('a'), L('b', { pausedByOwner: true }), L('c', { paused: true })];
+    expect(searchListings(all, { sort: 'newest' }).items.map((x) => x.id)).toEqual(['a']);
+    expect(validateListing({ pausedByOwner: true, paused: false }, { partial: true })).toEqual({ pausedByOwner: true });
+  });
+
   it('sorts by price and newest, and pages', () => {
     const all = [L('a', { monthlyRent: 300, createdAt: 1 }), L('b', { monthlyRent: 100, createdAt: 3 }), L('c', { monthlyRent: 200, createdAt: 2 })];
     expect(searchListings(all, { sort: 'priceAsc' }).items.map((x) => x.id)).toEqual(['b', 'c', 'a']);

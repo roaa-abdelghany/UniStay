@@ -142,6 +142,7 @@ class ApiPropertyRepository implements PropertyRepository {
       for (final k in const [
         'title', 'address', 'area', 'university', 'distanceKm', 'monthlyRent', 'deposit', 'additionalCosts', 'type',
         'gender', 'furnished', 'rooms', 'description', 'rules', 'amenities', 'photos', 'nearbyServices', 'lat', 'lng',
+        'pausedByOwner',
       ])
         if (m.containsKey(k)) k: m[k],
       'landlordPhone': p.landlordPhone,
@@ -187,6 +188,16 @@ class ApiPropertyRepository implements PropertyRepository {
         if (availableBeds != null) 'availableBeds': availableBeds,
         if (availableFrom != null) 'availableFrom': availableFrom(),
       });
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
+
+  @override
+  Future<void> setPaused(String propertyId, bool paused) async {
+    try {
+      // The owner's pause; the server's own `paused` (over the plan) cannot be written from here.
+      await _api.patch('/v1/listings/${Uri.encodeComponent(propertyId)}', {'pausedByOwner': paused});
     } on ApiException catch (e) {
       throw e.toFailure();
     }

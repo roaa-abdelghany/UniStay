@@ -60,6 +60,47 @@ const editable = (full) => {
   return rest;
 };
 
+describe('a listing the landlord paused', () => {
+  const pause = (uid, value = true, pid = 'p1') => updateDoc(doc(db(uid), 'properties', pid), { pausedByOwner: value });
+
+  it('only its owner pauses and resumes it, with a true or false', async () => {
+    await assertSucceeds(pause('ll1', true));
+    await assertSucceeds(pause('ll1', false));
+    await assertFails(pause('ll2', true));
+    await assertFails(pause('s2', true));
+    for (const bad of ['yes', 1, null]) await assertFails(pause('ll1', bad));
+  });
+
+  it('a visit and a move-in are refused while it is paused, and taken again once it is resumed', async () => {
+    for (const over of [{}, { kind: 'booking', timeSlot: 'Move-in', durationMonths: 9 }]) {
+      await assertSucceeds(pause('ll1', true));
+      await assertFails(request('s2', over));
+      await assertSucceeds(pause('ll1', false));
+      await assertSucceeds(request('s2', over));
+    }
+  });
+
+  it('a request made before still goes on: the student cancels, the landlord accepts or rejects', async () => {
+    await assertSucceeds(pause('ll1', true));
+    await assertSucceeds(updateDoc(doc(db('ll1'), 'bookings', 'b1'), { status: 'Accepted', updatedBy: 'll1' }));
+    await assertSucceeds(updateDoc(doc(db('s1'), 'bookings', 'b1'), { status: 'Cancelled', updatedBy: 's1' }));
+  });
+
+  it('the server\'s pause for being over the plan is apart: the owner cannot set or clear it, and it takes no request', async () => {
+    await assertFails(updateDoc(p1(db('ll1')), { paused: true }));
+    await withDb(env, (d) => updateDoc(doc(d, 'properties', 'p1'), { paused: true, pausedReason: 'slots' }));
+    await assertFails(request('s2'));
+    await assertFails(updateDoc(p1(db('ll1')), { paused: false }));
+    await assertSucceeds(pause('ll1', false));
+    await assertFails(request('s2'));
+  });
+
+  it('a new listing can be created paused, and a later edit may keep it', async () => {
+    await assertSucceeds(newListing(db('ll1'), 'p3', listing('ll1', { pausedByOwner: true })));
+    await assertFails(newListing(db('ll1'), 'p4', listing('ll1', { pausedByOwner: 'x' })));
+  });
+});
+
 describe('requests for a hidden listing', () => {
   it('a visit and a move-in are refused, and taken again once it is shown', async () => {
     const visit = {};

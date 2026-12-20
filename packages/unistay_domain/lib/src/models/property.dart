@@ -47,6 +47,7 @@ class Property {
     required this.availableBeds,
     required this.availability,
     this.availableFrom,
+    this.pausedByOwner = false,
     required this.featured,
     required this.rating,
     required this.reviewCount,
@@ -93,6 +94,15 @@ class Property {
   /// A landlord sets it so students can search by move-in date: a listing full today may be free
   /// from next semester.
   final String? availableFrom;
+
+  /// The landlord paused it: students are not shown it and send no new request, while the requests
+  /// already made go on. Written by the landlord, unlike [hidden] and [paused] (a pause for being over
+  /// the plan), which the server keeps; resuming here never undoes the server's pause.
+  final bool pausedByOwner;
+
+  /// Whether students are kept from this listing: by the owner's pause, or by the server ([hidden],
+  /// which a pause for being over the plan also sets when read).
+  bool get hiddenFromStudents => hidden || pausedByOwner;
 
   /// Whether a student moving in on [moveIn] (`yyyy-mm-dd`) can have a bed here. A listing that
   /// names a day is open from that day on; one that does not is open unless it is fully booked.
@@ -277,6 +287,7 @@ class Property {
     Inspection? Function()? inspection,
     bool? hidden,
     bool? landlordVerified,
+    bool? pausedByOwner,
   }) =>
       Property(
         id: id,
@@ -295,6 +306,7 @@ class Property {
         availableBeds: availableBeds,
         availability: availability ?? this.availability,
         availableFrom: availableFrom,
+        pausedByOwner: pausedByOwner ?? this.pausedByOwner,
         featured: featured,
         rating: rating ?? this.rating,
         reviewCount: reviewCount ?? this.reviewCount,
@@ -337,6 +349,7 @@ class Property {
         'availableBeds': availableBeds,
         'availability': availability.label,
         'availableFrom': availableFrom,
+        'pausedByOwner': pausedByOwner,
         'featured': featured,
         'rating': rating,
         'reviewCount': reviewCount,
@@ -378,6 +391,7 @@ class Property {
         availableBeds: readInt(m['availableBeds']),
         availability: AvailabilityStatus.fromLabel(readStringOrNull(m['availability'])),
         availableFrom: _readDay(m['availableFrom']),
+        pausedByOwner: readBool(m['pausedByOwner']),
         featured: readBool(m['featured']),
         rating: readDouble(m['rating']),
         reviewCount: readInt(m['reviewCount']),

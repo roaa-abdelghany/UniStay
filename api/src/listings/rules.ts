@@ -13,7 +13,7 @@ export const AVAILABILITY = ['Available', 'Few spaces left', 'Fully Booked'];
 export const OWNER_KEYS = [
   'title', 'address', 'area', 'university', 'distanceKm', 'monthlyRent', 'deposit', 'additionalCosts', 'type', 'gender',
   'furnished', 'rooms', 'availableBeds', 'availability', 'description', 'rules', 'amenities', 'photos', 'landlordPhone',
-  'nearbyServices', 'lat', 'lng', 'availableFrom',
+  'nearbyServices', 'lat', 'lng', 'availableFrom', 'pausedByOwner',
 ] as const;
 
 /** Whether `v` is a real calendar day written yyyy-mm-dd (the apps' `Property.isCalendarDay`). */
@@ -89,6 +89,8 @@ export function validateListing(input: any, { partial }: { partial: boolean }): 
     out.distanceKm = input.distanceKm;
   }
   if (has('furnished')) out.furnished = input.furnished === true;
+  // The owner's own pause, apart from the server's `paused` (over the plan), which only billing sets.
+  if (has('pausedByOwner')) out.pausedByOwner = input.pausedByOwner === true;
   for (const [k, max] of [['rooms', 50], ['availableBeds', 50]] as const) {
     if (has(k)) {
       if (!isInt(input[k], 0, max)) throw bad(`${k} is a whole number up to ${max}.`);
@@ -149,7 +151,7 @@ export const publicView = (l: Record<string, any>) => {
 };
 
 /** Whether students may see the listing at all. */
-export const isLive = (l: Record<string, any>) => l.hidden !== true && l.paused !== true;
+export const isLive = (l: Record<string, any>) => l.hidden !== true && l.paused !== true && l.pausedByOwner !== true;
 
 export interface SearchFilters {
   q?: string;

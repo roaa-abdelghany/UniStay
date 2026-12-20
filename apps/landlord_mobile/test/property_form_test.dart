@@ -251,9 +251,11 @@ Property _listing({
   int availableBeds = 2,
   AvailabilityStatus availability = AvailabilityStatus.available,
   int reviewCount = 0,
+  bool paused = false,
   List<NearbyService> nearby = const [],
 }) =>
     Property(
+      pausedByOwner: paused,
       id: 'p1',
       title: title,
       address: '12 Tahrir St, Giza',
@@ -365,6 +367,12 @@ class _FakeProperties implements PropertyRepository {
     fromLeftAlone.add(from == null);
     fromAsked.add(from?.call());
   }
+
+  /// What [setPaused] was asked for.
+  final pausedCalls = <(String, bool)>[];
+
+  @override
+  Future<void> setPaused(String propertyId, bool paused) async => pausedCalls.add((propertyId, paused));
 
   /// The listings [delete] was asked to remove.
   final deleted = <String>[];
@@ -931,6 +939,45 @@ void main() {
 
     expect(repo.updated, [('b1', BookingStatus.rejected)]);
     expect(repo.why, [('', '')]);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('pausing a listing asks first, then hides it from students', (tester) async {
+    final repo = await _pumpProperties(tester, [_listing()]);
+    expect(find.byKey(const ValueKey('paused-p1')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('menu-p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pause-p1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pause this listing?'), findsOneWidget);
+    expect(find.textContaining('Requests already made go on'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.pausedCalls, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('menu-p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pause-p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pause listing').last);
+    await tester.pumpAndSettle();
+    expect(repo.pausedCalls, [('p1', true)]);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a paused listing says so and resumes at once, without asking', (tester) async {
+    final repo = await _pumpProperties(tester, [_listing(paused: true)]);
+    expect(find.byKey(const ValueKey('paused-p1')), findsOneWidget);
+    expect(find.text('Paused: hidden from students'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('menu-p1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Resume listing'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pause-p1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pause this listing?'), findsNothing);
+    expect(repo.pausedCalls, [('p1', false)]);
     await tester.pump(const Duration(seconds: 4));
   });
 

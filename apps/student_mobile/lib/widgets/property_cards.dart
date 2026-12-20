@@ -29,7 +29,7 @@ Widget availabilityBadgeFor(BuildContext context, Property property) {
 
 /// A listing's availability, or that it is not available right now when it is hidden from students.
 Widget listingStatusBadge(BuildContext context, Property property) {
-  if (!property.hidden) return availabilityBadgeFor(context, property);
+  if (!property.hiddenFromStudents) return availabilityBadgeFor(context, property);
   final p = context.palette;
   return Pill(
     label: context.l10n.listingNotAvailableNow,

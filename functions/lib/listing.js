@@ -87,7 +87,7 @@ const LIST_LIMITS = { photos: 24000, amenities: 1500, rules: 3000, keywords: 400
 const COUNT_LIMITS = { photos: 12, amenities: 30, rules: 30, keywords: 200, nearbyServices: 3 };
 const FIELDS = [
   ...Object.keys(TEXT_LIMITS), ...SHORT_TEXT, ...Object.keys(LIST_LIMITS), 'distanceKm', 'monthlyRent', 'deposit',
-  'furnished', 'rooms', 'availableBeds', 'availableFrom', 'featured', 'rating', 'reviewCount', 'views',
+  'furnished', 'rooms', 'availableBeds', 'availableFrom', 'pausedByOwner', 'featured', 'rating', 'reviewCount', 'views',
   'favoritesCount', 'lat', 'lng', 'landlordId', 'nearbyServices', 'createdAt',
   // Written by administrators; it does not stop the owner editing the listing.
   'inspection',
@@ -95,6 +95,8 @@ const FIELDS = [
   'hidden', 'landlordVerified',
   // Counted by the functions (lib/daily.js).
   'requestsCount',
+  // Written by the functions for plans and boosts (lib/billing-calls.js).
+  'paused', 'pausedReason', 'featuredUntil',
 ];
 
 /** Names of the fields of listing `data` that are unknown, mistyped or too large. */

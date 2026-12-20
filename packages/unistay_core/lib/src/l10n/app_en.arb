@@ -1586,5 +1586,13 @@
   "agendaItem": "{who} · {what}",
   "@agendaItem": {"placeholders": {"who": {"type": "String"}, "what": {"type": "String"}}},
   "agendaMoveIn": "Move-in",
-  "agendaVisit": "Visit"
+  "agendaVisit": "Visit",
+  "landlordPause": "Pause listing",
+  "landlordResume": "Resume listing",
+  "landlordPauseTitle": "Pause this listing?",
+  "landlordPauseMessage": "Students will not see \"{title}\" or send new requests while it is paused. Requests already made go on, and you can resume at any time.",
+  "@landlordPauseMessage": {"placeholders": {"title": {"type": "String"}}},
+  "landlordPausedBadge": "Paused: hidden from students",
+  "landlordPausedToast": "Listing paused",
+  "landlordResumedToast": "Listing is live again"
 }
