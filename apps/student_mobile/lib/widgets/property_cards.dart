@@ -9,9 +9,27 @@ import 'motion.dart';
 AvailabilityBadge availabilityBadge(BuildContext context, AvailabilityStatus s) =>
     AvailabilityBadge(status: s, label: s.localized(context.l10n));
 
+/// The badge of a listing's availability. A fully booked listing that names a later day it is free
+/// from says so instead ("From Sep 1, 2027"), because that is what a student planning ahead needs.
+Widget availabilityBadgeFor(BuildContext context, Property property) {
+  final from = property.availableFrom;
+  final now = DateTime.now();
+  final today = isoDate(DateTime(now.year, now.month, now.day));
+  if (property.availability == AvailabilityStatus.fullyBooked && from != null && from.compareTo(today) > 0) {
+    final p = context.palette;
+    return Pill(
+      label: context.l10n.badgeAvailableFrom(isoDateText(context.l10n, from)),
+      icon: Icons.event_available_outlined,
+      background: p.chip,
+      foreground: p.textBody,
+    );
+  }
+  return availabilityBadge(context, property.availability);
+}
+
 /// A listing's availability, or that it is not available right now when it is hidden from students.
 Widget listingStatusBadge(BuildContext context, Property property) {
-  if (!property.hidden) return availabilityBadge(context, property.availability);
+  if (!property.hidden) return availabilityBadgeFor(context, property);
   final p = context.palette;
   return Pill(
     label: context.l10n.listingNotAvailableNow,
@@ -184,7 +202,7 @@ class FeaturedPropertyCard extends StatelessWidget {
                   PriceText(rent: property.monthlyRent, suffix: context.l10n.commonPerMonth, wrap: true),
                   const SizedBox(height: 8),
                   _Spread(
-                    start: availabilityBadge(context, property.availability),
+                    start: availabilityBadgeFor(context, property),
                     end: RatingLabel(rating: property.rating, newLabel: context.l10n.commonNew),
                   ),
                 ],
@@ -517,7 +535,7 @@ class PropertyLargeCard extends StatelessWidget {
                         color: p.primaryText,
                       ),
                     ),
-                    availabilityBadge(context, property.availability),
+                    availabilityBadgeFor(context, property),
                   ],
                 ),
               ],

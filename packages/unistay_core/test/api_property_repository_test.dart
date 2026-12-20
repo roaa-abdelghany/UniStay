@@ -160,6 +160,7 @@ void main() {
           maxDistance: 3,
           amenities: ['WiFi', 'AC'],
           sortBy: SortBy.priceAsc,
+          moveIn: '2027-02-01',
         ),
         ' garden ',
         offset: 20,
@@ -167,7 +168,7 @@ void main() {
       expect(q, {
         'limit': '20', 'offset': '20', 'sort': 'price_asc', 'q': 'garden', 'university': 'Cairo University, Giza',
         'minRent': '2000', 'maxRent': '5000', 'type': 'Private Room', 'gender': 'Female', 'furnished': 'true',
-        'minRooms': '2', 'maxDistance': '3.0', 'amenities': 'WiFi,AC',
+        'minRooms': '2', 'maxDistance': '3.0', 'amenities': 'WiFi,AC', 'moveIn': '2027-02-01',
       });
       expect(ApiPropertyRepository.queryFor(FilterState.defaults, '')!.keys.toSet(), {'limit', 'offset', 'sort'});
     });

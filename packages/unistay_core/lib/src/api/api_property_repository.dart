@@ -43,6 +43,7 @@ class ApiPropertyRepository implements PropertyRepository {
     if (f.minRooms > 1) q['minRooms'] = '${f.minRooms}';
     if (f.maxDistance < FilterState.distanceSliderMax) q['maxDistance'] = '${f.maxDistance}';
     if (f.amenities.isNotEmpty) q['amenities'] = f.amenities.join(',');
+    if (f.moveIn != null) q['moveIn'] = f.moveIn!;
     return q;
   }
 
@@ -144,6 +145,8 @@ class ApiPropertyRepository implements PropertyRepository {
       ])
         if (m.containsKey(k)) k: m[k],
       'landlordPhone': p.landlordPhone,
+      // Sent even when null, so an edit can clear the day.
+      'availableFrom': p.availableFrom,
     };
     if (!keepBeds) {
       body['availableBeds'] = m['availableBeds'];

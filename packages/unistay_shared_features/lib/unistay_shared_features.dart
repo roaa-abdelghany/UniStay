@@ -29,6 +29,7 @@ export 'src/widgets/approval_banner.dart';
 export 'src/widgets/blocking.dart';
 export 'src/widgets/chat_bubble.dart' show ArrivingMessage;
 export 'src/widgets/code_header.dart';
+export 'src/widgets/optional_day_field.dart';
 export 'src/widgets/code_input.dart';
 export 'src/widgets/request_actions.dart';
 export 'src/widgets/requests.dart';

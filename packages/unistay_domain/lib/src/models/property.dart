@@ -46,6 +46,7 @@ class Property {
     required this.rooms,
     required this.availableBeds,
     required this.availability,
+    this.availableFrom,
     required this.featured,
     required this.rating,
     required this.reviewCount,
@@ -87,6 +88,28 @@ class Property {
   final int rooms;
   final int availableBeds;
   final AvailabilityStatus availability;
+
+  /// The first day (`yyyy-mm-dd`) a free bed can be taken, or `null` when the listing does not say.
+  /// A landlord sets it so students can search by move-in date: a listing full today may be free
+  /// from next semester.
+  final String? availableFrom;
+
+  /// Whether a student moving in on [moveIn] (`yyyy-mm-dd`) can have a bed here. A listing that
+  /// names a day is open from that day on; one that does not is open unless it is fully booked.
+  bool isAvailableOn(String moveIn) {
+    final from = availableFrom;
+    if (from != null) return from.compareTo(moveIn) <= 0;
+    return availability != AvailabilityStatus.fullyBooked;
+  }
+
+  /// Whether [value] is a real calendar day written `yyyy-mm-dd`.
+  static bool isCalendarDay(String value) {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
+    if (m == null) return false;
+    final y = int.parse(m[1]!), mo = int.parse(m[2]!), d = int.parse(m[3]!);
+    final date = DateTime.utc(y, mo, d);
+    return date.year == y && date.month == mo && date.day == d;
+  }
   final bool featured;
   final double rating;
   final int reviewCount;
@@ -271,6 +294,7 @@ class Property {
         rooms: rooms,
         availableBeds: availableBeds,
         availability: availability ?? this.availability,
+        availableFrom: availableFrom,
         featured: featured,
         rating: rating ?? this.rating,
         reviewCount: reviewCount ?? this.reviewCount,
@@ -312,6 +336,7 @@ class Property {
         'rooms': rooms,
         'availableBeds': availableBeds,
         'availability': availability.label,
+        'availableFrom': availableFrom,
         'featured': featured,
         'rating': rating,
         'reviewCount': reviewCount,
@@ -334,6 +359,8 @@ class Property {
         'createdAt': createdAt,
       };
 
+  static String? _readDay(Object? v) => v is String && isCalendarDay(v) ? v : null;
+
   factory Property.fromMap(String id, Map<String, dynamic> m) => Property(
         id: id,
         title: readString(m['title']),
@@ -350,6 +377,7 @@ class Property {
         rooms: readInt(m['rooms'], 1),
         availableBeds: readInt(m['availableBeds']),
         availability: AvailabilityStatus.fromLabel(readStringOrNull(m['availability'])),
+        availableFrom: _readDay(m['availableFrom']),
         featured: readBool(m['featured']),
         rating: readDouble(m['rating']),
         reviewCount: readInt(m['reviewCount']),

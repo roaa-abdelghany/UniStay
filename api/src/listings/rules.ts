@@ -13,8 +13,24 @@ export const AVAILABILITY = ['Available', 'Few spaces left', 'Fully Booked'];
 export const OWNER_KEYS = [
   'title', 'address', 'area', 'university', 'distanceKm', 'monthlyRent', 'deposit', 'additionalCosts', 'type', 'gender',
   'furnished', 'rooms', 'availableBeds', 'availability', 'description', 'rules', 'amenities', 'photos', 'landlordPhone',
-  'nearbyServices', 'lat', 'lng',
+  'nearbyServices', 'lat', 'lng', 'availableFrom',
 ] as const;
+
+/** Whether `v` is a real calendar day written yyyy-mm-dd (the apps' `Property.isCalendarDay`). */
+export function isCalendarDay(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
+}
+
+/** Whether a student moving in on `moveIn` can have a bed (the apps' `Property.isAvailableOn`). */
+export function isAvailableOn(l: Record<string, any>, moveIn: string): boolean {
+  if (typeof l.availableFrom === 'string' && l.availableFrom) return l.availableFrom <= moveIn;
+  return l.availability !== 'Fully Booked';
+}
 
 /** Fields that are the owner's business only: students never see them in a listing. */
 export const PRIVATE_KEYS = ['landlordPhone'];
@@ -83,6 +99,12 @@ export function validateListing(input: any, { partial }: { partial: boolean }): 
     if (!AVAILABILITY.includes(input.availability)) throw bad(`Availability is one of: ${AVAILABILITY.join(', ')}.`);
     out.availability = input.availability;
   }
+  if (has('availableFrom')) {
+    // The first day a free bed can be taken, or null when the listing does not say.
+    if (input.availableFrom === null) out.availableFrom = null;
+    else if (!isCalendarDay(input.availableFrom)) throw bad('Free from is a day written yyyy-mm-dd.');
+    else out.availableFrom = input.availableFrom;
+  }
   if (has('description')) out.description = text(input.description, 0, 2000, 'Description');
   if (has('additionalCosts')) out.additionalCosts = text(input.additionalCosts, 0, 300, 'Additional costs');
   if (has('landlordPhone')) {
@@ -142,6 +164,8 @@ export interface SearchFilters {
   maxDistance?: number;
   /** Every one of these must be offered. */
   amenities?: string[];
+  /** Only listings with a bed for someone moving in on this day (yyyy-mm-dd). */
+  moveIn?: string;
   featured?: boolean;
   sort?: 'recommended' | 'priceAsc' | 'priceDesc' | 'newest' | 'distance' | 'rating';
   limit?: number;
@@ -178,6 +202,7 @@ export function searchListings(all: Record<string, any>[], f: SearchFilters) {
     if (f.minRooms !== undefined && (Number(l.rooms) || 1) < f.minRooms) return false;
     if (f.maxDistance !== undefined && !(typeof l.distanceKm === 'number' && l.distanceKm <= f.maxDistance)) return false;
     if (f.amenities?.length && !f.amenities.every((a) => Array.isArray(l.amenities) && l.amenities.includes(a))) return false;
+    if (f.moveIn && !isAvailableOn(l, f.moveIn)) return false;
     if (f.featured !== undefined && (l.featured === true) !== f.featured) return false;
     if (q && ![l.title, l.area, l.address, l.university].some((x) => String(x ?? '').toLowerCase().includes(q))) return false;
     return true;

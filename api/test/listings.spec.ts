@@ -45,6 +45,14 @@ describe('what an owner may send', () => {
     expect(() => validateListing({}, { partial: true })).toThrow();
     expect(() => validateListing({ featured: true }, { partial: true })).toThrow();
   });
+
+  it('the free-from day is a real yyyy-mm-dd day, or null to clear it', () => {
+    expect(validateListing({ availableFrom: '2027-02-01' }, { partial: true })).toEqual({ availableFrom: '2027-02-01' });
+    expect(validateListing({ availableFrom: null }, { partial: true })).toEqual({ availableFrom: null });
+    for (const bad of ['2027-02-30', '1/2/2027', '', 20270201]) {
+      expect(() => validateListing({ availableFrom: bad }, { partial: true })).toThrow(HttpsError);
+    }
+  });
 });
 
 describe('creating and editing', () => {
@@ -132,6 +140,17 @@ describe('searching', () => {
     expect(ids({ featured: false, sort: 'newest' }).sort()).toEqual(['a', 'c']);
     expect(ids({ sort: 'distance' })).toEqual(['b', 'a', 'c']);
     expect(ids({ sort: 'rating' })).toEqual(['b', 'c', 'a']);
+  });
+
+  it('filters by move-in day: a named day opens the listing from then, otherwise only a full one is out', () => {
+    const all = [
+      L('a'), L('b', { availability: 'Fully Booked' }), L('c', { availability: 'Fully Booked', availableFrom: '2027-02-01' }),
+      L('d', { availableFrom: '2027-03-01' }),
+    ];
+    const ids = (moveIn: string) => searchListings(all, { sort: 'newest', moveIn }).items.map((x) => x.id).sort();
+    expect(ids('2027-01-15')).toEqual(['a']);
+    expect(ids('2027-02-01')).toEqual(['a', 'c']);
+    expect(ids('2027-03-10')).toEqual(['a', 'c', 'd']);
   });
 
   it('sorts by price and newest, and pages', () => {

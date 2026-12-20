@@ -393,7 +393,7 @@ service cloud.firestore {
       function listingKeys() {
         return ['title', 'address', 'area', 'university', 'distanceKm', 'monthlyRent', 'deposit',
           'additionalCosts', 'type', 'gender', 'furnished', 'rooms', 'availableBeds', 'availability',
-          'featured', 'rating', 'reviewCount', 'views', 'favoritesCount', 'description', 'rules',
+          'availableFrom', 'featured', 'rating', 'reviewCount', 'views', 'favoritesCount', 'description', 'rules',
           'amenities', 'photos', 'videoUrl', 'lat', 'lng', 'keywords', 'landlordId', 'landlordName',
           'landlordPhone', 'landlordAvatarUrl', 'nearbyServices', 'createdAt'];
       }
@@ -439,6 +439,9 @@ service cloud.firestore {
           && d.rules is list && d.rules.size() <= 30
           && (!('videoUrl' in d) || d.videoUrl == null
             || (text(d.videoUrl, 2000) && d.videoUrl.matches('^https?://.*')))
+          // The first day a bed is free: absent, null or a yyyy-mm-dd day.
+          && (d.get('availableFrom', null) == null
+            || (d.availableFrom is string && d.availableFrom.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
           // Coordinates are optional, but both or neither, and within the globe.
           && ((d.get('lat', null) == null) == (d.get('lng', null) == null))
           && (d.get('lat', null) == null || (d.lat is number && d.lat >= -90 && d.lat <= 90))

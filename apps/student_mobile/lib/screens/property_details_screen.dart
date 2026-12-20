@@ -541,6 +541,16 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                       label: context.l10n.detailRooms,
                       value: context.l10n.detailRoomsCount(prop.rooms)),
                 ),
+                if (prop.availableFrom case final day?) ...[
+                  const SizedBox(height: 10),
+                  _InfoPair(
+                    _InfoBox(
+                        icon: Icons.event_available_outlined,
+                        label: context.l10n.detailAvailableFrom,
+                        value: isoDateText(context.l10n, day)),
+                    const SizedBox.shrink(),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 heading(context.l10n.propertyAbout),
                 UserText(prop.description, style: TextStyle(fontSize: 14, height: 1.6, color: p.textBody)),

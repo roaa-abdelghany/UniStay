@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, Uid } from '../auth/auth';
 import { ListingsService } from './listings.service';
-import { SearchFilters } from './rules';
+import { SearchFilters, isCalendarDay } from './rules';
 
 // The apps send price_asc and price_desc; both spellings work.
 const SORTS: Record<string, SearchFilters['sort']> = {
@@ -23,6 +23,7 @@ export class ListingsController {
       featured: q.featured === undefined ? undefined : q.featured === 'true',
       minRent: num(q.minRent), maxRent: num(q.maxRent), minRooms: num(q.minRooms), maxDistance: num(q.maxDistance),
       amenities: q.amenities ? q.amenities.split(',').map((a) => a.trim()).filter(Boolean).slice(0, 20) : undefined,
+      moveIn: isCalendarDay(q.moveIn) ? q.moveIn : undefined,
       limit: num(q.limit), offset: num(q.offset),
       sort: SORTS[q.sort ?? ''],
     };

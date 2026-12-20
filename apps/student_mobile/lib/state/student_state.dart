@@ -1192,5 +1192,7 @@ Future<void> toggleFavorite(BuildContext context, String propertyId) async {
   }
 }
 
+/// Whether the listing is saved. Watches only that answer, so a card is rebuilt when its own heart
+/// changes and not whenever anything else on the profile does (every opened listing writes one).
 bool isFavorite(BuildContext context, String propertyId) =>
-    context.watch<SessionCubit>().state.profile?.favorites.contains(propertyId) ?? false;
+    context.select((SessionCubit c) => c.state.profile?.favorites.contains(propertyId) ?? false);

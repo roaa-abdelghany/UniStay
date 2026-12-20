@@ -1670,7 +1670,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactLocked =>
-      'You can email or call after the landlord accepts your visit or booking.';
+      'You can email, call or message on WhatsApp after the landlord accepts your visit or booking.';
 
   @override
   String get contactNoEmail => 'The landlord has no email address.';
@@ -4751,4 +4751,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supportInboxEmpty => 'No tickets here.';
+
+  @override
+  String get availableFromLabel => 'Free from (optional)';
+
+  @override
+  String get availableFromNotSet => 'Not set';
+
+  @override
+  String get moveInLabel => 'Move-in date';
+
+  @override
+  String get moveInAnyDate => 'Any date';
+
+  @override
+  String get dayClear => 'Clear date';
+
+  @override
+  String get detailAvailableFrom => 'Beds free from';
+
+  @override
+  String badgeAvailableFrom(String date) {
+    return 'From $date';
+  }
+
+  @override
+  String chipMoveIn(String date) {
+    return 'Move in $date';
+  }
+
+  @override
+  String get contactWhatsApp => 'WhatsApp';
+
+  @override
+  String contactWhatsAppLandlord(String name) {
+    return 'Message $name on WhatsApp';
+  }
+
+  @override
+  String contactWhatsAppMessage(String title) {
+    return 'Hello, I am interested in \"$title\" on UniStay.';
+  }
+
+  @override
+  String get contactWhatsAppFailed => 'Could not open WhatsApp.';
 }

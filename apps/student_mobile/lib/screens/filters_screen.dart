@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:unistay_core/unistay_core.dart';
 import 'package:unistay_design_system/unistay_design_system.dart';
 import 'package:unistay_domain/unistay_domain.dart';
-import 'package:unistay_shared_features/unistay_shared_features.dart' show UniversityField;
+import 'package:unistay_shared_features/unistay_shared_features.dart' show OptionalDayField, UniversityField;
 
 import '../state/student_state.dart';
 
@@ -198,6 +198,14 @@ class FiltersScreen extends StatelessWidget {
                   onTap: () => update((x) => x.copyWith(near: t)),
                 ),
             ],
+          ),
+          const SizedBox(height: 24),
+          h(context.l10n.moveInLabel),
+          const SizedBox(height: 8),
+          OptionalDayField(
+            value: f.moveIn,
+            emptyText: context.l10n.moveInAnyDate,
+            onChanged: (day) => update((x) => day == null ? x.copyWith(clearMoveIn: true) : x.copyWith(moveIn: day)),
           ),
           const SizedBox(height: 24),
           h(context.l10n.commonGender),

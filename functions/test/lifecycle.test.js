@@ -1097,6 +1097,14 @@ test('the mark does not count against a listing in the size check', () => {
   assert.deepEqual(overLimits({ title: 'Flat', hidden: true }), []);
 });
 
+test('the free-from day is a known field and must be a real yyyy-mm-dd day in the size check', () => {
+  assert.deepEqual(overLimits({ title: 'Flat', availableFrom: '2027-09-15' }), []);
+  assert.deepEqual(overLimits({ title: 'Flat', availableFrom: null }), []);
+  for (const bad of ['soon', '2027-13-01', '2027-1-5', '2027-09-32', 20270915]) {
+    assert.deepEqual(overLimits({ title: 'Flat', availableFrom: bad }), ['availableFrom'], String(bad));
+  }
+});
+
 test('nothing the functions write counts against a listing in the size check', async () => {
   // As lib/visibility.js writes a listing, and what lib/daily.js counts on it.
   const db = homes();

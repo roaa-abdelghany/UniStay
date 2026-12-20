@@ -19,6 +19,7 @@ export 'src/logic/recommendation_learning.dart';
 export 'src/logic/search_chips.dart';
 export 'src/logic/search_parser.dart';
 export 'src/logic/text_tokens.dart';
+export 'src/logic/whatsapp.dart';
 export 'src/models/admin.dart';
 export 'src/models/app_notification.dart';
 export 'src/models/assistant.dart';

@@ -1685,7 +1685,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contactLocked =>
-      'يمكنك المراسلة بالبريد أو الاتصال بعد أن يقبل المؤجر زيارتك أو حجزك.';
+      'يمكنك المراسلة بالبريد أو الاتصال أو المراسلة على واتساب بعد أن يقبل المؤجر زيارتك أو حجزك.';
 
   @override
   String get contactNoEmail => 'ليس لدى المؤجر عنوان بريد إلكتروني.';
@@ -4783,4 +4783,48 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get supportInboxEmpty => 'لا توجد تذاكر هنا.';
+
+  @override
+  String get availableFromLabel => 'متاح من (اختياري)';
+
+  @override
+  String get availableFromNotSet => 'غير محدد';
+
+  @override
+  String get moveInLabel => 'تاريخ الانتقال';
+
+  @override
+  String get moveInAnyDate => 'أي تاريخ';
+
+  @override
+  String get dayClear => 'مسح التاريخ';
+
+  @override
+  String get detailAvailableFrom => 'الأسرّة متاحة من';
+
+  @override
+  String badgeAvailableFrom(String date) {
+    return 'من $date';
+  }
+
+  @override
+  String chipMoveIn(String date) {
+    return 'الانتقال $date';
+  }
+
+  @override
+  String get contactWhatsApp => 'واتساب';
+
+  @override
+  String contactWhatsAppLandlord(String name) {
+    return 'مراسلة $name على واتساب';
+  }
+
+  @override
+  String contactWhatsAppMessage(String title) {
+    return 'مرحباً، أنا مهتم بالإعلان \"$title\" على UniStay.';
+  }
+
+  @override
+  String get contactWhatsAppFailed => 'تعذر فتح واتساب.';
 }

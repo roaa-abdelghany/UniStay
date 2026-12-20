@@ -115,6 +115,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   bool _resolvingLink = false;
   // The campus position of a university the landlord wrote themselves.
   ({double lat, double lng})? _campusPin;
+  // The first day a free bed can be taken; null when the listing does not say.
+  late String? _availableFrom = _e?.availableFrom;
   late final _costs = TextEditingController(text: _e?.additionalCosts ?? '');
   late final _rules = TextEditingController(text: (_e?.rules ?? const <String>[]).join(', '));
   late final _description = TextEditingController(text: _e?.description ?? '');
@@ -455,6 +457,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       furnished: _amenities.contains('Furnished'),
       rooms: (int.tryParse(_rooms.text.trim()) ?? 1).clamp(1, 50).toInt(),
       availableBeds: beds,
+      availableFrom: _availableFrom,
       availability: Property.availabilityAfterEdit(
         beds: beds,
         previousBeds: e?.availableBeds,
@@ -603,6 +606,13 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
           half(
             UniTextField(controller: _rooms, label: context.l10n.landlordFormRooms, keyboardType: TextInputType.number, dense: true),
             UniTextField(controller: _beds, label: context.l10n.landlordFormAvailableBeds, keyboardType: TextInputType.number, dense: true),
+          ),
+          gap,
+          OptionalDayField(
+            label: context.l10n.availableFromLabel,
+            value: _availableFrom,
+            emptyText: context.l10n.availableFromNotSet,
+            onChanged: (day) => setState(() => _availableFrom = day),
           ),
           gap,
           // ---- Photos ----

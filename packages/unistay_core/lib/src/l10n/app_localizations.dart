@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -3001,7 +2998,7 @@ abstract class AppLocalizations {
   /// No description provided for @contactLocked.
   ///
   /// In en, this message translates to:
-  /// **'You can email or call after the landlord accepts your visit or booking.'**
+  /// **'You can email, call or message on WhatsApp after the landlord accepts your visit or booking.'**
   String get contactLocked;
 
   /// No description provided for @contactNoEmail.
@@ -8103,6 +8100,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No tickets here.'**
   String get supportInboxEmpty;
+
+  /// No description provided for @availableFromLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Free from (optional)'**
+  String get availableFromLabel;
+
+  /// No description provided for @availableFromNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get availableFromNotSet;
+
+  /// No description provided for @moveInLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Move-in date'**
+  String get moveInLabel;
+
+  /// No description provided for @moveInAnyDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Any date'**
+  String get moveInAnyDate;
+
+  /// No description provided for @dayClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date'**
+  String get dayClear;
+
+  /// No description provided for @detailAvailableFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Beds free from'**
+  String get detailAvailableFrom;
+
+  /// No description provided for @badgeAvailableFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {date}'**
+  String badgeAvailableFrom(String date);
+
+  /// No description provided for @chipMoveIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Move in {date}'**
+  String chipMoveIn(String date);
+
+  /// No description provided for @contactWhatsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp'**
+  String get contactWhatsApp;
+
+  /// No description provided for @contactWhatsAppLandlord.
+  ///
+  /// In en, this message translates to:
+  /// **'Message {name} on WhatsApp'**
+  String contactWhatsAppLandlord(String name);
+
+  /// No description provided for @contactWhatsAppMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I am interested in \"{title}\" on UniStay.'**
+  String contactWhatsAppMessage(String title);
+
+  /// No description provided for @contactWhatsAppFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open WhatsApp.'**
+  String get contactWhatsAppFailed;
 }
 
 class _AppLocalizationsDelegate

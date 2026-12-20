@@ -27,6 +27,8 @@ List<Property> queryProperties(
       final hay = foldText('${p.title} ${p.address} ${p.area} ${p.university} ${p.type.label}');
       if (!terms.every(hay.contains)) return false;
     }
+    final moveIn = filters.moveIn;
+    if (moveIn != null && !p.isAvailableOn(moveIn)) return false;
     if (filters.near != null && !p.nearbyServices.any((s) => s.type == filters.near)) {
       return false;
     }
