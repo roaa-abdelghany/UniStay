@@ -678,7 +678,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
                               Icon(Icons.add_a_photo_outlined, color: p.primaryText),
                               const SizedBox(height: 4),
                               Text(_t('Add photos', 'إضافة صور'),
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.primaryText)),
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.primaryText)),
                             ],
                           ),
                   ),
