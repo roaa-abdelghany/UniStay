@@ -289,7 +289,7 @@ class HomeFeedCubit extends Cubit<HomeFeed> {
     final gender = _me?.preferredGender ?? GenderPref.any;
     final saved = {...?_me?.favorites};
     return (p) =>
-        !p.hiddenFromStudents &&
+        !p.hidden &&
         (university == Catalog.allUniversities || p.university == university) &&
         p.availability != AvailabilityStatus.fullyBooked &&
         (gender == GenderPref.any || p.gender == GenderPref.any || p.gender == gender) &&
@@ -332,7 +332,7 @@ class HomeFeedCubit extends Cubit<HomeFeed> {
     final more = await _more(university, budget, [...usual, ...closest], good, elsewhere: false);
     List<Property> only(Iterable<Property> found) => [
           for (final p in found)
-            if (p.university == university && !p.hiddenFromStudents) p,
+            if (p.university == university && !p.hidden) p,
         ];
     return (
       featured: only(usual).where((p) => p.featured).take(10).toList(),
@@ -1192,7 +1192,5 @@ Future<void> toggleFavorite(BuildContext context, String propertyId) async {
   }
 }
 
-/// Whether the listing is saved. Watches only that answer, so a card is rebuilt when its own heart
-/// changes and not whenever anything else on the profile does (every opened listing writes one).
 bool isFavorite(BuildContext context, String propertyId) =>
-    context.select((SessionCubit c) => c.state.profile?.favorites.contains(propertyId) ?? false);
+    context.watch<SessionCubit>().state.profile?.favorites.contains(propertyId) ?? false;

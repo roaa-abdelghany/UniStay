@@ -70,7 +70,7 @@ Future<List<Property>> pickNearest<D>({
     for (final doc in docs) {
       final p = parse(doc);
       // A hidden listing takes no place in the list: students are not shown it.
-      if (p == null || p.hiddenFromStudents) continue;
+      if (p == null || p.hidden) continue;
       seen.add(p);
       final owned = perOwner[p.landlordId] ?? 0;
       if (chosen.length < limit && owned < perLandlord) {
@@ -912,16 +912,10 @@ class FirestorePropertyRepository implements PropertyRepository {
   }
 
   @override
-  Future<void> setPaused(String propertyId, bool paused) =>
-      _db.properties.doc(propertyId).update({'paused': paused});
-
-  @override
-  Future<void> setAvailability(String propertyId, AvailabilityStatus status,
-          {int? availableBeds, String? Function()? availableFrom}) =>
+  Future<void> setAvailability(String propertyId, AvailabilityStatus status, {int? availableBeds}) =>
       _db.properties.doc(propertyId).update({
         'availability': status.label,
         if (availableBeds != null) 'availableBeds': availableBeds,
-        if (availableFrom != null) 'availableFrom': availableFrom(),
       });
 
   @override
@@ -1194,18 +1188,6 @@ class FirestoreBookingRepository implements BookingRepository {
       limit);
 
   @override
-  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
-          {required String fromDay, required int limit}) =>
-      _db.bookings
-          .where('landlordId', isEqualTo: landlordId)
-          .where('status', isEqualTo: BookingStatus.accepted.label)
-          .where('date', isGreaterThanOrEqualTo: fromDay)
-          .orderBy('date')
-          .limit(min(limit, QueryCaps.bookings))
-          .snapshots()
-          .map(_map);
-
-  @override
   Future<List<Booking>> allForLandlord(String landlordId, {String? propertyId}) {
     // The rules need the landlord filter.
     var query = _db.bookings.where('landlordId', isEqualTo: landlordId);
@@ -1247,7 +1229,7 @@ class FirestoreBookingRepository implements BookingRepository {
 
   @override
   Future<void> updateStatus(String bookingId, BookingStatus status,
-      {required String updatedBy, String? date, String? timeSlot, String? rejectReason, String? rejectNote}) {
+      {required String updatedBy, String? date, String? timeSlot}) {
     // Cancel and reject send only the status: the rules refuse date or time changes with them.
     final reschedules = status != BookingStatus.cancelled && status != BookingStatus.rejected;
     return _db.bookings.doc(bookingId).update({
@@ -1255,11 +1237,6 @@ class FirestoreBookingRepository implements BookingRepository {
       'updatedBy': updatedBy,
       if (reschedules && date != null) 'date': date,
       if (reschedules && timeSlot != null) 'timeSlot': timeSlot,
-      // Only a rejection carries a reason (the rules refuse it with anything else).
-      if (status == BookingStatus.rejected && rejectReason != null && rejectReason.isNotEmpty) ...{
-        'rejectReason': rejectReason,
-        if (rejectNote != null && rejectNote.trim().isNotEmpty) 'rejectNote': rejectNote.trim(),
-      },
     });
   }
 }

@@ -1,0 +1,29 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { AuthGuard, Uid } from '../auth/auth';
+import { ChatService } from './chat.service';
+import { SupportService } from './support.service';
+
+@Controller('v1')
+@UseGuards(AuthGuard)
+export class ChatController {
+  constructor(private readonly chat: ChatService, private readonly support: SupportService) {}
+
+  @Post('messages') send(@Uid() uid: string | undefined, @Body() body: any) { return this.chat.send(uid, body); }
+  @Get('threads') threads(@Uid() uid?: string) { return this.chat.threads(uid); }
+  @Get('threads/:id/messages')
+  messages(@Uid() uid: string | undefined, @Param('id') id: string, @Query('after') after?: string) {
+    return this.chat.messages(uid, id, after !== undefined && !Number.isNaN(Number(after)) ? Number(after) : undefined);
+  }
+  @Delete('admin/messages/:id') removeMessage(@Uid() uid: string | undefined, @Param('id') id: string) { return this.chat.removeMessage(uid, id); }
+
+  @Get('blocks') blocks(@Uid() uid?: string) { return this.chat.blocks(uid); }
+  @Put('blocks/:userId') block(@Uid() uid: string | undefined, @Param('userId') other: string) { return this.chat.block(uid, other); }
+  @Delete('blocks/:userId') unblock(@Uid() uid: string | undefined, @Param('userId') other: string) { return this.chat.unblock(uid, other); }
+
+  @Post('support/tickets') open(@Uid() uid: string | undefined, @Body() body: any) { return this.support.open(uid, body); }
+  @Get('support/tickets') mine(@Uid() uid?: string) { return this.support.mine(uid); }
+  @Get('admin/support/tickets') all(@Uid() uid: string | undefined, @Query('status') status?: string) { return this.support.all(uid, status); }
+  @Get('support/tickets/:id') ticket(@Uid() uid: string | undefined, @Param('id') id: string) { return this.support.get(uid, id); }
+  @Post('support/tickets/:id/messages') reply(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.support.reply(uid, id, body); }
+  @Patch('support/tickets/:id') status(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.support.setStatus(uid, id, body?.status); }
+}

@@ -59,6 +59,14 @@ extension NearbyServiceTypeL10n on NearbyServiceType {
         NearbyServiceType.transport => l.nearbyTransport,
         NearbyServiceType.supermarket => l.nearbySupermarket,
         NearbyServiceType.pharmacy => l.nearbyPharmacy,
+        NearbyServiceType.hospital => _ar(l) ? 'مستشفى' : 'Hospital',
+        NearbyServiceType.restaurant => _ar(l) ? 'مطعم' : 'Restaurant',
+        NearbyServiceType.cafe => _ar(l) ? 'كافيه' : 'Cafe',
+        NearbyServiceType.bank => _ar(l) ? 'بنك / ATM' : 'Bank / ATM',
+        NearbyServiceType.mosque => _ar(l) ? 'مسجد' : 'Mosque',
+        NearbyServiceType.gym => _ar(l) ? 'جيم' : 'Gym',
+        NearbyServiceType.laundry => _ar(l) ? 'مغسلة' : 'Laundry',
+        NearbyServiceType.other => _ar(l) ? 'أخرى' : 'Other',
       };
 }
 
@@ -119,7 +127,8 @@ String amenityLabel(AppLocalizations l, String id, {bool short = false}) {
     'Security' => l.amenitySecurity,
     'Parking' => l.amenityParking,
     'Furnished' => l.amenityFurnished,
-    _ => id,
+    // What the landlord wrote themselves, or an extra facility that has an Arabic name.
+    _ => _ar(l) ? (Catalog.extraAmenityArabic[id] ?? id) : id,
   };
 }
 
@@ -130,8 +139,19 @@ String universityLabel(AppLocalizations l, String name) => switch (name) {
       '6th of October University' => l.universityOctober6,
       'MSA University, October' => l.universityMsa,
       'Ain Shams University' => l.universityAinShams,
-      _ => name,
+      _ => _ar(l) ? (Catalog.arabicNameOf(name) ?? name) : name,
     };
+
+/// The label of a university kind (`public`, `private`, `national`, `institute`) in the current language.
+String universityKindLabel(AppLocalizations l, String kind) => switch (kind) {
+      'public' => _ar(l) ? 'حكومية' : 'Public',
+      'private' => _ar(l) ? 'خاصة' : 'Private',
+      'national' => _ar(l) ? 'أهلية' : 'National',
+      'institute' => _ar(l) ? 'معاهد' : 'Institutes',
+      _ => kind,
+    };
+
+bool _ar(AppLocalizations l) => l.localeName.startsWith('ar');
 
 /// A university's name without what follows its comma, for tight places.
 String shortUniversityLabel(AppLocalizations l, String name) =>
@@ -182,13 +202,6 @@ String stayDurationLabel(AppLocalizations l, int months, String label) => switch
     };
 
 /// Report reason as stored (the English text from the report form).
-/// The words for the reason a landlord gave when rejecting a request ([Booking.rejectReasons]).
-String rejectReasonLabel(AppLocalizations l, String reason) => switch (reason) {
-      'full' => l.rejectReasonFull,
-      'date' => l.rejectReasonDate,
-      _ => l.rejectReasonOther,
-    };
-
 String reportReasonLabel(AppLocalizations l, String reason) => switch (reason) {
       'Misleading photos or details' => l.reportReasonMisleading,
       'Fake or scam listing' => l.reportReasonFakeListing,
@@ -288,4 +301,6 @@ String recommendationReasonLabel(AppLocalizations l, RecommendationReason x) => 
       RecommendationReasonKind.topRated => l.recReasonTopRated(x.rating),
       RecommendationReasonKind.available => l.recReasonAvailable,
       RecommendationReasonKind.newListing => l.recReasonNew,
+      RecommendationReasonKind.matchesFilters =>
+        x.met >= x.total ? l.recReasonMatchesAllFilters : l.recReasonMatchesSomeFilters(x.met, x.total),
     };

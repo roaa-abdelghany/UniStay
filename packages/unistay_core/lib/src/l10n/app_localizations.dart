@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    ...GlobalMaterialLocalizations.delegates,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1517,6 +1520,24 @@ abstract class AppLocalizations {
   /// **'Photos must be smaller than 8 MB.'**
   String get failurePhotoTooLarge;
 
+  /// No description provided for @failureVideoType.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose an MP4, MOV or WebM video.'**
+  String get failureVideoType;
+
+  /// No description provided for @failureVideoTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos must be smaller than 50 MB.'**
+  String get failureVideoTooLarge;
+
+  /// No description provided for @failureUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The upload failed. Please try again.'**
+  String get failureUploadFailed;
+
   /// No description provided for @failureAlreadyReviewed.
   ///
   /// In en, this message translates to:
@@ -2689,6 +2710,18 @@ abstract class AppLocalizations {
   /// **'Fits your monthly budget'**
   String get recReasonBudget;
 
+  /// No description provided for @recReasonMatchesAllFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches all your filters'**
+  String get recReasonMatchesAllFilters;
+
+  /// No description provided for @recReasonMatchesSomeFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches {met} of {total} of your filters'**
+  String recReasonMatchesSomeFilters(int met, int total);
+
   /// No description provided for @recReasonNearUniversity.
   ///
   /// In en, this message translates to:
@@ -2968,7 +3001,7 @@ abstract class AppLocalizations {
   /// No description provided for @contactLocked.
   ///
   /// In en, this message translates to:
-  /// **'You can email, call or message on WhatsApp after the landlord accepts your visit or booking.'**
+  /// **'You can email or call after the landlord accepts your visit or booking.'**
   String get contactLocked;
 
   /// No description provided for @contactNoEmail.
@@ -5241,6 +5274,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Activity log'**
   String get adminNavActivity;
+
+  /// No description provided for @adminNavBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Money'**
+  String get adminNavBilling;
 
   /// No description provided for @adminToggleTheme.
   ///
@@ -8064,270 +8103,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No tickets here.'**
   String get supportInboxEmpty;
-
-  /// No description provided for @availableFromLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Free from (optional)'**
-  String get availableFromLabel;
-
-  /// No description provided for @availableFromNotSet.
-  ///
-  /// In en, this message translates to:
-  /// **'Not set'**
-  String get availableFromNotSet;
-
-  /// No description provided for @moveInLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Move-in date'**
-  String get moveInLabel;
-
-  /// No description provided for @moveInAnyDate.
-  ///
-  /// In en, this message translates to:
-  /// **'Any date'**
-  String get moveInAnyDate;
-
-  /// No description provided for @dayClear.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear date'**
-  String get dayClear;
-
-  /// No description provided for @detailAvailableFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'Beds free from'**
-  String get detailAvailableFrom;
-
-  /// No description provided for @badgeAvailableFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'From {date}'**
-  String badgeAvailableFrom(String date);
-
-  /// No description provided for @chipMoveIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Move in {date}'**
-  String chipMoveIn(String date);
-
-  /// No description provided for @contactWhatsApp.
-  ///
-  /// In en, this message translates to:
-  /// **'WhatsApp'**
-  String get contactWhatsApp;
-
-  /// No description provided for @contactWhatsAppLandlord.
-  ///
-  /// In en, this message translates to:
-  /// **'Message {name} on WhatsApp'**
-  String contactWhatsAppLandlord(String name);
-
-  /// No description provided for @contactWhatsAppMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Hello, I am interested in \"{title}\" on UniStay.'**
-  String contactWhatsAppMessage(String title);
-
-  /// No description provided for @contactWhatsAppFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not open WhatsApp.'**
-  String get contactWhatsAppFailed;
-
-  /// No description provided for @landlordAvailabilityTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Beds free'**
-  String get landlordAvailabilityTitle;
-
-  /// No description provided for @landlordAvailabilityBeds.
-  ///
-  /// In en, this message translates to:
-  /// **'Beds free now'**
-  String get landlordAvailabilityBeds;
-
-  /// No description provided for @landlordAvailabilityFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'Free from (optional)'**
-  String get landlordAvailabilityFrom;
-
-  /// No description provided for @landlordAvailabilityFromHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Set when no bed is free now but one will be.'**
-  String get landlordAvailabilityFromHint;
-
-  /// No description provided for @landlordAvailabilitySave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save'**
-  String get landlordAvailabilitySave;
-
-  /// No description provided for @landlordAvailabilityEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Beds & dates'**
-  String get landlordAvailabilityEdit;
-
-  /// No description provided for @landlordAvailabilityMinus.
-  ///
-  /// In en, this message translates to:
-  /// **'One bed fewer'**
-  String get landlordAvailabilityMinus;
-
-  /// No description provided for @landlordAvailabilityPlus.
-  ///
-  /// In en, this message translates to:
-  /// **'One bed more'**
-  String get landlordAvailabilityPlus;
-
-  /// No description provided for @landlordStudentWhatsAppMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Hello, about your request for \"{title}\" on UniStay.'**
-  String landlordStudentWhatsAppMessage(String title);
-
-  /// No description provided for @rejectReasonTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Why are you rejecting this?'**
-  String get rejectReasonTitle;
-
-  /// No description provided for @rejectReasonFull.
-  ///
-  /// In en, this message translates to:
-  /// **'No bed is free'**
-  String get rejectReasonFull;
-
-  /// No description provided for @rejectReasonDate.
-  ///
-  /// In en, this message translates to:
-  /// **'That date does not work'**
-  String get rejectReasonDate;
-
-  /// No description provided for @rejectReasonOther.
-  ///
-  /// In en, this message translates to:
-  /// **'Another reason'**
-  String get rejectReasonOther;
-
-  /// No description provided for @rejectNoteLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Message to the student (optional)'**
-  String get rejectNoteLabel;
-
-  /// No description provided for @rejectReasonShown.
-  ///
-  /// In en, this message translates to:
-  /// **'Reason: {reason}'**
-  String rejectReasonShown(String reason);
-
-  /// No description provided for @rejectFromLandlord.
-  ///
-  /// In en, this message translates to:
-  /// **'From the landlord'**
-  String get rejectFromLandlord;
-
-  /// No description provided for @agendaTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Today and the next 7 days'**
-  String get agendaTitle;
-
-  /// No description provided for @agendaEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No visits or move-ins coming up in the next 7 days.'**
-  String get agendaEmpty;
-
-  /// No description provided for @agendaTomorrow.
-  ///
-  /// In en, this message translates to:
-  /// **'Tomorrow'**
-  String get agendaTomorrow;
-
-  /// No description provided for @agendaWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for your answer: {count}'**
-  String agendaWaiting(String count);
-
-  /// No description provided for @agendaReview.
-  ///
-  /// In en, this message translates to:
-  /// **'Review'**
-  String get agendaReview;
-
-  /// No description provided for @agendaMore.
-  ///
-  /// In en, this message translates to:
-  /// **'See {count} more'**
-  String agendaMore(String count);
-
-  /// No description provided for @agendaItem.
-  ///
-  /// In en, this message translates to:
-  /// **'{who} · {what}'**
-  String agendaItem(String who, String what);
-
-  /// No description provided for @agendaMoveIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Move-in'**
-  String get agendaMoveIn;
-
-  /// No description provided for @agendaVisit.
-  ///
-  /// In en, this message translates to:
-  /// **'Visit'**
-  String get agendaVisit;
-
-  /// No description provided for @landlordPause.
-  ///
-  /// In en, this message translates to:
-  /// **'Pause listing'**
-  String get landlordPause;
-
-  /// No description provided for @landlordResume.
-  ///
-  /// In en, this message translates to:
-  /// **'Resume listing'**
-  String get landlordResume;
-
-  /// No description provided for @landlordPauseTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Pause this listing?'**
-  String get landlordPauseTitle;
-
-  /// No description provided for @landlordPauseMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Students will not see \"{title}\" or send new requests while it is paused. Requests already made go on, and you can resume at any time.'**
-  String landlordPauseMessage(String title);
-
-  /// No description provided for @landlordPausedBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Paused: hidden from students'**
-  String get landlordPausedBadge;
-
-  /// No description provided for @landlordPausedToast.
-  ///
-  /// In en, this message translates to:
-  /// **'Listing paused'**
-  String get landlordPausedToast;
-
-  /// No description provided for @landlordResumedToast.
-  ///
-  /// In en, this message translates to:
-  /// **'Listing is live again'**
-  String get landlordResumedToast;
 }
 
 class _AppLocalizationsDelegate

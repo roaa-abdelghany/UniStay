@@ -13,7 +13,7 @@ const {
 } = require('firebase-functions/v2/firestore');
 const { onObjectFinalized } = require('firebase-functions/v2/storage');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const functionsV1 = require('firebase-functions/v1');
 const logger = require('firebase-functions/logger');
@@ -26,6 +26,10 @@ const { withoutReview } = require('./lib/review');
 const { decideBooking, decideReschedule, decideListing, bookingNames } = require('./lib/outcomes');
 const { decideAcceptance, releaseBed, releaseDeletedBed, releaseStay } = require('./lib/capacity');
 const { unfeatureIfRewritten, uninspectIfRewritten } = require('./lib/listing');
+const { markDuplicate } = require('./lib/listing-quality');
+const billing = require('./lib/billing-calls');
+const paymentCalls = require('./lib/payments-calls');
+const payments = require('./lib/payments');
 const { endPendingBookings, hasBlocked, withholdsStatusNotice } = require('./lib/blocks');
 const { recordContact, recordMessageContact, followRename } = require('./lib/contacts');
 const {
@@ -541,6 +545,15 @@ exports.onListingCreated = limitedCreate('properties/{id}', async (event) => {
     const code = outcome.result === 'limit' ? 'listing_limit' : 'listing_published';
     await notify(db(), { uid, eventId: event.id, code, args: { property: p.title || '' } });
   }
+  // A listing that repeats an older one is marked (lib/listing-quality.js); a failure here never undoes the listing.
+  if (outcome.result !== 'skipped' && outcome.result !== 'limit') {
+    await markDuplicate(db(), snap.ref, p).catch((e) => logger.warn('duplicate check failed', { error: String(e) }));
+  }
+  // A listing over what the landlord's plan allows is paused at once (lib/billing-calls.js); never deleted.
+  if (outcome.result !== 'skipped' && outcome.result !== 'limit') {
+    await billing.reconcileSlots(db(), uid, { immediate: true, tell: tellBilling })
+      .catch((e) => logger.warn('slot check failed', { error: String(e) }));
+  }
   await markDone(db(), uid, event.id);
 });
 
@@ -692,6 +705,64 @@ const assistantListings = listingCache(() => db());
 // Whether the callables take calls only from the apps (App Check). Off unless the functions' .env
 // file says ENFORCE_APP_CHECK=true (docs/RELEASE.md).
 const enforceAppCheck = process.env.ENFORCE_APP_CHECK === 'true';
+
+// Landlord billing (lib/billing.js, lib/billing-calls.js): the callables are the only way an order, a plan or
+// a boost is written. Every one checks who is calling; the apps never send a price.
+const tellBilling = (notice) => notify(db(), notice);
+const billingDeps = () => ({
+  db: db(),
+  tell: tellBilling,
+  fileExists: async (path) => (await getStorage().bucket().file(path).exists())[0],
+});
+const billingCall = (name, handler) => {
+  exports[name] = onCall({ maxInstances: 5, enforceAppCheck }, (request) =>
+    handler(billingDeps(), { uid: request.auth?.uid, data: request.data }));
+};
+['createOrder', 'attachReceipt', 'cancelOrder', 'reviewOrder', 'grantEntitlement', 'setCatalog']
+  .forEach((name) => billingCall(name, billing[name]));
+
+// Online payment (lib/payments-calls.js). Paymob's settings are secrets in production; in the emulator they come
+// from the environment so the tests can point at a fake gateway. Nothing here is on until an administrator
+// switches "pay online" on in the pricing screen AND the secrets exist.
+const paymobSecrets = ['PAYMOB_API_KEY', 'PAYMOB_HMAC_SECRET', 'PAYMOB_INTEGRATION_ID', 'PAYMOB_IFRAME_ID']
+  .map((name) => defineSecret(name));
+const providerFor = (name) => payments.providerFor(name, { env: process.env });
+const paymentDeps = () => ({ ...billingDeps(), providerFor });
+const paymentCall = (name) => {
+  exports[name] = onCall({ maxInstances: 5, enforceAppCheck, secrets: paymobSecrets }, (request) =>
+    paymentCalls[name](paymentDeps(), { uid: request.auth?.uid, data: request.data }));
+};
+['startOnlinePayment', 'refundOrder', 'paymentReport'].forEach(paymentCall);
+
+// Paymob calls this when a payment is processed. It trusts nothing in the request until the signature checks.
+exports.paymobCallback = onRequest({ maxInstances: 5, secrets: paymobSecrets }, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).send('POST only');
+  const provider = providerFor('paymob');
+  if (!provider) return res.status(503).send('not set up');
+  try {
+    const result = await paymentCalls.handleWebhook(
+      { db: db(), tell: tellBilling, provider },
+      { hmac: String(req.query.hmac || ''), body: req.body },
+    );
+    return res.status(result.status).send(result.body);
+  } catch (e) {
+    logger.error('paymob callback failed', e);
+    return res.status(500).send('try again');
+  }
+});
+
+// Ends boosts, warns of plans about to end, pauses listings over the allowance after their notice and removes
+// old receipt pictures. Safe to run again.
+exports.dailyBillingUpkeep = onSchedule(
+  { schedule: 'every day 04:00', timeZone: 'Africa/Cairo', timeoutSeconds: 540, memory: '512MiB', retryCount: 3, maxInstances: 1 },
+  async () => {
+    const bucket = getStorage().bucket();
+    const result = await billing.dailyBillingUpkeep({
+      db: db(), tell: tellBilling, deleteFile: (path) => bucket.file(path).delete({ ignoreNotFound: true }),
+    });
+    logger.info('billing upkeep', result);
+  },
+);
 
 exports.assistantChat = onCall({ maxInstances: 2, enforceAppCheck }, async (request) => {
   const uid = request.auth?.uid;

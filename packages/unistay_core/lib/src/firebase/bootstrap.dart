@@ -15,22 +15,19 @@ import 'emulators.dart';
 Future<void> bootstrapPlatform() async {
   const emulators = bool.fromEnvironment('USE_EMULATORS');
 
+  // Date formats for the Arabic locale need their symbols loaded before the first `formatDate(…, locale: 'ar')`.
+  await _attempt(() => initializeDateFormatting('ar'));
+
   if (emulators) {
     // Not best-effort: carrying on would run an emulator build against the live project.
     await useEmulatorsIfRequested();
+  } else {
+    await _attempt(_activateAppCheck);
   }
 
-  // These steps do not depend on one another, so they run together instead of one after the other.
-  await Future.wait([
-    // Date formats for the Arabic locale need their symbols loaded before the first
-    // `formatDate(…, locale: 'ar')`.
-    _attempt(() => initializeDateFormatting('ar')),
-    if (!emulators) _attempt(_activateAppCheck),
-    if (!kIsWeb && _isMobile)
-      _attempt(() => FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode && !emulators)),
-  ]);
-
   if (!kIsWeb && _isMobile) {
+    await _attempt(() => FirebaseCrashlytics.instance
+        .setCrashlyticsCollectionEnabled(!kDebugMode && !emulators));
     FlutterError.onError = (details) {
       FirebaseCrashlytics.instance.recordFlutterFatalError(details);
     };

@@ -27,14 +27,6 @@ void main() {
     expect(_kept(FilterState.defaults.toMap()).toMap(), FilterState.defaults.toMap());
   });
 
-  test('the move-in day survives being saved, can be cleared, and a bad day reads as none', () {
-    const filters = FilterState(moveIn: '2027-09-15');
-    expect(_kept(filters.toMap()).moveIn, '2027-09-15');
-    expect(filters.copyWith(clearMoveIn: true).moveIn, isNull);
-    expect(_kept({'moveIn': '2027-02-31'}).moveIn, isNull);
-    expect(_kept({'moveIn': 'soon'}).moveIn, isNull);
-  });
-
   test('the nearby filter can be cleared', () {
     const filters = FilterState(near: NearbyServiceType.transport);
     expect(filters.copyWith().near, NearbyServiceType.transport);

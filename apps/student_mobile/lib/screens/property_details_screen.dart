@@ -55,7 +55,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
     final l = context.l10n;
     var text = l.detailShareText(prop.title, formatEgp(prop.monthlyRent), prop.address);
     final base = shareBaseUrl.replaceAll(RegExp(r'/+$'), '');
-    if (base.isNotEmpty) text = '$text\n$base/#/property/${prop.id}';
+    if (base.isNotEmpty) text = '$text\n$base/property/${prop.id}';
     try {
       await SharePlus.instance.share(ShareParams(text: text, title: prop.title));
     } catch (_) {
@@ -222,7 +222,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
     // A blocked landlord can be neither booked, messaged nor called from here, and neither can the
     // landlord of a listing hidden from students.
     final block = blockOnLandlord(context, prop);
-    final reachable = block == null && !prop.hiddenFromStudents;
+    final reachable = block == null && !prop.hidden;
     final canBlock = block == null && me != null && prop.landlordId.isNotEmpty && prop.landlordId != me.id;
     final homeCampus = campusOf(me);
     final otherCampusKm =
@@ -541,16 +541,6 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                       label: context.l10n.detailRooms,
                       value: context.l10n.detailRoomsCount(prop.rooms)),
                 ),
-                if (prop.availableFrom case final day?) ...[
-                  const SizedBox(height: 10),
-                  _InfoPair(
-                    _InfoBox(
-                        icon: Icons.event_available_outlined,
-                        label: context.l10n.detailAvailableFrom,
-                        value: isoDateText(context.l10n, day)),
-                    const SizedBox.shrink(),
-                  ),
-                ],
                 const SizedBox(height: 20),
                 heading(context.l10n.propertyAbout),
                 UserText(prop.description, style: TextStyle(fontSize: 14, height: 1.6, color: p.textBody)),
@@ -701,7 +691,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
           top: false,
           child: block != null
               ? BlockedLandlordNotice(block: block, screen: context)
-              : prop.hiddenFromStudents
+              : prop.hidden
               ? const NotAvailableNotice()
               : Row(
                   children: [

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "638495022398",
+    "project_id": "unistay-3a88c",
+    "storage_bucket": "unistay-3a88c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:638495022398:android:c082296a4a10742882206f",
+        "android_client_info": {
+          "package_name": "app.unistay.student_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBHCMjHUiVZ0xG8u_9pH9Wda59Moizz22Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -99,11 +99,6 @@ class _Bookings implements BookingRepository {
       ]);
 
   @override
-  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
-      {required String fromDay, required int limit}) =>
-      Stream.value(const []);
-
-  @override
   Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit}) =>
       Stream.value([_request('b2', 'p1'), _request('b3', 'p1')]);
 
@@ -174,7 +169,7 @@ Future<void> _pump(
           BlocProvider(create: (_) => LandlordPropertiesCubit(session: session, properties: services.properties)),
           BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: services.bookings)),
           BlocProvider(create: (_) => LandlordPendingCubit(session: session, bookings: services.bookings)),
-          BlocProvider<LandlordAgendaCubit>(create: (_) => LandlordAgendaCubit(session: session, bookings: services.bookings)),
+          BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: services.bookings)),
           BlocProvider(create: (_) => BlockedCubit(session: session, chat: services.chat)),
           BlocProvider(create: (_) => NotificationsCubit(session: session, notifications: services.notifications)),
         ],
@@ -254,9 +249,8 @@ void main() {
 
     expect(find.text(_l.landlordPropertiesLoadFailed), findsOneWidget);
     expect(find.text(_l.landlordNoListingsHint), findsNothing);
-    // Listings, views and favourites.
+    // Listings, occupied listings and views have no total (the chart of requests below is not about listings).
     expect(find.text('–'), findsNWidgets(3));
-    expect(find.text('0'), findsNothing);
   });
 
   testWidgets('editing a listing that cannot be read does not call it gone', (tester) async {

@@ -55,6 +55,9 @@ abstract final class FailureCodes {
   static const somethingWrong = 'somethingWrong';
   static const photoType = 'photoType';
   static const photoTooLarge = 'photoTooLarge';
+  static const videoType = 'videoType';
+  static const videoTooLarge = 'videoTooLarge';
+  static const uploadFailed = 'uploadFailed';
   static const alreadyReviewed = 'alreadyReviewed';
   static const listingUnavailable = 'listingUnavailable';
   static const listingHidden = 'listingHidden';
@@ -275,12 +278,7 @@ abstract interface class PropertyRepository {
   /// reviews (see [Property.ownerMayDelete]).
   Future<void> delete(Property property);
   /// Marks the listing's availability; [availableBeds], when given, replaces its count of free beds.
-  /// Pauses the listing (students no longer see it) or resumes it.
-  Future<void> setPaused(String propertyId, bool paused);
-
-  /// [availableFrom], when given, sets the day beds are free from (its result null clears it).
-  Future<void> setAvailability(String propertyId, AvailabilityStatus status,
-      {int? availableBeds, String? Function()? availableFrom});
+  Future<void> setAvailability(String propertyId, AvailabilityStatus status, {int? availableBeds});
   /// Counts one view by [uid] (at most once per listing and user).
   Future<void> incrementViews(String propertyId, String uid);
 
@@ -349,11 +347,6 @@ abstract interface class BookingRepository {
   /// The newest [limit] requests still waiting for the landlord's answer, newest first.
   Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit});
 
-  /// The landlord's accepted requests dated [fromDay] (`yyyy-MM-dd`) or later, soonest first, at
-  /// most [limit]: what is coming up, however long ago it was asked for.
-  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
-      {required String fromDay, required int limit});
-
   /// Every request for the landlord's listings (for one of them with [propertyId]), however many,
   /// in no particular order. Read from the server: it throws rather than answer with a part of them.
   Future<List<Booking>> allForLandlord(String landlordId, {String? propertyId});
@@ -370,7 +363,7 @@ abstract interface class BookingRepository {
 
   /// [updatedBy] is the uid of the user making the change.
   Future<void> updateStatus(String bookingId, BookingStatus status,
-      {required String updatedBy, String? date, String? timeSlot, String? rejectReason, String? rejectNote});
+      {required String updatedBy, String? date, String? timeSlot});
 }
 
 abstract interface class ChatRepository {

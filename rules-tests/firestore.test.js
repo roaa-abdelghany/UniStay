@@ -776,19 +776,6 @@ describe('bookings', () => {
     await assertSucceeds(updateDoc(doc(db('ll1'), 'bookings', 'b1'), { status: 'Rejected', updatedBy: 'll1' }));
   });
 
-  it('bookings: a rejection may carry a known reason and a short note, nothing else may', async () => {
-    const reject = (uid, extra) => updateDoc(doc(db(uid), 'bookings', 'b1'), { status: 'Rejected', updatedBy: uid, ...extra });
-    await assertFails(reject('ll1', { rejectReason: 'rude' }));
-    await assertFails(reject('ll1', { rejectNote: 'only a note' }));
-    await assertFails(reject('ll1', { rejectReason: 'date', rejectNote: 'x'.repeat(301) }));
-    await assertFails(reject('ll1', { rejectReason: 'date', rejectNote: 5 }));
-    // The student may not write a reason, whatever they do to the request.
-    await assertFails(updateDoc(doc(db('s1'), 'bookings', 'b1'), { status: 'Cancelled', updatedBy: 's1', rejectReason: 'full' }));
-    // Accepting does not explain itself.
-    await assertFails(updateDoc(doc(db('ll1'), 'bookings', 'b1'), { status: 'Accepted', updatedBy: 'll1', rejectReason: 'full' }));
-    await assertSucceeds(reject('ll1', { rejectReason: 'date', rejectNote: 'Try the 20th instead' }));
-  });
-
   it('bookings: only status, date, timeSlot and updatedBy may change', async () => {
     await assertFails(updateDoc(doc(db('s1'), 'bookings', 'b1'), { studentId: 's2', updatedBy: 's1' }));
     await assertFails(updateDoc(doc(db('ll1'), 'bookings', 'b1'), { propertyId: 'p2', updatedBy: 'll1' }));

@@ -48,7 +48,7 @@ class _SavedScreenState extends State<SavedScreen> {
         // hidden) count.
         final comparableIds = {
           for (final x in saved)
-            if (!x.hiddenFromStudents) x.id,
+            if (!x.hidden) x.id,
         };
         final comparable = compare.where(comparableIds.contains).length;
 
@@ -91,7 +91,7 @@ class _SavedScreenState extends State<SavedScreen> {
                   property: prop,
                   photoPlace: PhotoPlace.saved,
                   showDistance: false,
-                  trailingBottom: prop.hiddenFromStudents
+                  trailingBottom: prop.hidden
                       ? null
                       : _CompareToggle(
                           selected: compare.contains(prop.id),

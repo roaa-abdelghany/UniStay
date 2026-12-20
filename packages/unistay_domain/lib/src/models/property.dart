@@ -46,8 +46,6 @@ class Property {
     required this.rooms,
     required this.availableBeds,
     required this.availability,
-    this.availableFrom,
-    this.paused = false,
     required this.featured,
     required this.rating,
     required this.reviewCount,
@@ -70,6 +68,8 @@ class Property {
     this.hidden = false,
     this.landlordVerified = false,
     this.requestsCount = 0,
+    this.paused = false,
+    this.featuredUntil = 0,
   });
 
   final String id;
@@ -87,35 +87,6 @@ class Property {
   final int rooms;
   final int availableBeds;
   final AvailabilityStatus availability;
-
-  /// The first day (`yyyy-mm-dd`) a free bed can be taken, or `null` when the listing does not say.
-  /// A landlord sets it so students can search by move-in date: a listing full today may be free
-  /// from next semester.
-  final String? availableFrom;
-
-  /// The landlord paused it: students are not shown it and send no new request, while the requests
-  /// already made go on. Written by the landlord, unlike [hidden], which the server keeps.
-  final bool paused;
-
-  /// Whether students are kept from this listing, by a pause or by the server ([hidden]).
-  bool get hiddenFromStudents => hidden || paused;
-
-  /// Whether a student moving in on [moveIn] (`yyyy-mm-dd`) can have a bed here. A listing that
-  /// names a day is open from that day on; one that does not is open unless it is fully booked.
-  bool isAvailableOn(String moveIn) {
-    final from = availableFrom;
-    if (from != null) return from.compareTo(moveIn) <= 0;
-    return availability != AvailabilityStatus.fullyBooked;
-  }
-
-  /// Whether [value] is a real calendar day written `yyyy-mm-dd`.
-  static bool isCalendarDay(String value) {
-    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
-    if (m == null) return false;
-    final y = int.parse(m[1]!), mo = int.parse(m[2]!), d = int.parse(m[3]!);
-    final date = DateTime.utc(y, mo, d);
-    return date.year == y && date.month == mo && date.day == d;
-  }
   final bool featured;
   final double rating;
   final int reviewCount;
@@ -157,6 +128,14 @@ class Property {
   /// How many students have asked for a visit or to move in, which recommendations weigh against
   /// [views]. Read only, like [hidden]: the server counts it (`functions/lib/daily.js`).
   final int requestsCount;
+
+  /// Paused because the landlord has more listings than their plan allows. A paused listing is also
+  /// [hidden] (students do not see it), but nothing is deleted: renewing the plan shows it again. Read
+  /// only: the server sets it (`functions/lib/billing-calls.js`).
+  final bool paused;
+
+  /// When a paid boost ends, in milliseconds (0: not boosted by a purchase). Read only, like [paused].
+  final int featuredUntil;
 
   /// Whether [other] names the same title and place, which is what an inspection vouches for. The
   /// server removes the mark when these change (`functions/lib/listing.js`).
@@ -242,6 +221,9 @@ class Property {
     'hidden',
     'landlordVerified',
     'requestsCount',
+    'paused',
+    'pausedReason',
+    'featuredUntil',
   };
 
   /// [toMap] without [serverManagedKeys], for landlord edits of an existing listing. With
@@ -272,7 +254,6 @@ class Property {
     Inspection? Function()? inspection,
     bool? hidden,
     bool? landlordVerified,
-    bool? paused,
   }) =>
       Property(
         id: id,
@@ -290,8 +271,6 @@ class Property {
         rooms: rooms,
         availableBeds: availableBeds,
         availability: availability ?? this.availability,
-        availableFrom: availableFrom,
-        paused: paused ?? this.paused,
         featured: featured,
         rating: rating ?? this.rating,
         reviewCount: reviewCount ?? this.reviewCount,
@@ -314,6 +293,8 @@ class Property {
         hidden: hidden ?? this.hidden,
         landlordVerified: landlordVerified ?? this.landlordVerified,
         requestsCount: requestsCount,
+        paused: paused,
+        featuredUntil: featuredUntil,
       );
 
   Map<String, dynamic> toMap() => {
@@ -331,8 +312,6 @@ class Property {
         'rooms': rooms,
         'availableBeds': availableBeds,
         'availability': availability.label,
-        'availableFrom': availableFrom,
-        'paused': paused,
         'featured': featured,
         'rating': rating,
         'reviewCount': reviewCount,
@@ -355,8 +334,6 @@ class Property {
         'createdAt': createdAt,
       };
 
-  static String? _readDay(Object? v) => v is String && isCalendarDay(v) ? v : null;
-
   factory Property.fromMap(String id, Map<String, dynamic> m) => Property(
         id: id,
         title: readString(m['title']),
@@ -373,8 +350,6 @@ class Property {
         rooms: readInt(m['rooms'], 1),
         availableBeds: readInt(m['availableBeds']),
         availability: AvailabilityStatus.fromLabel(readStringOrNull(m['availability'])),
-        availableFrom: _readDay(m['availableFrom']),
-        paused: readBool(m['paused']),
         featured: readBool(m['featured']),
         rating: readDouble(m['rating']),
         reviewCount: readInt(m['reviewCount']),
@@ -399,8 +374,10 @@ class Property {
             : const [],
         createdAt: readMillis(m['createdAt']),
         inspection: Inspection.fromValue(m['inspection']),
-        hidden: readBool(m['hidden']),
+        hidden: readBool(m['hidden']) || readBool(m['paused']),
         landlordVerified: readBool(m['landlordVerified']),
         requestsCount: readInt(m['requestsCount']),
+        paused: readBool(m['paused']),
+        featuredUntil: readInt(m['featuredUntil']),
       );
 }

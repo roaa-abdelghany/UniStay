@@ -481,10 +481,19 @@ describe('listing removal (item 2)', () => {
 describe('photo uploads (item 3)', () => {
   it('a photo within the limits is kept', async () => {
     const path = 'property_photos/fn-up/keep.jpg';
-    await bucket.file(path).save(Buffer.from('x'), { contentType: 'image/jpeg' });
+    // The first bytes of a JPEG: the trigger also checks that the file is a picture.
+    await bucket.file(path).save(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]), {
+      contentType: 'image/jpeg',
+    });
     await new Promise((r) => setTimeout(r, 4000));
     const [exists] = await bucket.file(path).exists();
     assert.equal(exists, true);
+  });
+
+  it('a file that is not a picture is removed, whatever it is called', async () => {
+    const path = 'property_photos/fn-up3/fake.jpg';
+    await bucket.file(path).save(Buffer.from('<html><script>alert(1)</script></html>'), { contentType: 'image/jpeg' });
+    await until(async () => !(await bucket.file(path).exists())[0], 'fake photo removed');
   });
 
   it('a photo over the upload rate is removed', async () => {

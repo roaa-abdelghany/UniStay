@@ -335,7 +335,8 @@ class NetImage extends StatelessWidget {
     final img = (url == null || url!.isEmpty)
         ? placeholder()
         : Image.network(
-            url!,
+            // A card asks for a copy that fits it (only Cloudinary links can be resized).
+            width == null ? url! : ImageUrl.thumbnail(url!, (width! * MediaQuery.devicePixelRatioOf(context)).ceil()),
             width: width,
             height: height,
             fit: fit,
@@ -567,3 +568,113 @@ class PercentPositioned extends StatelessWidget {
       );
 }
 
+
+/// The header of a main tab: a heading with a line under it, an optional pill or button at the end and an optional
+/// widget below (a search box). It follows [TitleHeader] but grows with its content, so it is placed in a column and
+/// not in `Scaffold.appBar`.
+class BrandHeader extends StatelessWidget {
+  const BrandHeader({super.key, required this.title, this.subtitle, this.trailing, this.bottom});
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final Widget? bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 2, offset: const Offset(0, 1))],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(16, 10, 16, bottom == null ? 10 : 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: p.textPrimary),
+                          ),
+                        ),
+                        if (subtitle != null && subtitle!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13, color: p.textMuted),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (trailing != null) ...[const SizedBox(width: 12), Flexible(child: trailing!)],
+                ],
+              ),
+              if (bottom != null) ...[const SizedBox(height: 12), bottom!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small rounded button with an icon and a label, for the end of a [BrandHeader].
+class HeaderPill extends StatelessWidget {
+  const HeaderPill({super.key, required this.icon, required this.label, required this.onPressed});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Material(
+      color: p.surfaceMuted,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppLayout.minTouchTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: p.primaryText),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.primaryText),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

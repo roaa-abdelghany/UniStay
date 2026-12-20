@@ -28,7 +28,7 @@ final _me = studentProfile.copyWith(university: _msa, budget: 5000);
 
 /// Listed for [university], [north] km north of MSA's campus.
 Property _p(String id, String title,
-    {double north = 0.5, String university = _october, String landlord = 'landlord-1', bool hidden = false, bool paused = false}) {
+    {double north = 0.5, String university = _october, String landlord = 'landlord-1', bool hidden = false}) {
   final campus = Catalog.locationOf(_msa)!;
   final lat = campus.lat + north / 111.19;
   return Property.fromMap(id, {
@@ -36,7 +36,6 @@ Property _p(String id, String title,
     'university': university,
     'distanceKm': Property.distanceFor(university, lat, campus.lng),
     'hidden': hidden,
-    'paused': paused,
   });
 }
 
@@ -283,11 +282,10 @@ void main() {
       }
     }
 
-    testWidgets('draw from the wider query, and skip its hidden, paused and blocked listings', (tester) async {
+    testWidgets('draw from the wider query, and skip its hidden and blocked listings', (tester) async {
       final repo = _Repo(extra: [
         _p('w1', 'Wider flat'),
         _p('w2', 'Hidden flat', hidden: true),
-        _p('w4', 'Paused flat', paused: true),
         _p('w3', 'Blocked flat', landlord: 'blocked-one'),
       ]);
       await _open(tester, const HomeScreen(), repo,

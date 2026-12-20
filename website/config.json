@@ -1,0 +1,23 @@
+{
+  "wishlist": {
+    "endpoint": "",
+    "note": "Set to a form-service URL (Formspree, Basin, Getform...) or the future UniStay API route. It receives a JSON POST: {name, email, role, university, lang, source}. Leave empty and the form says sign-up is not live yet and stores nothing."
+  },
+  "apk": {
+    "available": false,
+    "path": "downloads/unistay.apk",
+    "version": "",
+    "sizeMb": "",
+    "note": "Build the APK, drop it at the path above, set available to true, fill version and sizeMb."
+  },
+  "stores": {
+    "googlePlayUrl": "",
+    "appStoreUrl": "",
+    "note": "Leave empty while the apps are not published: the badges stay marked as mockups. Fill in the real listing URL to turn a badge into a live link."
+  },
+  "links": {
+    "privacy": "",
+    "terms": "",
+    "contact": ""
+  }
+}

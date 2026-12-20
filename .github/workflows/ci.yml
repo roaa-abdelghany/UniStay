@@ -76,6 +76,8 @@ jobs:
 
   ios:
     name: iOS build without signing (${{ matrix.app }})
+    # macOS minutes cost ten times as much: build iOS on main only.
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-latest
     timeout-minutes: 60
     strategy:
@@ -123,5 +125,37 @@ jobs:
           npm ci
           npm test
       - name: Functions integration tests
-        working-directory: rules-tests
-        run: npm run test:functions
+        # The tests call the Functions emulator on port 15101, which this script starts.
+        run: |
+          (cd rules-tests && npm ci)
+          bash docs/implementation/test-firebase.sh functions
+
+  api:
+    name: API (NestJS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: unistay_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # The storage contract tests also run on PostgreSQL here (a throwaway container).
+      TEST_DATABASE_URL: postgres://postgres:ci-only-password@localhost:5432/unistay_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - name: Install, type-check, test
+        working-directory: api
+        run: |
+          npm ci
+          npm run typecheck
+          npm test

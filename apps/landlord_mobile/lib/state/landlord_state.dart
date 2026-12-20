@@ -1,4 +1,3 @@
-import 'package:unistay_core/unistay_core.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 import 'package:unistay_shared_features/unistay_shared_features.dart';
 
@@ -21,15 +20,6 @@ class LandlordBookingsCubit extends UserListCubit<Booking> {
       : super.paged(
           source: (me, limit) => bookings.watchForLandlord(me.id, limit: limit),
           pageSize: PageSizes.bookings,
-        );
-}
-
-/// The accepted visits and move-ins from today on, soonest first: the dashboard's agenda. Read on
-/// their own, so that what is coming up is there however long ago it was asked for.
-class LandlordAgendaCubit extends UserListCubit<Booking> {
-  LandlordAgendaCubit({required super.session, required BookingRepository bookings})
-      : super(
-          source: (me) => bookings.watchAcceptedAheadForLandlord(me.id, fromDay: isoDate(DateTime.now()), limit: 50),
         );
 }
 
@@ -60,9 +50,15 @@ abstract final class LandlordRoutes {
   static const requests = '/requests';
   static const newProperty = '/properties/new';
   static String editProperty(String id) => '/properties/$id/edit';
+
+  /// One listing at a glance: its photos, figures and requests.
+  static String overview(String id) => '/properties/$id';
   static String student(String id) => '/students/$id';
 
   /// The figures of every listing together.
   static const analytics = '/analytics';
+
+  /// Plans, boosts and orders.
+  static const grow = '/grow';
   static String analyticsOf(String propertyId) => '/analytics/$propertyId';
 }

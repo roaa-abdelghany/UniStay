@@ -12,12 +12,14 @@ const positions = (text, pattern) =>
 
 test('the app, the rules and the script use the same campus positions', () => {
   const dart = positions(
-    read('packages/unistay_domain/lib/src/catalog.dart'),
-    /name: '([^']+)', lat: ([\d.]+), lng: ([\d.]+)/g,
+    read('packages/unistay_domain/lib/src/universities_data.dart'),
+    /name: '([^']+)', ar: '[^']*', kind: '[^']+', lat: ([\d.]+), lng: ([\d.]+)/g,
   );
   const rules = positions(read('firestore.rules'), /'([^']+)': latlng\.value\(([\d.]+), ([\d.]+)\)/g);
   assert.deepEqual(dart, CAMPUSES);
-  assert.deepEqual(rules, CAMPUSES);
+  // The rules list only the first four (a longer list exceeds their expression limit): each must agree.
+  assert.ok(Object.keys(rules).length >= 4);
+  for (const [name, position] of Object.entries(rules)) assert.deepEqual(position, CAMPUSES[name], name);
 });
 
 test('the distance is zero at the campus and null without a pin or a known campus', () => {

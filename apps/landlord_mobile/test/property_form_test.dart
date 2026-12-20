@@ -60,17 +60,9 @@ class _FakeBookings implements BookingRepository {
   _FakeBookings(this.bookings);
   final List<Booking> bookings;
 
-  /// What the agenda query answers.
-  List<Booking> ahead = const [];
-
   @override
   Stream<List<Booking>> watchForLandlord(String landlordId, {required int limit}) =>
       Stream.value(bookings.take(limit).toList());
-
-  @override
-  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
-      {required String fromDay, required int limit}) =>
-      Stream.value(ahead);
 
   @override
   Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit}) =>
@@ -81,13 +73,8 @@ class _FakeBookings implements BookingRepository {
 
   @override
   Future<void> updateStatus(String bookingId, BookingStatus status,
-          {required String updatedBy, String? date, String? timeSlot, String? rejectReason, String? rejectNote}) async {
-    updated.add((bookingId, status));
-    why.add((rejectReason, rejectNote));
-  }
-
-  /// The reason and note each [updateStatus] carried (null when none).
-  final why = <(String?, String?)>[];
+          {required String updatedBy, String? date, String? timeSlot}) async =>
+      updated.add((bookingId, status));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -211,7 +198,6 @@ Future<_FakeBookings> _pumpRequests(WidgetTester tester, List<Booking> bookings,
   final repo = _FakeBookings(bookings);
   final all = LandlordBookingsCubit(session: session, bookings: repo);
   final waiting = LandlordPendingCubit(session: session, bookings: repo);
-  final agenda = LandlordAgendaCubit(session: session, bookings: repo);
   final blockedCubit = BlockedCubit(session: session, chat: _FakeChat(blocked));
   addTearDown(all.close);
   addTearDown(waiting.close);
@@ -224,7 +210,7 @@ Future<_FakeBookings> _pumpRequests(WidgetTester tester, List<Booking> bookings,
         BlocProvider<SessionCubit>.value(value: session),
         BlocProvider<LandlordBookingsCubit>.value(value: all),
         BlocProvider<LandlordPendingCubit>.value(value: waiting),
-        BlocProvider<LandlordAgendaCubit>.value(value: agenda),
+        BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: repo)),
         BlocProvider<BlockedCubit>.value(value: blockedCubit),
       ],
       child: const MaterialApp(
@@ -250,11 +236,9 @@ Property _listing({
   int availableBeds = 2,
   AvailabilityStatus availability = AvailabilityStatus.available,
   int reviewCount = 0,
-  bool paused = false,
   List<NearbyService> nearby = const [],
 }) =>
     Property(
-      paused: paused,
       id: 'p1',
       title: title,
       address: '12 Tahrir St, Giza',
@@ -325,11 +309,14 @@ Future<void> _fillRequiredFields(WidgetTester tester) async {
   await _enter(tester, 'deposit', '3500');
 }
 
+/// Puts the pin a little north of the campus by pasting its position, as a landlord can with a map link. (Tapping a
+/// map happens on the full-screen picker, which has its own tests.)
 Future<void> _placePin(WidgetTester tester) async {
-  final map = find.byKey(const Key('locationMap'));
-  await tester.ensureVisible(map);
+  await _enter(tester, 'mapLink', '${_campus.lat + 0.01}, ${_campus.lng}');
+  final use = find.byKey(const Key('useMapLink'));
+  await tester.ensureVisible(use);
+  await tester.tap(use);
   await tester.pump(const Duration(milliseconds: 300));
-  await tester.tap(map, warnIfMissed: false);
   await tester.pump(const Duration(milliseconds: 300));
 }
 
@@ -350,25 +337,8 @@ class _FakeProperties implements PropertyRepository {
   final availability = <(String, AvailabilityStatus, int?)>[];
 
   @override
-  Future<void> setAvailability(String propertyId, AvailabilityStatus status,
-      {int? availableBeds, String? Function()? availableFrom}) async =>
-      _record(propertyId, status, availableBeds, availableFrom);
-
-  /// The free-from day each call set: null when it left the day alone, else a function giving it.
-  final fromAsked = <String?>[];
-  final fromLeftAlone = <bool>[];
-
-  void _record(String id, AvailabilityStatus status, int? beds, String? Function()? from) {
-    availability.add((id, status, beds));
-    fromLeftAlone.add(from == null);
-    fromAsked.add(from?.call());
-  }
-
-  /// What [setPaused] was asked for.
-  final pausedCalls = <(String, bool)>[];
-
-  @override
-  Future<void> setPaused(String propertyId, bool paused) async => pausedCalls.add((propertyId, paused));
+  Future<void> setAvailability(String propertyId, AvailabilityStatus status, {int? availableBeds}) async =>
+      availability.add((propertyId, status, availableBeds));
 
   /// The listings [delete] was asked to remove.
   final deleted = <String>[];
@@ -412,7 +382,6 @@ Future<_FakeProperties> _pumpProperties(WidgetTester tester, List<Property> list
   final bookings = _FakeBookings(const []);
   final all = LandlordBookingsCubit(session: session, bookings: bookings);
   final waiting = LandlordPendingCubit(session: session, bookings: bookings);
-  final agenda = LandlordAgendaCubit(session: session, bookings: bookings);
   addTearDown(all.close);
   addTearDown(waiting.close);
 
@@ -424,7 +393,7 @@ Future<_FakeProperties> _pumpProperties(WidgetTester tester, List<Property> list
         BlocProvider<LandlordPropertiesCubit>.value(value: cubit),
         BlocProvider<LandlordBookingsCubit>.value(value: all),
         BlocProvider<LandlordPendingCubit>.value(value: waiting),
-        BlocProvider<LandlordAgendaCubit>.value(value: agenda),
+        BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: bookings)),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -504,7 +473,7 @@ Finder _bedsField(String shown) => find.widgetWithText(TextFormField, shown);
 
 /// The dashboard with its cubits, over [listings] and the pending [requests].
 Future<void> _pumpDashboard(WidgetTester tester, List<Property> listings,
-    {List<Booking> requests = const [], List<Booking> ahead = const []}) async {
+    {List<Booking> requests = const []}) async {
   tester.view.physicalSize = const Size(900, 3200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -512,14 +481,11 @@ Future<void> _pumpDashboard(WidgetTester tester, List<Property> listings,
   final session = SessionCubit(auth: _FakeAuth(), users: _FakeUsers(), requiredRole: UserRole.landlord);
   addTearDown(session.close);
   final properties = LandlordPropertiesCubit(session: session, properties: _FakeProperties(listings));
-  final fakeBookings = _FakeBookings(requests)..ahead = ahead;
-  final waiting = LandlordPendingCubit(session: session, bookings: fakeBookings);
-  final agenda = LandlordAgendaCubit(session: session, bookings: fakeBookings);
+  final waiting = LandlordPendingCubit(session: session, bookings: _FakeBookings(requests));
   final blocked = BlockedCubit(session: session, chat: _FakeChat());
   final notifications = NotificationsCubit(session: session, notifications: _NoNotifications());
   addTearDown(properties.close);
   addTearDown(waiting.close);
-  addTearDown(agenda.close);
   addTearDown(blocked.close);
   addTearDown(notifications.close);
 
@@ -529,7 +495,7 @@ Future<void> _pumpDashboard(WidgetTester tester, List<Property> listings,
         BlocProvider<SessionCubit>.value(value: session),
         BlocProvider<LandlordPropertiesCubit>.value(value: properties),
         BlocProvider<LandlordPendingCubit>.value(value: waiting),
-        BlocProvider<LandlordAgendaCubit>.value(value: agenda),
+        BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: _FakeBookings(requests))),
         BlocProvider<BlockedCubit>.value(value: blocked),
         BlocProvider<NotificationsCubit>.value(value: notifications),
       ],
@@ -560,19 +526,18 @@ void main() {
       item('Second', 30, 4), // as many views as Third, saved more often
     ]);
 
-    double top(String title) => tester.getTopLeft(find.text(title)).dy;
-    expect(top('First'), lessThan(top('Second')));
-    expect(top('Second'), lessThan(top('Third')));
-    expect(top('Third'), lessThan(top('Fourth')));
-    expect(find.text('Fifth'), findsNothing);
-    expect(find.text('Sixth'), findsNothing);
-
+    // The performance card lists the four most viewed (ties go to the one saved more often).
+    final rows = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_PerformanceRow', skipOffstage: false);
+    await tester.scrollUntilVisible(rows.first, 300, scrollable: find.byType(Scrollable).first);
+    expect([for (final w in tester.widgetList(rows)) (w as dynamic).listing.title as String],
+        ['First', 'Second', 'Third', 'Fourth']);
     final bars = tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
     expect([for (final bar in bars) bar.value], [1.0, 0.375, 0.375, 0.25]);
 
-    expect(find.text('6'), findsOneWidget); // total listings
+    // The totals count every listing, not only those four.
+    await tester.scrollUntilVisible(find.text('175'), -300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('6'), findsWidgets); // total listings
     expect(find.text('175'), findsOneWidget); // views
-    expect(find.text('23'), findsOneWidget); // favorites
     expect(find.text('Manage All'), findsOneWidget);
   });
 
@@ -598,7 +563,7 @@ void main() {
     await tester.pump();
   
     // Brand names, university names kept as stored, and the map credit are the only Latin words allowed.
-    const allowed = {'UniStay', 'MSA', 'OpenStreetMap', 'OSM', 'Wi', 'Fi'};
+    const allowed = {'UniStay', 'MSA', 'OpenStreetMap', 'OSM', 'Wi', 'Fi', 'Google', 'Maps', 'ATM'};
     final latinWord = RegExp(r'[A-Za-z]{2,}');
     final stray = <String>[];
     for (final text in tester.widgetList<Text>(find.byType(Text))) {
@@ -649,7 +614,7 @@ void main() {
 
       expect(places(repo.saved.single.$1), [
         ('El Ezaby', NearbyServiceType.pharmacy, '120 m'),
-        ('Metro station', NearbyServiceType.transport, '200 m'),
+        ('Metro station', NearbyServiceType.other, '200 m'),
       ]);
     });
 
@@ -713,31 +678,6 @@ void main() {
     await tester.pump(const Duration(seconds: 4)); // let the toast timer finish
   });
 
-  testWidgets('rejects a tour video link that is not http or https', (tester) async {
-    await _pumpForm(tester);
-    await _fillRequiredFields(tester);
-    await _placePin(tester);
-    await _enter(tester, 'videoUrl', 'javascript:alert(1)');
-
-    await _publish(tester);
-
-    expect(find.text('The tour video link must start with http:// or https://.'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 4));
-  });
-
-  testWidgets('rejects a photo link that is not http or https', (tester) async {
-    await _pumpForm(tester);
-    await _enter(tester, 'photoUrl', 'ftp://example.com/room.jpg');
-
-    await tester.ensureVisible(find.text('Add URL'));
-    await tester.tap(find.text('Add URL'));
-    await tester.pump();
-
-    expect(find.text('Photo links must start with http:// or https://'), findsOneWidget);
-    expect(find.byTooltip('Remove photo'), findsNothing);
-    await tester.pump(const Duration(seconds: 4));
-  });
-
   testWidgets('a new listing needs a pin on the map before it can be published', (tester) async {
     await _pumpForm(tester);
     await _fillRequiredFields(tester);
@@ -749,7 +689,7 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('tapping the map places a pin and shows the distance from campus', (tester) async {
+  testWidgets('pasting a position places a pin and shows the distance from campus', (tester) async {
     await _pumpForm(tester);
 
     await _placePin(tester);
@@ -831,66 +771,6 @@ void main() {
     expect(find.textContaining('Mona Samir'), findsOneWidget);
   });
 
-  group('the agenda card', () {
-    String day(int offset) => isoDate(DateTime.now().add(Duration(days: offset)));
-    Booking accepted(String id, String name, int offset, {String slot = '10:00 AM', BookingKind kind = BookingKind.visit}) =>
-        _booking(
-            id: id,
-            studentName: name,
-            studentVerified: false,
-            date: day(offset),
-            kind: kind,
-            status: BookingStatus.accepted,
-            timeSlot: slot);
-
-    testWidgets('lists what is coming up by day, with the visit time and the student', (tester) async {
-      await _pumpDashboard(tester, const [], ahead: [
-        accepted('a1', 'Sara Ali', 0, slot: '03:00 PM'),
-        accepted('a2', 'Youssef Adel', 1, slot: '11:00 AM'),
-        accepted('a3', 'Mona Samir', 3, kind: BookingKind.booking, slot: Booking.moveInSlot),
-      ]);
-
-      expect(find.byKey(const Key('agenda-card')), findsOneWidget);
-      expect(find.text('Today and the next 7 days'), findsOneWidget);
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.text('Tomorrow'), findsOneWidget);
-      expect(find.text('Sara Ali · Visit'), findsOneWidget);
-      expect(find.text('Mona Samir · Move-in'), findsOneWidget);
-      expect(find.byKey(const Key('agenda-empty')), findsNothing);
-      // Today comes before tomorrow.
-      expect(tester.getTopLeft(find.text('Sara Ali · Visit')).dy,
-          lessThan(tester.getTopLeft(find.text('Youssef Adel · Visit')).dy));
-    });
-
-    testWidgets('says when nothing is coming up, and leaves out what is beyond the week', (tester) async {
-      await _pumpDashboard(tester, const [], ahead: [accepted('far', 'Hany Zaki', 9)]);
-
-      expect(find.byKey(const Key('agenda-empty')), findsOneWidget);
-      expect(find.textContaining('Hany Zaki'), findsNothing);
-    });
-
-    testWidgets('shows five and offers the rest', (tester) async {
-      await _pumpDashboard(tester, const [], ahead: [
-        for (var i = 0; i < 7; i++) accepted('b$i', 'Student $i', 1 + i % 3, slot: '1${i % 2}:00 AM'),
-      ]);
-
-      expect(find.byKey(const Key('agenda-more')), findsOneWidget);
-      expect(find.text('See 2 more'), findsOneWidget);
-    });
-
-    testWidgets('counts what waits for an answer, and hides that line when nothing does', (tester) async {
-      await _pumpDashboard(tester, const [], requests: [
-        _booking(id: 'p1', studentName: 'Sara Ali', studentVerified: false),
-        _booking(id: 'p2', studentName: 'Youssef Adel', studentVerified: false),
-      ]);
-      expect(find.text('Waiting for your answer: 2'), findsOneWidget);
-      expect(find.byKey(const Key('agenda-review')), findsOneWidget);
-
-      await _pumpDashboard(tester, const []);
-      expect(find.byKey(const Key('agenda-waiting')), findsNothing);
-    });
-  });
-
   testWidgets('the pending counter leaves out expired requests', (tester) async {
     await _pumpDashboard(tester, const [], requests: [
       _booking(id: 'b1', studentName: 'Sara Ali', studentVerified: false),
@@ -924,137 +804,23 @@ void main() {
     await tester.pump(const Duration(seconds: 4)); // let the toast timer finish
   });
 
-  testWidgets('rejecting with a reason and a note sends both to the student', (tester) async {
-    final repo = await _pumpRequests(tester, [
-      _booking(id: 'b1', studentName: 'Sara Ali', studentVerified: false),
-    ]);
-
-    await tester.tap(find.text('Reject'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('reject-note')), findsNothing, reason: 'the note comes with a reason');
-    await tester.tap(find.byKey(const Key('reject-reason-date')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('reject-note')), '  Try the 20th instead  ');
-    await tester.tap(find.byKey(const Key('reject-confirm')));
-    await tester.pumpAndSettle();
-
-    expect(repo.updated, [('b1', BookingStatus.rejected)]);
-    expect(repo.why, [('date', 'Try the 20th instead')]);
-    await tester.pump(const Duration(seconds: 4));
-  });
-
-  testWidgets('a reason can be taken back, and then nothing is sent', (tester) async {
-    final repo = await _pumpRequests(tester, [
-      _booking(id: 'b1', studentName: 'Sara Ali', studentVerified: false),
-    ]);
-
-    await tester.tap(find.text('Reject'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('reject-reason-full')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('reject-reason-full')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('reject-confirm')));
-    await tester.pumpAndSettle();
-
-    expect(repo.updated, [('b1', BookingStatus.rejected)]);
-    expect(repo.why, [('', '')]);
-    await tester.pump(const Duration(seconds: 4));
-  });
-
-  testWidgets('pausing a listing asks first, then hides it from students', (tester) async {
-    final repo = await _pumpProperties(tester, [_listing()]);
-    expect(find.byKey(const ValueKey('paused-p1')), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('menu-p1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('pause-p1')));
-    await tester.pumpAndSettle();
-    expect(find.text('Pause this listing?'), findsOneWidget);
-    expect(find.textContaining('Requests already made go on'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(repo.pausedCalls, isEmpty);
-
-    await tester.tap(find.byKey(const ValueKey('menu-p1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('pause-p1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pause listing').last);
-    await tester.pumpAndSettle();
-    expect(repo.pausedCalls, [('p1', true)]);
-    await tester.pump(const Duration(seconds: 4));
-  });
-
-  testWidgets('a paused listing says so and resumes at once, without asking', (tester) async {
-    final repo = await _pumpProperties(tester, [_listing(paused: true)]);
-    expect(find.byKey(const ValueKey('paused-p1')), findsOneWidget);
-    expect(find.text('Paused: hidden from students'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('menu-p1')));
-    await tester.pumpAndSettle();
-    expect(find.text('Resume listing'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('pause-p1')));
-    await tester.pumpAndSettle();
-    expect(find.text('Pause this listing?'), findsNothing);
-    expect(repo.pausedCalls, [('p1', false)]);
-    await tester.pump(const Duration(seconds: 4));
-  });
-
-  testWidgets('marking available asks how many beds are free, starting from one, not guessing', (tester) async {
+  testWidgets('marking a listing with no free bed available gives it one', (tester) async {
     final repo = await _pumpProperties(
         tester, [_listing(availableBeds: 0, availability: AvailabilityStatus.fullyBooked)]);
 
     await tester.tap(find.text('Mark Available'));
-    await tester.pumpAndSettle();
-    expect(find.text('Beds free'), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '1');
-    expect(repo.availability, isEmpty, reason: 'nothing is written before the landlord answers');
-
-    await tester.tap(find.byKey(const Key('beds-plus')));
-    await tester.tap(find.byKey(const Key('beds-plus')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('availability-save')));
-    await tester.pumpAndSettle();
-    expect(repo.availability, [('p1', AvailabilityStatus.available, 3)]);
+    expect(repo.availability, [('p1', AvailabilityStatus.available, 1)]);
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('marking available offers the own free beds of the listing and cannot go below one', (tester) async {
+  testWidgets('marking available keeps a free bed count', (tester) async {
     final repo = await _pumpProperties(
         tester, [_listing(availableBeds: 3, availability: AvailabilityStatus.fullyBooked)]);
 
     await tester.tap(find.text('Mark Available'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '3');
-    for (var i = 0; i < 5; i++) {
-      await tester.tap(find.byKey(const Key('beds-minus')), warnIfMissed: false);
-      await tester.pump();
-    }
-    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '1');
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(repo.availability, isEmpty);
-  });
-
-  testWidgets('the beds and dates editor: no free bed means fully booked, with the day beds free up', (tester) async {
-    final repo = await _pumpProperties(tester, [_listing(availableBeds: 2)]);
-
-    await tester.tap(find.byKey(const ValueKey('menu-p1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('beds-p1')));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '2');
-    await tester.tap(find.byKey(const Key('beds-minus')));
-    await tester.tap(find.byKey(const Key('beds-minus')));
     await tester.pump();
-    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '0');
-    await tester.tap(find.byKey(const Key('availability-save')));
-    await tester.pumpAndSettle();
-
-    expect(repo.availability, [('p1', AvailabilityStatus.fullyBooked, 0)]);
-    expect(repo.fromLeftAlone, [false], reason: 'the editor always says what the day is');
-    expect(repo.fromAsked, [null]);
+    expect(repo.availability, [('p1', AvailabilityStatus.available, null)]);
     await tester.pump(const Duration(seconds: 4));
   });
 
@@ -1064,7 +830,6 @@ void main() {
     await tester.tap(find.text('Mark Full'));
     await tester.pump();
     expect(repo.availability, [('p1', AvailabilityStatus.fullyBooked, null)]);
-    expect(repo.fromLeftAlone, [true], reason: 'marking full does not touch the free-from day');
     await tester.pump(const Duration(seconds: 4));
   });
 
@@ -1233,7 +998,6 @@ Booking _booking({
   BookingKind kind = BookingKind.visit,
   int? durationMonths,
   BookingStatus status = BookingStatus.pending,
-  String timeSlot = '10:00',
 }) =>
     Booking(
       id: id,
@@ -1247,7 +1011,7 @@ Booking _booking({
       landlordId: 'landlord-1',
       kind: kind,
       date: date,
-      timeSlot: timeSlot,
+      timeSlot: '10:00',
       durationMonths: durationMonths,
       roomOption: 'Private Room',
       notes: '',

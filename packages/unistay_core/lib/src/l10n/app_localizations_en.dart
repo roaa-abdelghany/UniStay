@@ -786,6 +786,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failurePhotoTooLarge => 'Photos must be smaller than 8 MB.';
 
   @override
+  String get failureVideoType => 'Please choose an MP4, MOV or WebM video.';
+
+  @override
+  String get failureVideoTooLarge => 'Videos must be smaller than 50 MB.';
+
+  @override
+  String get failureUploadFailed => 'The upload failed. Please try again.';
+
+  @override
   String get failureAlreadyReviewed =>
       'You have already reviewed this property.';
 
@@ -1469,6 +1478,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recReasonBudget => 'Fits your monthly budget';
 
   @override
+  String get recReasonMatchesAllFilters => 'Matches all your filters';
+
+  @override
+  String recReasonMatchesSomeFilters(int met, int total) {
+    return 'Matches $met of $total of your filters';
+  }
+
+  @override
   String recReasonNearUniversity(String university) {
     return 'Near $university';
   }
@@ -1653,7 +1670,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactLocked =>
-      'You can email, call or message on WhatsApp after the landlord accepts your visit or booking.';
+      'You can email or call after the landlord accepts your visit or booking.';
 
   @override
   String get contactNoEmail => 'The landlord has no email address.';
@@ -2998,6 +3015,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminNavActivity => 'Activity log';
+
+  @override
+  String get adminNavBilling => 'Money';
 
   @override
   String get adminToggleTheme => 'Toggle dark mode';
@@ -4731,158 +4751,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supportInboxEmpty => 'No tickets here.';
-
-  @override
-  String get availableFromLabel => 'Free from (optional)';
-
-  @override
-  String get availableFromNotSet => 'Not set';
-
-  @override
-  String get moveInLabel => 'Move-in date';
-
-  @override
-  String get moveInAnyDate => 'Any date';
-
-  @override
-  String get dayClear => 'Clear date';
-
-  @override
-  String get detailAvailableFrom => 'Beds free from';
-
-  @override
-  String badgeAvailableFrom(String date) {
-    return 'From $date';
-  }
-
-  @override
-  String chipMoveIn(String date) {
-    return 'Move in $date';
-  }
-
-  @override
-  String get contactWhatsApp => 'WhatsApp';
-
-  @override
-  String contactWhatsAppLandlord(String name) {
-    return 'Message $name on WhatsApp';
-  }
-
-  @override
-  String contactWhatsAppMessage(String title) {
-    return 'Hello, I am interested in \"$title\" on UniStay.';
-  }
-
-  @override
-  String get contactWhatsAppFailed => 'Could not open WhatsApp.';
-
-  @override
-  String get landlordAvailabilityTitle => 'Beds free';
-
-  @override
-  String get landlordAvailabilityBeds => 'Beds free now';
-
-  @override
-  String get landlordAvailabilityFrom => 'Free from (optional)';
-
-  @override
-  String get landlordAvailabilityFromHint =>
-      'Set when no bed is free now but one will be.';
-
-  @override
-  String get landlordAvailabilitySave => 'Save';
-
-  @override
-  String get landlordAvailabilityEdit => 'Beds & dates';
-
-  @override
-  String get landlordAvailabilityMinus => 'One bed fewer';
-
-  @override
-  String get landlordAvailabilityPlus => 'One bed more';
-
-  @override
-  String landlordStudentWhatsAppMessage(String title) {
-    return 'Hello, about your request for \"$title\" on UniStay.';
-  }
-
-  @override
-  String get rejectReasonTitle => 'Why are you rejecting this?';
-
-  @override
-  String get rejectReasonFull => 'No bed is free';
-
-  @override
-  String get rejectReasonDate => 'That date does not work';
-
-  @override
-  String get rejectReasonOther => 'Another reason';
-
-  @override
-  String get rejectNoteLabel => 'Message to the student (optional)';
-
-  @override
-  String rejectReasonShown(String reason) {
-    return 'Reason: $reason';
-  }
-
-  @override
-  String get rejectFromLandlord => 'From the landlord';
-
-  @override
-  String get agendaTitle => 'Today and the next 7 days';
-
-  @override
-  String get agendaEmpty =>
-      'No visits or move-ins coming up in the next 7 days.';
-
-  @override
-  String get agendaTomorrow => 'Tomorrow';
-
-  @override
-  String agendaWaiting(String count) {
-    return 'Waiting for your answer: $count';
-  }
-
-  @override
-  String get agendaReview => 'Review';
-
-  @override
-  String agendaMore(String count) {
-    return 'See $count more';
-  }
-
-  @override
-  String agendaItem(String who, String what) {
-    return '$who · $what';
-  }
-
-  @override
-  String get agendaMoveIn => 'Move-in';
-
-  @override
-  String get agendaVisit => 'Visit';
-
-  @override
-  String get landlordPause => 'Pause listing';
-
-  @override
-  String get landlordResume => 'Resume listing';
-
-  @override
-  String get landlordPauseTitle => 'Pause this listing?';
-
-  @override
-  String landlordPauseMessage(String title) {
-    return 'Students will not see \"$title\" or send new requests while it is paused. Requests already made go on, and you can resume at any time.';
-  }
-
-  @override
-  String get landlordPausedBadge => 'Paused: hidden from students';
-
-  @override
-  String get landlordPausedToast => 'Listing paused';
-
-  @override
-  String get landlordResumedToast => 'Listing is live again';
 }

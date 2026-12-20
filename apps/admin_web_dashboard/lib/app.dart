@@ -5,6 +5,7 @@ import 'package:unistay_design_system/unistay_design_system.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
 import 'screens/activity.dart';
+import 'screens/billing.dart';
 import 'screens/bookings.dart';
 import 'screens/listings.dart';
 import 'screens/login.dart';
@@ -373,6 +374,7 @@ class _AdminShellState extends State<AdminShell> {
       AdminSection.reviews => ReviewsScreen(services: services, adminId: adminId),
       AdminSection.reports => ReportsScreen(services: services, adminId: adminId),
       AdminSection.support => SupportScreen(services: services, adminId: adminId),
+      AdminSection.billing => BillingScreen(services: services, adminId: adminId),
       AdminSection.activity => ActivityScreen(services: services),
     };
   }
@@ -396,6 +398,7 @@ class _AdminShellState extends State<AdminShell> {
         AdminSection.reviews => l.adminNavReviews,
         AdminSection.reports => l.adminNavReports,
         AdminSection.support => l.adminNavSupport,
+        AdminSection.billing => l.adminNavBilling,
         AdminSection.activity => l.adminNavActivity,
       };
 

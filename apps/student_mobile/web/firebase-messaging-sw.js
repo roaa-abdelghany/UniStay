@@ -1,4 +1,4 @@
-// Background push handler for the web app. Replace the placeholder config with this app's web options.
+// Background push handler for the web app. Config mirrors lib/firebase_options.dart (web).
 // A tapped notification opens the app on what it is about. Registered before the Firebase scripts,
 // whose own click handler would otherwise answer first. The address is built here from the known
 // ids of the payload, never taken from it. (The same code is in both apps' workers, and
@@ -38,22 +38,19 @@ async function openApp(hash) {
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
 
-const firebaseOptions = {
-  apiKey: 'YOUR_FIREBASE_API_KEY',
-  appId: 'YOUR_WEB_APP_ID',
-  messagingSenderId: 'YOUR_SENDER_ID',
-  projectId: 'YOUR_PROJECT_ID',
-  authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
-  storageBucket: 'YOUR_STORAGE_BUCKET',
-};
+firebase.initializeApp({
+  apiKey: 'AIzaSyAEqnUu95HrfYRDelfMJC98v51LajrMz1M',
+  appId: '1:638495022398:web:9a6ef3638415bebe82206f',
+  messagingSenderId: '638495022398',
+  projectId: 'unistay-3a88c',
+  authDomain: 'unistay-3a88c.firebaseapp.com',
+  storageBucket: 'unistay-3a88c.firebasestorage.app',
+});
 
-if (firebaseOptions.projectId !== 'YOUR_PROJECT_ID') {
-  firebase.initializeApp(firebaseOptions);
-  const messaging = firebase.messaging();
+const messaging = firebase.messaging();
 
-  messaging.onBackgroundMessage((payload) => {
-    // The SDK has already shown a message that has a notification of its own.
-    if (payload.notification) return;
-    self.registration.showNotification('UniStay', { icon: 'icons/Icon-192.png' });
-  });
-}
+messaging.onBackgroundMessage((payload) => {
+  // The SDK has already shown a message that has a notification of its own.
+  if (payload.notification) return;
+  self.registration.showNotification('UniStay', { icon: 'icons/Icon-192.png' });
+});

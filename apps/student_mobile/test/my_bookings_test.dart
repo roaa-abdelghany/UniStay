@@ -93,8 +93,6 @@ Booking _request(
   BookingKind kind = BookingKind.booking,
   BookingStatus status = BookingStatus.pending,
   int offset = 10,
-  String rejectReason = '',
-  String rejectNote = '',
 }) =>
     Booking(
       id: title,
@@ -114,8 +112,6 @@ Booking _request(
       notes: '',
       status: status,
       createdAt: 0,
-      rejectReason: rejectReason,
-      rejectNote: rejectNote,
     );
 
 (String?, String?) _counts(WidgetTester tester, BookingKind kind) {
@@ -131,25 +127,6 @@ Future<void> _choose(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('a rejected request shows the reason and the note the landlord gave', (tester) async {
-    await _pump(
-      tester,
-      const MyBookingsScreen(),
-      services: _services(
-        bookings: FakeBookingRepository(bookings: [
-          _request('Turned down flat',
-              status: BookingStatus.rejected, rejectReason: 'date', rejectNote: 'Try the 20th instead'),
-          _request('Plain refusal', status: BookingStatus.rejected),
-        ]),
-      ),
-    );
-    await _choose(tester, 'History');
-
-    expect(find.text(_en.rejectReasonShown(_en.rejectReasonDate)), findsOneWidget);
-    expect(find.text('Try the 20th instead'), findsOneWidget);
-    expect(find.byKey(const Key('reject-reason-shown')), findsOneWidget, reason: 'only the one with a reason');
-  });
-
   testWidgets('each card counts its own kind, and the list follows the card and the tab', (tester) async {
     await _pump(
       tester,

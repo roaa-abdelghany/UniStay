@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
+import '../api/api_client.dart';
+import '../api/api_config.dart';
+import '../api/api_property_repository.dart';
 import '../firebase/firebase_auth_repository.dart';
+import '../firebase/firebase_billing_repository.dart';
 import '../firebase/firestore_repositories.dart';
 import '../firebase/firestore_support_repository.dart';
 import '../firebase/functions_assistant_repository.dart';
@@ -13,6 +18,7 @@ import '../firebase/functions_contact_repository.dart';
 import '../firebase/functions_email_code_repository.dart';
 import '../firebase/functions_home_repository.dart';
 import '../firebase/functions_route_repository.dart';
+import '../firebase/media_upload.dart';
 import '../utils/format.dart';
 import 'local_store.dart';
 import 'push_service.dart';
@@ -41,6 +47,8 @@ class UniStayServices {
     this.landlordContact,
     this.support,
     this.home,
+    this.media,
+    this.billing,
     LocalStore? local,
     ResendCooldown? verificationEmail,
     ResendCooldown? emailCodeWait,
@@ -49,14 +57,24 @@ class UniStayServices {
         emailCodeWait = emailCodeWait ?? ResendCooldown();
 
   /// Production wiring backed by Firebase. Call after `Firebase.initializeApp`.
-  factory UniStayServices.firebase() {
+  ///
+  /// [api] says which areas the UniStay API serves instead (default: the build's `--dart-define`s, which
+  /// are off unless set). Sign-in always stays with Firebase: the API accepts its token.
+  factory UniStayServices.firebase({ApiConfig? api}) {
+    final apiConfig = api ?? ApiConfig.fromEnvironment();
+    final apiClient = apiConfig.baseUrl.isEmpty
+        ? null
+        : ApiClient(baseUrl: apiConfig.baseUrl, token: () async => FirebaseAuth.instance.currentUser?.getIdToken());
+    final firestoreProperties = FirestorePropertyRepository();
     final devices = FirestoreDeviceRepository();
     return UniStayServices(
       // The code screen sends the email after sign up, the link included when there are no codes.
       auth: FirebaseAuthRepository(linkOnSignUp: false),
       emailCodes: FunctionsEmailCodeRepository(),
       users: FirestoreUserRepository(),
-      properties: FirestorePropertyRepository(),
+      properties: apiClient != null && apiConfig.uses(ApiConfig.listings)
+          ? ApiPropertyRepository(apiClient, firestoreProperties)
+          : firestoreProperties,
       reviews: FirestoreReviewRepository(),
       bookings: FirestoreBookingRepository(),
       chat: FirestoreChatRepository(),
@@ -70,6 +88,8 @@ class UniStayServices {
       landlordContact: FunctionsLandlordContactRepository(),
       support: FirestoreSupportRepository(),
       home: FunctionsHomeRepository(),
+      media: defaultMediaUploader(),
+      billing: FirebaseBillingRepository(),
       verifications: FirestoreVerificationRepository(),
     );
   }
@@ -112,6 +132,12 @@ class UniStayServices {
 
   /// The roommate home; null where it is not wired up (tests), and then the tab stays Saved.
   final HomeRepository? home;
+
+  /// Stores profile pictures and listing videos; null where it is not wired up (tests).
+  final MediaUploader? media;
+
+  /// Plans, boosts and orders; null where it is not wired up (tests), and then the Grow area is not offered.
+  final BillingRepository? billing;
 
   /// Account verification; null where it is not wired up (tests), and then nothing needs approval.
   final VerificationRepository? verifications;
@@ -273,17 +299,26 @@ class UniStayActions {
   Future<String> uploadPhoto(String uid, {required List<int> bytes, required String fileName}) => _explained(
       uid, () => _s.properties.uploadPhoto(landlordId: uid, bytes: bytes, fileName: fileName));
 
-  /// Pauses a listing, so that students no longer see it, or brings it back.
-  Future<void> setPaused(String uid, String propertyId, bool paused) =>
-      _explained(uid, () => _s.properties.setPaused(propertyId, paused));
+  /// Stores the profile picture of [uid] and returns its link.
+  Future<String> uploadAvatar(String uid, {required List<int> bytes, required String fileName}) {
+    final media = _s.media;
+    if (media == null) throw const AppFailure('The upload failed. Please try again.', code: FailureCodes.uploadFailed);
+    return _explained(uid, () => media.upload(MediaKind.avatar, ownerId: uid, fileName: fileName, bytes: bytes));
+  }
+
+  /// Stores a listing video of the landlord [uid] and returns its link. Give [path] on a device and [bytes] on the
+  /// web.
+  Future<String> uploadVideo(String uid, {required String fileName, String? path, List<int>? bytes}) {
+    final media = _s.media;
+    if (media == null) throw const AppFailure('The upload failed. Please try again.', code: FailureCodes.uploadFailed);
+    return _explained(
+        uid, () => media.upload(MediaKind.video, ownerId: uid, fileName: fileName, path: path, bytes: bytes));
+  }
 
   /// Changes a listing's availability and, when given, its free beds.
-  Future<void> setAvailability(String uid, String propertyId, AvailabilityStatus status,
-          {int? availableBeds, String? Function()? availableFrom}) =>
+  Future<void> setAvailability(String uid, String propertyId, AvailabilityStatus status, {int? availableBeds}) =>
       _explained(
-          uid,
-          () => _s.properties
-              .setAvailability(propertyId, status, availableBeds: availableBeds, availableFrom: availableFrom));
+          uid, () => _s.properties.setAvailability(propertyId, status, availableBeds: availableBeds));
 
   /// Whether signing out now would lose changes that never reached the server.
   Future<bool> hasUnsentChanges() async {
@@ -404,7 +439,7 @@ class UniStayActions {
     final isVisit = kind == BookingKind.visit;
     // The rules want the listing's title, rent and first photo as stored now.
     final listing = await _orNull(() => _s.properties.getById(property.id)) ?? property;
-    if (listing.hiddenFromStudents) throw _hiddenListing;
+    if (listing.hidden) throw _hiddenListing;
     final request = Booking(
       id: '',
       propertyId: property.id,
@@ -435,8 +470,6 @@ class UniStayActions {
     required BookingStatus status,
     String? date,
     String? timeSlot,
-    String? rejectReason,
-    String? rejectNote,
   }) async {
     // The rules let an unverified account cancel, and nothing else.
     if (status != BookingStatus.cancelled) requireVerified();
@@ -454,8 +487,6 @@ class UniStayActions {
           updatedBy: me.id,
           date: reschedules ? date : null,
           timeSlot: reschedules ? timeSlot : null,
-          rejectReason: status == BookingStatus.rejected ? rejectReason : null,
-          rejectNote: status == BookingStatus.rejected ? rejectNote : null,
         );
     // A plain cancel is refused for neither reason.
     if (status == BookingStatus.cancelled) return write();

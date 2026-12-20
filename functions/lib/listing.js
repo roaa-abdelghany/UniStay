@@ -87,7 +87,7 @@ const LIST_LIMITS = { photos: 24000, amenities: 1500, rules: 3000, keywords: 400
 const COUNT_LIMITS = { photos: 12, amenities: 30, rules: 30, keywords: 200, nearbyServices: 3 };
 const FIELDS = [
   ...Object.keys(TEXT_LIMITS), ...SHORT_TEXT, ...Object.keys(LIST_LIMITS), 'distanceKm', 'monthlyRent', 'deposit',
-  'furnished', 'rooms', 'availableBeds', 'availableFrom', 'paused', 'featured', 'rating', 'reviewCount', 'views',
+  'furnished', 'rooms', 'availableBeds', 'featured', 'rating', 'reviewCount', 'views',
   'favoritesCount', 'lat', 'lng', 'landlordId', 'nearbyServices', 'createdAt',
   // Written by administrators; it does not stop the owner editing the listing.
   'inspection',
@@ -116,10 +116,6 @@ function overLimits(data) {
   // The rules accept rooms only as a whole number from 1 to 50, when the field is present.
   if ('rooms' in data && !(Number.isInteger(data.rooms) && data.rooms >= 1 && data.rooms <= 50)) {
     bad.add('rooms');
-  }
-  // The rules accept availableFrom only as a yyyy-mm-dd day, when it is not null.
-  if (data.availableFrom != null && !/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(data.availableFrom))) {
-    bad.add('availableFrom');
   }
   if (SHORT_TEXT.map((key) => String(data[key] ?? '')).join('').length > SHORT_TOTAL) {
     bad.add(SHORT_TEXT.join('+'));

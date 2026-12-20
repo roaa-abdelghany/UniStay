@@ -276,10 +276,10 @@ class _BookingScreenState extends State<BookingScreen> {
                   maxLength: 1000,
                 ),
                 const SizedBox(height: 20),
-                if (block == null && !prop.hiddenFromStudents) const ApprovalBanner(),
+                if (block == null && !prop.hidden) const ApprovalBanner(),
                 if (block != null)
                   BlockedLandlordNotice(block: block, screen: context)
-                else if (prop.hiddenFromStudents)
+                else if (prop.hidden)
                   const NotAvailableNotice()
                 else
                   PrimaryButton(
@@ -562,14 +562,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.textPrimary)),
                     const SizedBox(height: 2),
                     BookingWhenLine(booking: b),
-                    if (b.status == BookingStatus.rejected && b.rejectReason.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(context.l10n.rejectReasonShown(rejectReasonLabel(context.l10n, b.rejectReason)),
-                          key: const Key('reject-reason-shown'),
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.textBody)),
-                      if (b.rejectNote.isNotEmpty)
-                        UserText(b.rejectNote, style: TextStyle(fontSize: 13, color: p.textSecondary)),
-                    ],
                   ],
                 ),
               ),

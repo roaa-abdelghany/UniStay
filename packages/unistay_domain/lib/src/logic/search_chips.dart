@@ -28,9 +28,6 @@ enum SearchChipKind {
   campus,
   rooms,
   near,
-
-  /// The day a student wants to move in.
-  moveIn,
 }
 
 /// One filter in place.
@@ -142,7 +139,6 @@ FilterState revertSearchChip(FilterState current, FilterState before, SearchChip
         current.copyWith(distanceFrom: before.distanceFrom, clearDistanceFrom: before.distanceFrom == null),
       SearchChipKind.rooms => current.copyWith(minRooms: before.minRooms),
       SearchChipKind.near => current.copyWith(near: before.near, clearNear: before.near == null),
-      SearchChipKind.moveIn => current.copyWith(moveIn: before.moveIn, clearMoveIn: before.moveIn == null),
     };
 
 /// Whether the filter of [chip] differs between [a] and [b].
@@ -161,7 +157,6 @@ bool searchChipDiffers(FilterState a, FilterState b, SearchChip chip) => switch 
       SearchChipKind.campus => a.distanceFrom != b.distanceFrom,
       SearchChipKind.rooms => a.minRooms != b.minRooms,
       SearchChipKind.near => a.near != b.near,
-      SearchChipKind.moveIn => a.moveIn != b.moveIn,
     };
 
 /// A chip for every filter of [f] that narrows the results or says where distances are measured
@@ -180,7 +175,6 @@ List<SearchChip> activeFilterChips(FilterState f) {
     if (f.furnished != FurnishedFilter.any) const SearchChip(SearchChipKind.furnished),
     if (f.minRooms > 1) const SearchChip(SearchChipKind.rooms),
     if (f.near != null) const SearchChip(SearchChipKind.near),
-    if (f.moveIn != null) const SearchChip(SearchChipKind.moveIn),
     if (f.minRent > 0 || f.maxRent < FilterState.rentSliderMax) const SearchChip(SearchChipKind.price),
   ];
 }

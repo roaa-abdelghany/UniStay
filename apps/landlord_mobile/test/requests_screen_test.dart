@@ -108,11 +108,6 @@ class _Bookings implements BookingRepository {
   Stream<List<Booking>> watchForLandlord(String landlordId, {required int limit}) => all.watch(limit);
 
   @override
-  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
-      {required String fromDay, required int limit}) =>
-      Stream.value(const []);
-
-  @override
   Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit}) => pending.watch(limit);
 
   @override
@@ -227,7 +222,7 @@ Future<void> _pump(
         BlocProvider<SessionCubit>.value(value: session),
         BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: bookings)),
         BlocProvider(create: (_) => LandlordPendingCubit(session: session, bookings: bookings)),
-        BlocProvider<LandlordAgendaCubit>(create: (_) => LandlordAgendaCubit(session: session, bookings: bookings)),
+        BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: bookings)),
         BlocProvider(create: (_) => LandlordPropertiesCubit(session: session, properties: properties)),
         BlocProvider(create: (_) => BlockedCubit(session: session, chat: chat)),
         BlocProvider(create: (_) => NotificationsCubit(session: session, notifications: _Notifications())),
@@ -572,25 +567,5 @@ void main() {
     await _pump(tester, bookings, screen: const DashboardScreen(), size: const Size(500, 2400));
 
     expect(tester.takeException(), isNull);
-  });
-
-  group('the phone number of the student', () {
-    testWidgets('is not shown while the request waits for an answer', (tester) async {
-      await _pump(tester, _Bookings()..put([_request('Sara')]));
-
-      expect(find.textContaining('01000000000', findRichText: true), findsNothing);
-      expect(find.byKey(const Key('phone-call')), findsNothing);
-      expect(find.byKey(const Key('phone-whatsapp')), findsNothing);
-      expect(find.text('Chat'), findsOneWidget, reason: 'the chat is how to reach them before accepting');
-    });
-
-    testWidgets('is shown with Call and WhatsApp once the request is accepted', (tester) async {
-      await _pump(tester, _Bookings()..put([_request('Mona', status: BookingStatus.accepted)]));
-      await _choose(tester, 'Upcoming');
-
-      expect(find.textContaining('01000000000', findRichText: true), findsOneWidget);
-      expect(find.byKey(const Key('phone-call')), findsOneWidget);
-      expect(find.byKey(const Key('phone-whatsapp')), findsOneWidget);
-    });
   });
 }

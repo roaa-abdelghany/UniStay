@@ -30,7 +30,7 @@ class _Bookings extends FakeBookingRepository {
 
   @override
   Future<void> updateStatus(String bookingId, BookingStatus status,
-          {required String updatedBy, String? date, String? timeSlot, String? rejectReason, String? rejectNote}) async =>
+          {required String updatedBy, String? date, String? timeSlot}) async =>
       throw _denied;
 }
 
@@ -67,8 +67,7 @@ class _Properties extends FakePropertyRepository {
       throw FirebaseException(plugin: 'firebase_storage', code: 'unauthorized');
 
   @override
-  Future<void> setAvailability(String propertyId, AvailabilityStatus status,
-      {int? availableBeds, String? Function()? availableFrom}) async =>
+  Future<void> setAvailability(String propertyId, AvailabilityStatus status, {int? availableBeds}) async =>
       throw _denied;
 }
 

@@ -789,6 +789,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get failurePhotoTooLarge => 'يجب ألا يتجاوز حجم الصورة 8 ميغابايت.';
 
   @override
+  String get failureVideoType => 'يرجى اختيار فيديو بصيغة MP4 أو MOV أو WebM.';
+
+  @override
+  String get failureVideoTooLarge => 'يجب ألا يتجاوز حجم الفيديو 50 ميغابايت.';
+
+  @override
+  String get failureUploadFailed => 'فشل الرفع. حاول مرة أخرى.';
+
+  @override
   String get failureAlreadyReviewed => 'لقد قيّمت هذا العقار من قبل.';
 
   @override
@@ -1467,6 +1476,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get recReasonBudget => 'يناسب ميزانيتك الشهرية';
 
   @override
+  String get recReasonMatchesAllFilters => 'يطابق كل فلاترك';
+
+  @override
+  String recReasonMatchesSomeFilters(int met, int total) {
+    return 'يطابق $met من $total من فلاترك';
+  }
+
+  @override
   String recReasonNearUniversity(String university) {
     return 'قريب من $university';
   }
@@ -1668,7 +1685,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contactLocked =>
-      'يمكنك المراسلة بالبريد أو الاتصال أو المراسلة على واتساب بعد أن يقبل المؤجر زيارتك أو حجزك.';
+      'يمكنك المراسلة بالبريد أو الاتصال بعد أن يقبل المؤجر زيارتك أو حجزك.';
 
   @override
   String get contactNoEmail => 'ليس لدى المؤجر عنوان بريد إلكتروني.';
@@ -3028,6 +3045,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adminNavActivity => 'سجل النشاط';
+
+  @override
+  String get adminNavBilling => 'المدفوعات';
 
   @override
   String get adminToggleTheme => 'تبديل الوضع الداكن';
@@ -4763,158 +4783,4 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get supportInboxEmpty => 'لا توجد تذاكر هنا.';
-
-  @override
-  String get availableFromLabel => 'متاح من (اختياري)';
-
-  @override
-  String get availableFromNotSet => 'غير محدد';
-
-  @override
-  String get moveInLabel => 'تاريخ الانتقال';
-
-  @override
-  String get moveInAnyDate => 'أي تاريخ';
-
-  @override
-  String get dayClear => 'مسح التاريخ';
-
-  @override
-  String get detailAvailableFrom => 'الأسرّة متاحة من';
-
-  @override
-  String badgeAvailableFrom(String date) {
-    return 'من $date';
-  }
-
-  @override
-  String chipMoveIn(String date) {
-    return 'الانتقال $date';
-  }
-
-  @override
-  String get contactWhatsApp => 'واتساب';
-
-  @override
-  String contactWhatsAppLandlord(String name) {
-    return 'مراسلة $name على واتساب';
-  }
-
-  @override
-  String contactWhatsAppMessage(String title) {
-    return 'مرحباً، أنا مهتم بالإعلان \"$title\" على UniStay.';
-  }
-
-  @override
-  String get contactWhatsAppFailed => 'تعذر فتح واتساب.';
-
-  @override
-  String get landlordAvailabilityTitle => 'الأسرّة المتاحة';
-
-  @override
-  String get landlordAvailabilityBeds => 'الأسرّة المتاحة الآن';
-
-  @override
-  String get landlordAvailabilityFrom => 'متاح من (اختياري)';
-
-  @override
-  String get landlordAvailabilityFromHint =>
-      'حدد التاريخ عندما لا يوجد سرير متاح الآن لكن سيتوفر سرير.';
-
-  @override
-  String get landlordAvailabilitySave => 'حفظ';
-
-  @override
-  String get landlordAvailabilityEdit => 'الأسرّة والتواريخ';
-
-  @override
-  String get landlordAvailabilityMinus => 'سرير أقل';
-
-  @override
-  String get landlordAvailabilityPlus => 'سرير أكثر';
-
-  @override
-  String landlordStudentWhatsAppMessage(String title) {
-    return 'مرحباً، بخصوص طلبك للإعلان \"$title\" على UniStay.';
-  }
-
-  @override
-  String get rejectReasonTitle => 'لماذا ترفض هذا الطلب؟';
-
-  @override
-  String get rejectReasonFull => 'لا يوجد سرير متاح';
-
-  @override
-  String get rejectReasonDate => 'هذا التاريخ غير مناسب';
-
-  @override
-  String get rejectReasonOther => 'سبب آخر';
-
-  @override
-  String get rejectNoteLabel => 'رسالة إلى الطالب (اختياري)';
-
-  @override
-  String rejectReasonShown(String reason) {
-    return 'السبب: $reason';
-  }
-
-  @override
-  String get rejectFromLandlord => 'من المؤجر';
-
-  @override
-  String get agendaTitle => 'اليوم والأيام السبعة القادمة';
-
-  @override
-  String get agendaEmpty =>
-      'لا توجد زيارات أو انتقالات خلال الأيام السبعة القادمة.';
-
-  @override
-  String get agendaTomorrow => 'غداً';
-
-  @override
-  String agendaWaiting(String count) {
-    return 'بانتظار ردك: $count';
-  }
-
-  @override
-  String get agendaReview => 'مراجعة';
-
-  @override
-  String agendaMore(String count) {
-    return 'عرض $count أخرى';
-  }
-
-  @override
-  String agendaItem(String who, String what) {
-    return '$who · $what';
-  }
-
-  @override
-  String get agendaMoveIn => 'انتقال';
-
-  @override
-  String get agendaVisit => 'زيارة';
-
-  @override
-  String get landlordPause => 'إيقاف الإعلان مؤقتاً';
-
-  @override
-  String get landlordResume => 'استئناف الإعلان';
-
-  @override
-  String get landlordPauseTitle => 'إيقاف هذا الإعلان مؤقتاً؟';
-
-  @override
-  String landlordPauseMessage(String title) {
-    return 'لن يرى الطلاب \"$title\" ولن يرسلوا طلبات جديدة أثناء الإيقاف. الطلبات المرسلة سابقاً تستمر، ويمكنك الاستئناف في أي وقت.';
-  }
-
-  @override
-  String get landlordPausedBadge => 'متوقف مؤقتاً: مخفي عن الطلاب';
-
-  @override
-  String get landlordPausedToast => 'تم إيقاف الإعلان مؤقتاً';
-
-  @override
-  String get landlordResumedToast => 'الإعلان ظاهر مرة أخرى';
 }

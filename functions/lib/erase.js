@@ -224,6 +224,8 @@ async function eraseAccount(db, bucket, uid, tell = async () => {}) {
   );
   await db.doc(`suspensions/${uid}`).delete();
   await db.doc(`assistantUsage/${uid}`).delete();
+  // The plan record goes with the account; orders and promotions are kept for accounting (ids and amounts only).
+  await db.doc(`landlordBilling/${uid}`).delete();
   // The email verification code, which holds the address (lib/email-code.js).
   await removeEmailCode(db, uid);
   // A landlord's reply times (lib/reply-times.js). None is written for a deleted account.
