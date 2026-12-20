@@ -1,16 +1,38 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { buildModule } from './app.module';
+import { BillingService } from './billing/billing.service';
 import { MemoryBillingStore } from './billing/memory.store';
 import { PgBillingStore } from './billing/pg.store';
+import { MemoryDb } from './common/memory.db';
+import { MemoryIdentityStore } from './identity/memory.identity';
+import { PgIdentityStore } from './identity/pg.identity';
+import { MemoryListingStore } from './listings/memory.listings';
+import { PgListingStore } from './listings/pg.listings';
+
+const UPKEEP_EVERY_MS = 6 * 60 * 60 * 1000;
 
 async function main() {
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     throw new Error('Set JWT_SECRET to a random string of at least 32 characters.');
   }
-  const store = process.env.DATABASE_URL ? await PgBillingStore.connect(process.env.DATABASE_URL) : new MemoryBillingStore();
-  if (!process.env.DATABASE_URL) console.warn('No DATABASE_URL: using the in-memory store. Nothing is kept.');
-  const app = await NestFactory.create(buildModule({ store }));
+  let parts;
+  if (process.env.DATABASE_URL) {
+    const store = await PgBillingStore.connect(process.env.DATABASE_URL);
+    parts = { store, identity: new PgIdentityStore(store.pool), listings: new PgListingStore(store.pool) };
+  } else {
+    console.warn('No DATABASE_URL: using the in-memory store. Nothing is kept.');
+    const db = new MemoryDb();
+    parts = { db, store: new MemoryBillingStore(db), identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db) };
+  }
+  const app = await NestFactory.create(buildModule(parts));
+  app.enableShutdownHooks();
+  // Ends boosts, warns of ending plans, pauses listings over the plan and removes old receipts. Every step is safe to
+  // repeat, so a restart or a second process does no harm.
+  const billing = app.get(BillingService);
+  const upkeep = () => billing.runUpkeep().then((r) => console.log('upkeep', r), (e) => console.error('upkeep failed', e));
+  setTimeout(upkeep, 60_000).unref();
+  setInterval(upkeep, UPKEEP_EVERY_MS).unref();
   await app.listen(Number(process.env.PORT) || 3000);
 }
 main();

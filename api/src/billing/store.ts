@@ -11,20 +11,13 @@ export interface BillingTx {
   billing(landlordId: string): Promise<Doc | null>;
   putBilling(landlordId: string, patch: Doc): Promise<void>;
   listing(id: string): Promise<Doc | null>;
+  /** All of a landlord's listings (id, createdAt, paused, pausedReason ...), locked for the unit of work. */
+  listingsOf(landlordId: string): Promise<Doc[]>;
   patchListing(id: string, patch: Doc, remove?: string[]): Promise<void>;
   putPromotion(orderId: string, doc: Doc): Promise<void>;
   /** The next receipt number (1, 2, 3 ...), never given twice. */
   nextReceiptNumber(): Promise<number>;
   log(entry: { adminId: string; action: string; targetId: string; summary: string; at: number }): Promise<void>;
-}
-
-export interface UserInfo {
-  id: string;
-  role: string;
-  name: string;
-  email: string;
-  phone: string;
-  suspended: boolean;
 }
 
 export interface BillingStore {
@@ -33,9 +26,6 @@ export interface BillingStore {
 
   catalog(): Promise<Doc | null>;
   saveCatalog(catalog: Doc): Promise<void>;
-
-  user(id: string): Promise<UserInfo | null>;
-  isAdmin(id: string): Promise<boolean>;
 
   order(id: string): Promise<Doc | null>;
   createOrder(order: Doc): Promise<string>;
@@ -50,6 +40,18 @@ export interface BillingStore {
   paymentsSince(since: number, limit: number): Promise<Doc[]>;
 
   listing(id: string): Promise<Doc | null>;
+
+  // What the daily upkeep scans for.
+  /** Ids of listings whose boost has ended (featuredUntil at or before `now`). */
+  endedBoosts(now: number, limit: number): Promise<string[]>;
+  /** Marks active promotions that ended as ended. */
+  endPromotions(now: number): Promise<void>;
+  /** Plans that end before `before`, as { landlordId, ...billing }. */
+  billingsEndingBefore(before: number): Promise<Doc[]>;
+  /** Every landlord that has at least one listing. */
+  landlordsWithListings(): Promise<string[]>;
+  /** Orders whose receipt picture is due for removal. */
+  receiptsDue(now: number, limit: number): Promise<Doc[]>;
 }
 
 /** Tells a landlord something (a notice in the app, a push). Phase 5 connects it to the real thing. */

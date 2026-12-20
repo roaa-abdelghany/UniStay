@@ -71,6 +71,13 @@ export class BillingController {
     return this.billing.paymentReport(uid, { days });
   }
 
+  /** Runs the daily upkeep now (an administrator). It also runs by itself every few hours. */
+  @Post('admin/billing/upkeep')
+  upkeep(@Uid() uid?: string) {
+    if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+    return this.billing.dailyUpkeep(uid);
+  }
+
   /** Paymob calls this. No sign-in: the signature is the proof. */
   @Post('webhooks/paymob')
   @HttpCode(200)

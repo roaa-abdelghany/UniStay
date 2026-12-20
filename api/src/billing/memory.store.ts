@@ -1,23 +1,25 @@
-import { BillingStore, BillingTx, Doc, UserInfo } from './store';
-
-const clone = <T>(v: T): T => (v === null || v === undefined ? v : structuredClone(v));
+import { MemoryDb, clone } from '../common/memory.db';
+import { BillingStore, BillingTx, Doc } from './store';
 
 /**
  * The whole store in memory. Units of work run one after another (a queue), which is the isolation the
  * PostgreSQL adapter gets from row locks, so the same tests pass against both.
  */
 export class MemoryBillingStore implements BillingStore {
+  constructor(readonly db: MemoryDb = new MemoryDb()) {}
+
+  /** The shared data, under the names the tests use. */
+  get listings() { return this.db.listings; }
+  get users() { return this.db.users; }
+  get admins() { return this.db.admins; }
+
   readonly orders = new Map<string, Doc>();
   readonly billings = new Map<string, Doc>();
-  readonly listings = new Map<string, Doc>();
   readonly promotions = new Map<string, Doc>();
   readonly payments = new Map<string, Doc>();
-  readonly users = new Map<string, UserInfo>();
-  readonly admins = new Set<string>();
   readonly adminLog: Doc[] = [];
   private catalogDoc: Doc | null = null;
   private receipts = 0;
-  private seq = 0;
   private queue: Promise<unknown> = Promise.resolve();
 
   async tx<T>(fn: (t: BillingTx) => Promise<T>): Promise<T> {
@@ -35,6 +37,7 @@ export class MemoryBillingStore implements BillingStore {
         billing: async (id) => clone(billings.get(id) ?? null),
         putBilling: async (id, patch) => void billings.set(id, { ...(billings.get(id) ?? {}), ...clone(patch) }),
         listing: async (id) => (listings.has(id) ? { id, ...clone(listings.get(id)!) } : null),
+        listingsOf: async (landlordId) => [...listings].filter(([, l]) => l.landlordId === landlordId).map(([id, l]) => ({ id, ...clone(l) })),
         patchListing: async (id, patch, remove = []) => {
           const next = { ...(listings.get(id) ?? {}), ...clone(patch) };
           for (const k of remove) delete next[k];
@@ -59,12 +62,10 @@ export class MemoryBillingStore implements BillingStore {
 
   async catalog() { return clone(this.catalogDoc); }
   async saveCatalog(c: Doc) { this.catalogDoc = clone(c); }
-  async user(id: string) { return clone(this.users.get(id) ?? null); }
-  async isAdmin(id: string) { return this.admins.has(id); }
   async order(id: string): Promise<Doc | null> { return this.orders.has(id) ? { id, ...clone(this.orders.get(id)!) } : null; }
 
   async createOrder(order: Doc) {
-    const id = `ord_${++this.seq}`;
+    const id = `ord_${++this.db.seq}`;
     this.orders.set(id, clone(order));
     return id;
   }
@@ -99,4 +100,20 @@ export class MemoryBillingStore implements BillingStore {
     return this.withId(this.payments).filter((p) => p.receivedAt >= since).sort((a, b) => b.receivedAt - a.receivedAt).slice(0, limit);
   }
   async listing(id: string): Promise<Doc | null> { return this.listings.has(id) ? { id, ...clone(this.listings.get(id)!) } : null; }
+
+  async endedBoosts(now: number, limit: number) {
+    return [...this.listings].filter(([, l]) => Number(l.featuredUntil) > 0 && l.featuredUntil <= now).map(([id]) => id).slice(0, limit);
+  }
+  async endPromotions(now: number) {
+    for (const p of this.promotions.values()) if (p.status === 'active' && p.endsAt <= now) p.status = 'ended';
+  }
+  async billingsEndingBefore(before: number) {
+    return [...this.billings].filter(([, b]) => Number(b.planEndsAt) > 0 && b.planEndsAt <= before).map(([landlordId, b]) => ({ landlordId, ...clone(b) }));
+  }
+  async landlordsWithListings() {
+    return [...new Set([...this.listings.values()].map((l) => l.landlordId as string))];
+  }
+  async receiptsDue(now: number, limit: number) {
+    return this.withId(this.orders).filter((o) => o.receiptDeleteAt > 0 && o.receiptDeleteAt <= now).slice(0, limit);
+  }
 }

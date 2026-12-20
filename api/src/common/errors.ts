@@ -11,6 +11,7 @@ const STATUS: Record<string, HttpStatus> = {
   'not-found': HttpStatus.NOT_FOUND,
   'failed-precondition': HttpStatus.CONFLICT,
   aborted: HttpStatus.CONFLICT,
+  'already-exists': HttpStatus.CONFLICT,
   'resource-exhausted': HttpStatus.TOO_MANY_REQUESTS,
   unavailable: HttpStatus.SERVICE_UNAVAILABLE,
 };
