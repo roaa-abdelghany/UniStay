@@ -64,7 +64,7 @@
     raf = 0;
     document.querySelectorAll('.char').forEach(function (el) {
       var r = el.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight || el.dataset.lock) return;
+      if (r.bottom < 0 || r.top > innerHeight || el.dataset.lock || (el.parentNode && el.parentNode.dataset && el.parentNode.dataset.lock)) return;
       var cx = r.left + r.width / 2, cy = r.top + r.height * 0.28;
       var dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 260);
       el.style.setProperty('--lx', (dx / d * k).toFixed(3));

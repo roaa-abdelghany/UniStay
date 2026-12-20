@@ -149,6 +149,14 @@
       var pp = ease(clamp((p - .06) / .86, 0, 1)), len = L * pp;
       done.setAttribute('stroke-dasharray', len + ' ' + L * 2); done.style.opacity = len < 2 ? 0 : 1;
       var q = pos(len); walker.style.left = q[0] + '%'; walker.style.top = q[1] + '%';
+      // face and lean the way he is going (follows the curve, flips when you scroll back up)
+      var dx = q[0] - (update.px === undefined ? q[0] : update.px);
+      if (Math.abs(dx) > .04) { update.dir = dx > 0 ? 1 : -1; }
+      update.px = q[0];
+      var dr = update.dir || (isRtl() ? -1 : 1);
+      walker.dataset.lock = '1';
+      ch.style.setProperty('--lx', (dr * .95).toFixed(2)); ch.style.setProperty('--ly', '.1');
+      ch.style.setProperty('--lean', (dr * (Math.abs(dx) > .04 ? 7 : 0)) + 'deg');
       var idx = -1; fr.forEach(function (f, i) { if (pp >= f - .015) idx = i; });
       stops.forEach(function (s, i) { s.classList.toggle('on', i <= idx); });
       steps.forEach(function (s, i) { s.classList.toggle('on', i === idx || (rm && true)); });
@@ -161,7 +169,7 @@
       }
       if (!rm) {
         ch.classList.add('walking'); clearTimeout(scrollTimer);
-        scrollTimer = setTimeout(function () { ch.classList.remove('walking'); }, 140);
+        scrollTimer = setTimeout(function () { ch.classList.remove('walking'); ch.style.setProperty('--lean', '0deg'); }, 160);
         if (pp <= 0 || pp >= 1) ch.classList.remove('walking');
       }
     }
