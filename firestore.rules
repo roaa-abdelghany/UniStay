@@ -31,14 +31,15 @@ service cloud.firestore {
     function isUniversityEmail() {
       return isVerified()
         && request.auth.token.email.lower().matches(
-             '[^@]+@([a-z0-9-]+[.])*(cu[.]edu[.]eg|o6u[.]edu[.]eg|msa[.]edu[.]eg|asu[.]edu[.]eg)');
+             '[^@]+@([a-z0-9-]+[.])*(acu[.]edu[.]eg|alexu[.]edu[.]eg|aou[.]edu[.]eg|asu[.]edu[.]eg|aswu[.]edu[.]eg|aucegypt[.]edu|aun[.]edu[.]eg|azhar[.]edu[.]eg|bsu[.]edu[.]eg|bu[.]edu[.]eg|buc[.]edu[.]eg|bue[.]edu[.]eg|cu[.]edu[.]eg|deltauniv[.]edu[.]eg|dmu[.]edu[.]eg|du[.]edu[.]eg|eelu[.]edu[.]eg|ejust[.]edu[.]eg|eru[.]edu[.]eg|fayoum[.]edu[.]eg|fue[.]edu[.]eg|guc[.]edu[.]eg|helwan[.]edu[.]eg|hti[.]edu[.]eg|hu[.]edu[.]eg|kfs[.]edu[.]eg|mans[.]edu[.]eg|menofia[.]edu[.]eg|miuegypt[.]edu[.]eg|msa[.]edu[.]eg|mti[.]edu[.]eg|mu[.]edu[.]eg|must[.]edu[.]eg|ngu[.]edu[.]eg|nu[.]edu[.]eg|o6u[.]edu[.]eg|psu[.]edu[.]eg|pua[.]edu[.]eg|scuegypt[.]edu[.]eg|sohag-univ[.]edu[.]eg|svu[.]edu[.]eg|tanta[.]edu[.]eg|zewailcity[.]edu[.]eg|zu[.]edu[.]eg)');
     }
     // The id of a caller's review marker: the SHA-256 of their address in lower case. The app
     // (reviewer_key.dart) and the backfill script (functions/lib/reviewers.js) compute the same.
     function reviewerKey() {
       return hashing.sha256(request.auth.token.email.lower()).toHexString().lower();
     }
-    // Campus positions, as in the apps' catalog.dart and functions/lib/campus.js: change all three.
+    // Campus positions, as in the apps' universities_data.dart and functions/lib/campus.js: change all three. Only the first four universities
+    // are listed: a longer list exceeds the 1000 expressions a request may evaluate. The others are not cross-checked.
     function campuses() {
       return {
         'Cairo University, Giza': latlng.value(30.0277, 31.2101),
@@ -416,15 +417,16 @@ service cloud.firestore {
           && boundedFields(d);
       }
       // distanceKm orders the "nearest to campus" list, so it must be what the pin and the campus
-      // give. The app rounds to 0.1 km on a slightly different sphere, hence the tolerance. Checked
+      // give (checked for the four campuses in campuses(); for the others only that it is a sane number). The app rounds to 0.1 km on a slightly different sphere, hence the tolerance. Checked
       // on create and when one of these fields changes, so older listings stay editable otherwise.
       function positionOk(d) {
         let known = campuses();
-        let km = latlng.value(d.lat, d.lng).distance(known[d.university]) / 1000;
-        return d.university in known
+        return d.university is string && d.university.size() <= 200
           && d.lat is number && d.lng is number
           && d.distanceKm is number && d.distanceKm >= 0 && d.distanceKm <= 20100
-          && math.abs(d.distanceKm - km) <= 0.1 + km / 100;
+          && (!(d.university in known)
+            || math.abs(d.distanceKm - latlng.value(d.lat, d.lng).distance(known[d.university]) / 1000)
+              <= 0.1 + latlng.value(d.lat, d.lng).distance(known[d.university]) / 100000);
       }
       function isOwner() {
         return signedIn() && resource.data.landlordId == request.auth.uid;

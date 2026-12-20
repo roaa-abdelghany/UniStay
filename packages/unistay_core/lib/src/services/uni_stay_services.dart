@@ -13,6 +13,7 @@ import '../firebase/functions_contact_repository.dart';
 import '../firebase/functions_email_code_repository.dart';
 import '../firebase/functions_home_repository.dart';
 import '../firebase/functions_route_repository.dart';
+import '../firebase/media_upload.dart';
 import '../utils/format.dart';
 import 'local_store.dart';
 import 'push_service.dart';
@@ -41,6 +42,7 @@ class UniStayServices {
     this.landlordContact,
     this.support,
     this.home,
+    this.media,
     LocalStore? local,
     ResendCooldown? verificationEmail,
     ResendCooldown? emailCodeWait,
@@ -70,6 +72,7 @@ class UniStayServices {
       landlordContact: FunctionsLandlordContactRepository(),
       support: FirestoreSupportRepository(),
       home: FunctionsHomeRepository(),
+      media: defaultMediaUploader(),
       verifications: FirestoreVerificationRepository(),
     );
   }
@@ -112,6 +115,9 @@ class UniStayServices {
 
   /// The roommate home; null where it is not wired up (tests), and then the tab stays Saved.
   final HomeRepository? home;
+
+  /// Stores profile pictures and listing videos; null where it is not wired up (tests).
+  final MediaUploader? media;
 
   /// Account verification; null where it is not wired up (tests), and then nothing needs approval.
   final VerificationRepository? verifications;
@@ -272,6 +278,22 @@ class UniStayActions {
   /// Stores one listing photo of the landlord [uid] and returns its link.
   Future<String> uploadPhoto(String uid, {required List<int> bytes, required String fileName}) => _explained(
       uid, () => _s.properties.uploadPhoto(landlordId: uid, bytes: bytes, fileName: fileName));
+
+  /// Stores the profile picture of [uid] and returns its link.
+  Future<String> uploadAvatar(String uid, {required List<int> bytes, required String fileName}) {
+    final media = _s.media;
+    if (media == null) throw const AppFailure('The upload failed. Please try again.', code: FailureCodes.uploadFailed);
+    return _explained(uid, () => media.upload(MediaKind.avatar, ownerId: uid, fileName: fileName, bytes: bytes));
+  }
+
+  /// Stores a listing video of the landlord [uid] and returns its link. Give [path] on a device and [bytes] on the
+  /// web.
+  Future<String> uploadVideo(String uid, {required String fileName, String? path, List<int>? bytes}) {
+    final media = _s.media;
+    if (media == null) throw const AppFailure('The upload failed. Please try again.', code: FailureCodes.uploadFailed);
+    return _explained(
+        uid, () => media.upload(MediaKind.video, ownerId: uid, fileName: fileName, path: path, bytes: bytes));
+  }
 
   /// Changes a listing's availability and, when given, its free beds.
   Future<void> setAvailability(String uid, String propertyId, AvailabilityStatus status, {int? availableBeds}) =>

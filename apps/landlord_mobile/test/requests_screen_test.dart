@@ -222,6 +222,7 @@ Future<void> _pump(
         BlocProvider<SessionCubit>.value(value: session),
         BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: bookings)),
         BlocProvider(create: (_) => LandlordPendingCubit(session: session, bookings: bookings)),
+        BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: bookings)),
         BlocProvider(create: (_) => LandlordPropertiesCubit(session: session, properties: properties)),
         BlocProvider(create: (_) => BlockedCubit(session: session, chat: chat)),
         BlocProvider(create: (_) => NotificationsCubit(session: session, notifications: _Notifications())),

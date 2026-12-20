@@ -125,3 +125,62 @@ describe('storage: a block that has expired', () => {
     await assertFails(uploadBytes(ref(st('ll1'), 'property_photos/ll1/during-block.jpg'), bytes(), image));
   });
 });
+
+describe('storage: profile pictures', () => {
+  it('avatars: any verified account uploads an image into their own folder', async () => {
+    await assertSucceeds(uploadBytes(ref(st('s1'), 'avatars/s1/me.jpg'), bytes(), image));
+    await assertSucceeds(uploadBytes(ref(st('ll1'), 'avatars/ll1/me.png'), bytes(), { contentType: 'image/png' }));
+  });
+
+  it('avatars: nobody uploads into another account folder, and a signed-out visitor uploads nowhere', async () => {
+    await assertFails(uploadBytes(ref(st('s2'), 'avatars/s1/evil.jpg'), bytes(), image));
+    await assertFails(uploadBytes(ref(st(null), 'avatars/s1/evil.jpg'), bytes(), image));
+  });
+
+  it('avatars: an unverified email, SVG, non-images and 8 MB or more are refused', async () => {
+    await assertFails(uploadBytes(ref(unverifiedSt('s1'), 'avatars/s1/me.jpg'), bytes(), image));
+    await assertFails(uploadBytes(ref(st('s1'), 'avatars/s1/x.svg'), bytes(), { contentType: 'image/svg+xml' }));
+    await assertFails(uploadBytes(ref(st('s1'), 'avatars/s1/x.jpg'), bytes(), { contentType: 'text/html' }));
+    await assertFails(uploadBytes(ref(st('s1'), 'avatars/s1/big.jpg'), bytes(EIGHT_MB), image));
+  });
+
+  it('avatars: signed-in accounts read them, signed-out visitors do not, only the owner deletes', async () => {
+    await assertSucceeds(uploadBytes(ref(st('s1'), 'avatars/s1/me.jpg'), bytes(), image));
+    await assertSucceeds(getBytes(ref(st('s2'), 'avatars/s1/me.jpg')));
+    await assertFails(getBytes(ref(st(null), 'avatars/s1/me.jpg')));
+    await assertFails(deleteObject(ref(st('s2'), 'avatars/s1/me.jpg')));
+    await assertSucceeds(deleteObject(ref(st('s1'), 'avatars/s1/me.jpg')));
+  });
+});
+
+describe('storage: listing videos', () => {
+  const video = { contentType: 'video/mp4' };
+
+  it('videos: a landlord uploads mp4, mov and webm into their own folder', async () => {
+    for (const [name, contentType] of [['a.mp4', 'video/mp4'], ['b.mov', 'video/quicktime'], ['c.webm', 'video/webm']]) {
+      await assertSucceeds(uploadBytes(ref(st('ll1'), `property_videos/ll1/${name}`), bytes(), { contentType }));
+    }
+  });
+
+  it('videos: students, other landlords and unverified emails cannot upload', async () => {
+    await assertFails(uploadBytes(ref(st('s1'), 'property_videos/s1/a.mp4'), bytes(), video));
+    await assertFails(uploadBytes(ref(st('ll2'), 'property_videos/ll1/a.mp4'), bytes(), video));
+    await assertFails(uploadBytes(ref(unverifiedSt('ll1'), 'property_videos/ll1/a.mp4'), bytes(), video));
+  });
+
+  it('videos: other content types are refused, and so is 50 MB or more', async () => {
+    await assertFails(uploadBytes(ref(st('ll1'), 'property_videos/ll1/a.mp4'), bytes(), { contentType: 'text/html' }));
+    await assertFails(uploadBytes(ref(st('ll1'), 'property_videos/ll1/a.mp4'), bytes(), image));
+    await assertFails(uploadBytes(ref(st('ll1'), 'property_videos/ll1/big.mp4'), bytes(50 * 1024 * 1024), video));
+  });
+
+  it('videos: a landlord whose block is still running cannot upload', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'rateLimits', 'll1'), {
+        blockedUntil: Timestamp.fromMillis(Date.now() + 60_000),
+        counters: {},
+      });
+    });
+    await assertFails(uploadBytes(ref(st('ll1'), 'property_videos/ll1/a.mp4'), bytes(), video));
+  });
+});

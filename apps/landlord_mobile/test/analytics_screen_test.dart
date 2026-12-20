@@ -355,6 +355,7 @@ Future<_App> _pump(
           BlocProvider<SessionCubit>.value(value: session),
           BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: a.bookings)),
           BlocProvider(create: (_) => LandlordPendingCubit(session: session, bookings: a.bookings)),
+          BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: a.bookings)),
           BlocProvider(create: (_) => LandlordPropertiesCubit(session: session, properties: a.properties)),
           BlocProvider(create: (_) => BlockedCubit(session: session, chat: chat)),
           BlocProvider(create: (_) => ConversationsCubit(session: session, chat: chat)),
@@ -568,7 +569,12 @@ void main() {
     final app = await _pump(tester);
     expect(_rows(_en.analyticsOpen), findsNWidgets(2));
 
-    await _tap(tester, find.text('Garden Rooms'));
+    // The title is on a card of the listings row and on a row of the performance card: the row opens analytics.
+    await _tap(
+        tester,
+        find.descendant(
+            of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_PerformanceRow'),
+            matching: find.text('Garden Rooms')));
 
     expect(find.byType(AnalyticsScreen), findsOneWidget);
     expect(tester.widget<AnalyticsScreen>(find.byType(AnalyticsScreen)).propertyId, 'p2');

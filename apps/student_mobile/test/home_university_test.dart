@@ -206,10 +206,13 @@ void main() {
       page: 3,
       // What was viewed at other universities still says what the student likes.
       history: app.feed.state.history,
+      // The chosen university is a filter now, and the ranking weighs how much of the filters a listing meets.
+      filters: tester.element(find.byType(RecommendationsSection)).read<SearchCubit>().state.filters,
+      filterCampus: _me.university,
     );
     expect([for (final pick in _deck(tester)) pick.rec.propertyId], [for (final r in ranked) r.propertyId]);
     expect([for (final pick in _deck(tester)) pick.rec.matchScore], [for (final r in ranked) r.matchScore]);
-    expect(find.descendant(of: frontCard, matching: find.text(_l.recReasonNearUniversity('MSA University'))),
+    expect(find.descendant(of: frontCard, matching: find.text(_l.recReasonMatchesAllFilters)),
         findsOneWidget);
     final front = _deck(tester).first.property;
     expect(find.descendant(of: frontCard, matching: find.text(distanceText(_l, front.distanceKm))), findsOneWidget);

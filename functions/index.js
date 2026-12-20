@@ -26,6 +26,7 @@ const { withoutReview } = require('./lib/review');
 const { decideBooking, decideReschedule, decideListing, bookingNames } = require('./lib/outcomes');
 const { decideAcceptance, releaseBed, releaseDeletedBed, releaseStay } = require('./lib/capacity');
 const { unfeatureIfRewritten, uninspectIfRewritten } = require('./lib/listing');
+const { markDuplicate } = require('./lib/listing-quality');
 const { endPendingBookings, hasBlocked, withholdsStatusNotice } = require('./lib/blocks');
 const { recordContact, recordMessageContact, followRename } = require('./lib/contacts');
 const {
@@ -540,6 +541,10 @@ exports.onListingCreated = limitedCreate('properties/{id}', async (event) => {
   if (outcome.result !== 'skipped' && !tooLateToNotify(event)) {
     const code = outcome.result === 'limit' ? 'listing_limit' : 'listing_published';
     await notify(db(), { uid, eventId: event.id, code, args: { property: p.title || '' } });
+  }
+  // A listing that repeats an older one is marked (lib/listing-quality.js); a failure here never undoes the listing.
+  if (outcome.result !== 'skipped' && outcome.result !== 'limit') {
+    await markDuplicate(db(), snap.ref, p).catch((e) => logger.warn('duplicate check failed', { error: String(e) }));
   }
   await markDone(db(), uid, event.id);
 });

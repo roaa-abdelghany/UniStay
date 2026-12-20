@@ -50,6 +50,9 @@ abstract final class LandlordRoutes {
   static const requests = '/requests';
   static const newProperty = '/properties/new';
   static String editProperty(String id) => '/properties/$id/edit';
+
+  /// One listing at a glance: its photos, figures and requests.
+  static String overview(String id) => '/properties/$id';
   static String student(String id) => '/students/$id';
 
   /// The figures of every listing together.

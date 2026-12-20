@@ -8,6 +8,7 @@ export 'src/logic/booking_rules.dart';
 export 'src/logic/code_entry.dart';
 export 'src/logic/daily_series.dart';
 export 'src/logic/geo.dart';
+export 'src/logic/image_url.dart';
 export 'src/logic/payment_request.dart';
 export 'src/logic/price_guide.dart';
 export 'src/logic/property_query.dart';

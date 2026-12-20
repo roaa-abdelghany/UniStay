@@ -8,6 +8,7 @@ import 'package:unistay_shared_features/unistay_shared_features.dart';
 import 'screens/analytics_screens.dart';
 import 'screens/dashboard_screens.dart';
 import 'screens/property_form_screen.dart';
+import 'screens/property_overview_screen.dart';
 import 'state/landlord_state.dart';
 
 final _rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -19,6 +20,7 @@ final _landlordReturnPaths = [
     r'^/(dashboard|properties|properties/new|requests|messages|profile|edit-profile|notifications|blocked-people'
     r'|verification|help|legal|analytics|open)$',
   ),
+  RegExp(r'^/properties/(?!new$)[^/]+$'),
   RegExp(r'^/analytics/[^/]+$'),
   RegExp(r'^/properties/[^/]+/edit$'),
   RegExp(r'^/students/[^/]+$'),
@@ -130,6 +132,11 @@ GoRouter buildLandlordRouter(SessionCubit session, {bool combined = false}) => G
           parentNavigatorKey: _rootKey,
           path: LandlordRoutes.newProperty,
           builder: (_, __) => const PropertyFormRoute(),
+        ),
+        GoRoute(
+          parentNavigatorKey: _rootKey,
+          path: '/properties/:id',
+          builder: (_, s) => PropertyOverviewScreen(propertyId: s.pathParameters['id']!),
         ),
         GoRoute(
           parentNavigatorKey: _rootKey,

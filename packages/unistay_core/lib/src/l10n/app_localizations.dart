@@ -1520,6 +1520,24 @@ abstract class AppLocalizations {
   /// **'Photos must be smaller than 8 MB.'**
   String get failurePhotoTooLarge;
 
+  /// No description provided for @failureVideoType.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose an MP4, MOV or WebM video.'**
+  String get failureVideoType;
+
+  /// No description provided for @failureVideoTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos must be smaller than 50 MB.'**
+  String get failureVideoTooLarge;
+
+  /// No description provided for @failureUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The upload failed. Please try again.'**
+  String get failureUploadFailed;
+
   /// No description provided for @failureAlreadyReviewed.
   ///
   /// In en, this message translates to:
@@ -2691,6 +2709,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fits your monthly budget'**
   String get recReasonBudget;
+
+  /// No description provided for @recReasonMatchesAllFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches all your filters'**
+  String get recReasonMatchesAllFilters;
+
+  /// No description provided for @recReasonMatchesSomeFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches {met} of {total} of your filters'**
+  String recReasonMatchesSomeFilters(int met, int total);
 
   /// No description provided for @recReasonNearUniversity.
   ///

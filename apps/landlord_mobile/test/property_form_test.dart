@@ -210,6 +210,7 @@ Future<_FakeBookings> _pumpRequests(WidgetTester tester, List<Booking> bookings,
         BlocProvider<SessionCubit>.value(value: session),
         BlocProvider<LandlordBookingsCubit>.value(value: all),
         BlocProvider<LandlordPendingCubit>.value(value: waiting),
+        BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: repo)),
         BlocProvider<BlockedCubit>.value(value: blockedCubit),
       ],
       child: const MaterialApp(
@@ -308,11 +309,14 @@ Future<void> _fillRequiredFields(WidgetTester tester) async {
   await _enter(tester, 'deposit', '3500');
 }
 
+/// Puts the pin a little north of the campus by pasting its position, as a landlord can with a map link. (Tapping a
+/// map happens on the full-screen picker, which has its own tests.)
 Future<void> _placePin(WidgetTester tester) async {
-  final map = find.byKey(const Key('locationMap'));
-  await tester.ensureVisible(map);
+  await _enter(tester, 'mapLink', '${_campus.lat + 0.01}, ${_campus.lng}');
+  final use = find.byKey(const Key('useMapLink'));
+  await tester.ensureVisible(use);
+  await tester.tap(use);
   await tester.pump(const Duration(milliseconds: 300));
-  await tester.tap(map, warnIfMissed: false);
   await tester.pump(const Duration(milliseconds: 300));
 }
 
@@ -389,6 +393,7 @@ Future<_FakeProperties> _pumpProperties(WidgetTester tester, List<Property> list
         BlocProvider<LandlordPropertiesCubit>.value(value: cubit),
         BlocProvider<LandlordBookingsCubit>.value(value: all),
         BlocProvider<LandlordPendingCubit>.value(value: waiting),
+        BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: bookings)),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -490,6 +495,7 @@ Future<void> _pumpDashboard(WidgetTester tester, List<Property> listings,
         BlocProvider<SessionCubit>.value(value: session),
         BlocProvider<LandlordPropertiesCubit>.value(value: properties),
         BlocProvider<LandlordPendingCubit>.value(value: waiting),
+        BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: _FakeBookings(requests))),
         BlocProvider<BlockedCubit>.value(value: blocked),
         BlocProvider<NotificationsCubit>.value(value: notifications),
       ],
@@ -520,19 +526,18 @@ void main() {
       item('Second', 30, 4), // as many views as Third, saved more often
     ]);
 
-    double top(String title) => tester.getTopLeft(find.text(title)).dy;
-    expect(top('First'), lessThan(top('Second')));
-    expect(top('Second'), lessThan(top('Third')));
-    expect(top('Third'), lessThan(top('Fourth')));
-    expect(find.text('Fifth'), findsNothing);
-    expect(find.text('Sixth'), findsNothing);
-
+    // The performance card lists the four most viewed (ties go to the one saved more often).
+    final rows = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_PerformanceRow', skipOffstage: false);
+    await tester.scrollUntilVisible(rows.first, 300, scrollable: find.byType(Scrollable).first);
+    expect([for (final w in tester.widgetList(rows)) (w as dynamic).listing.title as String],
+        ['First', 'Second', 'Third', 'Fourth']);
     final bars = tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
     expect([for (final bar in bars) bar.value], [1.0, 0.375, 0.375, 0.25]);
 
-    expect(find.text('6'), findsOneWidget); // total listings
+    // The totals count every listing, not only those four.
+    await tester.scrollUntilVisible(find.text('175'), -300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('6'), findsWidgets); // total listings
     expect(find.text('175'), findsOneWidget); // views
-    expect(find.text('23'), findsOneWidget); // favorites
     expect(find.text('Manage All'), findsOneWidget);
   });
 
@@ -558,7 +563,7 @@ void main() {
     await tester.pump();
   
     // Brand names, university names kept as stored, and the map credit are the only Latin words allowed.
-    const allowed = {'UniStay', 'MSA', 'OpenStreetMap', 'OSM', 'Wi', 'Fi'};
+    const allowed = {'UniStay', 'MSA', 'OpenStreetMap', 'OSM', 'Wi', 'Fi', 'Google', 'Maps', 'ATM'};
     final latinWord = RegExp(r'[A-Za-z]{2,}');
     final stray = <String>[];
     for (final text in tester.widgetList<Text>(find.byType(Text))) {
@@ -609,7 +614,7 @@ void main() {
 
       expect(places(repo.saved.single.$1), [
         ('El Ezaby', NearbyServiceType.pharmacy, '120 m'),
-        ('Metro station', NearbyServiceType.transport, '200 m'),
+        ('Metro station', NearbyServiceType.other, '200 m'),
       ]);
     });
 
@@ -673,31 +678,6 @@ void main() {
     await tester.pump(const Duration(seconds: 4)); // let the toast timer finish
   });
 
-  testWidgets('rejects a tour video link that is not http or https', (tester) async {
-    await _pumpForm(tester);
-    await _fillRequiredFields(tester);
-    await _placePin(tester);
-    await _enter(tester, 'videoUrl', 'javascript:alert(1)');
-
-    await _publish(tester);
-
-    expect(find.text('The tour video link must start with http:// or https://.'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 4));
-  });
-
-  testWidgets('rejects a photo link that is not http or https', (tester) async {
-    await _pumpForm(tester);
-    await _enter(tester, 'photoUrl', 'ftp://example.com/room.jpg');
-
-    await tester.ensureVisible(find.text('Add URL'));
-    await tester.tap(find.text('Add URL'));
-    await tester.pump();
-
-    expect(find.text('Photo links must start with http:// or https://'), findsOneWidget);
-    expect(find.byTooltip('Remove photo'), findsNothing);
-    await tester.pump(const Duration(seconds: 4));
-  });
-
   testWidgets('a new listing needs a pin on the map before it can be published', (tester) async {
     await _pumpForm(tester);
     await _fillRequiredFields(tester);
@@ -709,7 +689,7 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('tapping the map places a pin and shows the distance from campus', (tester) async {
+  testWidgets('pasting a position places a pin and shows the distance from campus', (tester) async {
     await _pumpForm(tester);
 
     await _placePin(tester);

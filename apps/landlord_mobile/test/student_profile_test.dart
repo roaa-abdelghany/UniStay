@@ -201,6 +201,7 @@ Future<({GoRouter router, _Users users})> _pump(
           BlocProvider<SessionCubit>.value(value: session),
           BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: requests)),
           BlocProvider(create: (_) => LandlordPendingCubit(session: session, bookings: requests)),
+          BlocProvider(create: (_) => LandlordBookingsCubit(session: session, bookings: requests)),
           BlocProvider(create: (_) => LandlordPropertiesCubit(session: session, properties: properties)),
           BlocProvider(create: (_) => BlockedCubit(session: session, chat: chat)),
           BlocProvider(create: (_) => ConversationsCubit(session: session, chat: chat)),

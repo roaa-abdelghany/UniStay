@@ -1,16 +1,42 @@
 /// Static catalogs used by forms, filters and seed data.
 library;
 
+part 'universities_data.dart';
+
 abstract final class Catalog {
   static const String allUniversities = 'All Universities';
 
-  static const List<String> universities = [
+  /// "All" first, then every university and institute the apps offer (see `universities_data.dart`).
+  static final List<String> universities = List.unmodifiable([
     allUniversities,
-    'Cairo University, Giza',
-    '6th of October University',
-    'MSA University, October',
-    'Ain Shams University',
-  ];
+    for (final u in _egyptUniversities) u.name,
+  ]);
+
+  /// The kinds a university has, in the order the picker lists them.
+  static const List<String> universityKinds = ['public', 'private', 'national', 'institute'];
+
+  /// The kind of [university] (one of [universityKinds]), or null for a name that is not listed.
+  static String? kindOf(String university) => _kinds[university];
+  static final Map<String, String> _kinds = {for (final u in _egyptUniversities) u.name: u.kind};
+
+  /// The Arabic name of [university], or null for a name that is not listed.
+  static String? arabicNameOf(String university) => _arabicNames[university];
+  static final Map<String, String> _arabicNames = {for (final u in _egyptUniversities) u.name: u.ar};
+
+  /// Facilities a landlord can add beyond [amenities], with their Arabic names. They are stored by their English
+  /// name, like the others.
+  static const Map<String, String> extraAmenityArabic = {
+    'Elevator': 'مصعد',
+    'Balcony': 'بلكونة',
+    'Kitchen': 'مطبخ',
+    'Fridge': 'ثلاجة',
+    'Water Heater': 'سخان مياه',
+    'Heating': 'تدفئة',
+    'TV': 'تلفزيون',
+    'Cleaning': 'تنظيف',
+    'Study Room': 'غرفة مذاكرة',
+    'CCTV': 'كاميرات مراقبة',
+  };
 
   /// Universities a user can actually pick (excludes the "All" option).
   static List<String> get selectableUniversities =>
@@ -23,12 +49,9 @@ abstract final class Catalog {
   /// Coordinates are approximate and student mail domains are assumed from the universities'
   /// websites; the owner should confirm them. The security rules repeat the same domains, so
   /// change both together.
-  static const List<({String name, double lat, double lng, String emailDomain})> universityInfo = [
-    (name: 'Cairo University, Giza', lat: 30.0277, lng: 31.2101, emailDomain: 'cu.edu.eg'),
-    (name: '6th of October University', lat: 29.9770, lng: 30.9480, emailDomain: 'o6u.edu.eg'),
-    (name: 'MSA University, October', lat: 29.9567, lng: 30.9582, emailDomain: 'msa.edu.eg'),
-    (name: 'Ain Shams University', lat: 30.0770, lng: 31.2850, emailDomain: 'asu.edu.eg'),
-  ];
+  static final List<({String name, double lat, double lng, String emailDomain})> universityInfo = List.unmodifiable([
+    for (final u in _egyptUniversities) (name: u.name, lat: u.lat, lng: u.lng, emailDomain: u.emailDomain),
+  ]);
 
   /// Campus coordinates of [university], or `null` for an unknown name.
   static ({double lat, double lng})? locationOf(String university) {
@@ -41,7 +64,10 @@ abstract final class Catalog {
   /// Same shape as the rules' `isUniversityEmail()`: the domain must equal a listed domain or be a
   /// subdomain of one (`evilcu.edu.eg` is not `cu.edu.eg`).
   static final RegExp _universityEmail = RegExp(
-    '^.*@([a-z0-9-]+[.])*(${universityInfo.map((u) => u.emailDomain.replaceAll('.', r'\.')).join('|')})\$',
+    '^.*@([a-z0-9-]+[.])*(${{
+      for (final u in universityInfo)
+        if (u.emailDomain.isNotEmpty) u.emailDomain.replaceAll('.', r'\.'),
+    }.join('|')})\$',
   );
 
   /// True when [email] is a student address of a listed university (case-insensitive).
