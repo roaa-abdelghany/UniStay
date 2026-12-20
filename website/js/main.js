@@ -125,6 +125,7 @@
     return function () {
       var p = rm ? 1 : progress(sec);
       board.style.setProperty('--p', ease(clamp(p * 2.4, 0, 1)).toFixed(3));
+      $('#bridge').classList.toggle('show', p > .8);
       if (left > 0) { var s = host.querySelector('.char'); if (s && s.dataset.mood !== 'o') host.querySelector('.char').dataset.mood = p > .2 ? 'dizzy' : 'smile'; }
     };
   }
@@ -159,6 +160,7 @@
       ch.style.setProperty('--lean', (dr * (Math.abs(dx) > .04 ? 7 : 0)) + 'deg');
       var idx = -1; fr.forEach(function (f, i) { if (pp >= f - .015) idx = i; });
       stops.forEach(function (s, i) { s.classList.toggle('on', i <= idx); });
+      $('#payoff').classList.toggle('show', pp >= .97);
       steps.forEach(function (s, i) { s.classList.toggle('on', i === idx || (rm && true)); });
       if (idx !== last || force) {
         last = idx;
@@ -301,15 +303,30 @@
     new IntersectionObserver(function (es) { if (es[0].isIntersecting) $$('[data-char]', c).forEach(function (h, i) { setTimeout(function () { Characters.play(h, 'wave', 2200); }, i * 250); }); }, { threshold: .6 }).observe(c);
   }
 
+  /* ---------- chapter rail: tells people where they are in the story ---------- */
+  function railInit() {
+    var rail = $('#rail'), n = $('#railN'), tt = $('#railT'), bar = $('#railBar');
+    var ids = ['#top', '#hunt', '#path', '#landlord', '#join'], secs = ids.map(function (i) { return $(i); }), cur = -1;
+    function upd() {
+      var idx = 0; secs.forEach(function (e, i) { if (e.getBoundingClientRect().top <= innerHeight * .45) idx = i; });
+      var max = document.documentElement.scrollHeight - innerHeight;
+      bar.style.transform = 'scaleX(' + (max > 0 ? clamp(scrollY / max, 0, 1) : 0).toFixed(3) + ')';
+      rail.classList.toggle('show', scrollY > innerHeight * .35);
+      if (idx !== cur) { cur = idx; n.textContent = (isRtl() ? '٠١٢٣٤٥٦٧٨٩'.charAt(idx + 1) + ' / ٥' : (idx + 1) + ' / 5'); tt.textContent = t('rail' + idx); }
+    }
+    document.addEventListener('langchange', function () { cur = -1; upd(); });
+    return upd;
+  }
+
   /* ---------- boot ---------- */
   function boot() {
     $$('[data-skyline]').forEach(function (el) { el.innerHTML = skyline(el.dataset.skyline); });
     scenery(); Characters.mount();
     initLang();
     hero();
-    var updChaos = chaos(), updPath = pathChapter(); landlord(); wishlist(); crowd();
+    var updChaos = chaos(), updPath = pathChapter(), updRail = railInit(); landlord(); wishlist(); crowd();
     var tick = 0;
-    function frame() { tick = 0; updChaos(); updPath(); }
+    function frame() { tick = 0; updChaos(); updPath(); updRail(); }
     addEventListener('scroll', function () { if (!tick) tick = requestAnimationFrame(frame); }, { passive: true });
     addEventListener('resize', function () { if (!tick) tick = requestAnimationFrame(frame); });
     frame();

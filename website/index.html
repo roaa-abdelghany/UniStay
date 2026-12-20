@@ -13,9 +13,9 @@
 <meta name="twitter:card" content="summary">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<script src="js/lang-boot.js?v=15"></script>
-<link rel="stylesheet" href="css/style.css?v=15">
-<link rel="stylesheet" href="css/characters.css?v=15">
+<script src="js/lang-boot.js?v=16"></script>
+<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/characters.css?v=16">
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
@@ -28,6 +28,8 @@
   </nav>
 </header>
 
+<div class="rail" id="rail" aria-hidden="true"><b id="railN"></b><span id="railT"></span><i><u id="railBar"></u></i></div>
+
 <main id="main">
 
 <!-- 1. ARRIVAL -->
@@ -35,7 +37,7 @@
   <div class="hero-copy">
     <p class="kicker" data-i18n="hero_kicker">Student housing in Egypt</p>
     <h1 data-i18n="hero_h1">A room near your university. <em>Without the chase.</em></h1>
-    <p class="lead" data-i18n="hero_lead">UniStay is where students find a place near campus and landlords find the right student. Ask for a visit, chat, move in.</p>
+    <p class="lead" data-i18n="hero_lead">Find a safe room near campus, fast. Ask for a visit, chat with the landlord, move in. Landlords meet the right student.</p>
     <div class="cta-row">
       <a class="btn" href="#join" data-i18n="cta_join">Join the wishlist</a>
       <a class="btn btn-ghost" href="#download" data-i18n="cta_apk">Get the APK</a>
@@ -64,6 +66,7 @@
       <h2 data-i18n="c1_h2">Every tab open. Every chat unread.</h2>
       <p data-i18n="c1_p">Facebook groups. Voice notes. A broker who “knows a guy”. The price changes between the first message and the visit.</p>
       <p class="hint" id="chaosHint" data-i18n="c1_hint" aria-live="polite">Tap a note to throw it away.</p>
+      <p class="bridge" id="bridge" data-i18n="bridge">There has to be a better way.</p>
     </div>
     <div class="board" id="board">
       <div class="board-char" data-char="student" data-mood="dizzy" id="chaosChar"></div>
@@ -88,11 +91,11 @@
       <h2 data-i18n="c2_h2">It becomes a path.</h2>
       <p data-i18n="c2_p">Search by your university, see the rent in EGP, and walk five steps that all live in one place.</p>
       <ol class="steps" id="steps">
-        <li style="--n:1"><b data-i18n="s1_t">Search near campus</b><span data-i18n="s1_d">Pick your university. Rooms close to it come first.</span></li>
+        <li style="--n:1"><b data-i18n="s1_t">Search near campus</b><span data-i18n="s1_d">Pick your university. Rooms close to it come first, landlords can be verified.</span></li>
         <li style="--n:2"><b data-i18n="s2_t">Ask for a visit</b><span data-i18n="s2_d">Choose a time. The landlord agrees or suggests another.</span></li>
         <li style="--n:3"><b data-i18n="s3_t">Chat in the app</b><span data-i18n="s3_d">Questions and answers stay with the listing.</span></li>
         <li style="--n:4"><b data-i18n="s4_t">Request your move-in</b><span data-i18n="s4_d">Send it once you are sure.</span></li>
-        <li style="--n:5"><b data-i18n="s5_t">Leave a review</b><span data-i18n="s5_d">So the next student knows.</span></li>
+        <li style="--n:5"><b data-i18n="s5_t">Leave a review</b><span data-i18n="s5_d">Only after an accepted visit or stay, so it comes from a real student.</span></li>
       </ol>
     </div>
     <div class="map" id="map">
@@ -107,6 +110,7 @@
         <div class="walker map-walker" id="mapWalker"><div class="char-btn" data-char="student" data-mood="smile"></div></div>
       </div>
       <div class="map-bubble" id="mapBubble" role="status" aria-live="polite"></div>
+      <p class="payoff" id="payoff" data-i18n="payoff">Near campus. Visited. Reviewed. Yours.</p>
     </div>
   </div>
 </section>
@@ -247,8 +251,8 @@
   </div>
 </footer>
 
-<script src="js/characters.js?v=15"></script>
-<script src="js/i18n.js?v=15"></script>
-<script src="js/main.js?v=15"></script>
+<script src="js/characters.js?v=16"></script>
+<script src="js/i18n.js?v=16"></script>
+<script src="js/main.js?v=16"></script>
 </body>
 </html>

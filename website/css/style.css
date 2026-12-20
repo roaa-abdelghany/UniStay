@@ -357,3 +357,24 @@ html { scroll-padding-top: 4.6rem; }
   .board { height: min(54svh, 400px); }
   .hero-copy { padding-top: 4.4rem; } .hero h1 { font-size: 2rem; }
 }
+
+/* story orientation */
+.chap.chaos { height: 210vh; }
+.chap.path { height: 290vh; }
+.rail { position: fixed; z-index: 40; inset-inline-start: 50%; bottom: 14px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; background: var(--navy); color: #fff; border-radius: 999px; padding: .35rem .9rem .5rem; font-size: .8rem; display: flex; align-items: center; gap: .6rem; transition: opacity .3s, transform .3s; box-shadow: 0 4px 0 rgba(0,0,0,.2); overflow: hidden; }
+[dir="rtl"] .rail { inset-inline-start: auto; left: 50%; }
+.rail.show { opacity: 1; transform: translate(-50%, 0); }
+.rail b { color: var(--amber); }
+.rail span { font-weight: 700; }
+.rail i { position: absolute; inset: auto 0 0 0; height: 3px; background: rgba(255,255,255,.2); }
+.rail u { display: block; height: 100%; background: var(--amber); transform-origin: left; transform: scaleX(0); text-decoration: none; }
+[dir="rtl"] .rail u { transform-origin: right; }
+.bridge { font-weight: 800; font-size: 1.15rem; color: var(--navy); opacity: 0; transform: translateY(8px); transition: opacity .5s, transform .5s; }
+.bridge.show { opacity: 1; transform: none; }
+.bridge::after { content: " ↓"; }
+.payoff { margin: .9rem 0 0; font-weight: 800; font-size: clamp(1rem, 2.2vw, 1.35rem); color: var(--navy); text-align: center; opacity: 0; transform: translateY(8px); transition: opacity .5s, transform .5s; }
+.payoff.show { opacity: 1; transform: none; }
+.payoff::before { content: ""; display: inline-block; width: .7em; height: .7em; background: var(--emerald); border-radius: 50%; margin-inline-end: .5rem; }
+html.rm .bridge, html.rm .payoff, .rm .rail { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .bridge, .payoff { opacity: 1; transform: none; } .rail { transition: none; } }
+@media (max-width: 820px) { .rail { bottom: 8px; font-size: .75rem; } .payoff { font-size: .95rem; margin-top: .5rem; } }
