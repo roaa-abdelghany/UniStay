@@ -15,7 +15,7 @@ const token = (sub: string) => `Bearer ${signToken({ sub }, SECRET, 3600, NOW)}`
 beforeEach(async () => {
   w = await makeWorld();
   const mod = await Test.createTestingModule({
-    imports: [buildModule({ identity: w.identity, listings: w.listingStore, db: w.db, notifier: { tell: async (n) => void w.notices.push(n) }, store: w.store, now: () => w.clock.now, providers: w.providers, secret: SECRET })],
+    imports: [buildModule({ identity: w.identity, listings: w.listingStore, market: w.marketStore, db: w.db, notifier: { tell: async (n) => void w.notices.push(n) }, store: w.store, now: () => w.clock.now, providers: w.providers, secret: SECRET })],
   }).compile();
   app = mod.createNestApplication();
   await app.init();
@@ -142,5 +142,29 @@ describe('sign-in and listings over HTTP', () => {
     await http.delete(`/v1/listings/${made.body.id}`).set('Authorization', S).expect(403);
     await http.delete(`/v1/listings/${made.body.id}`).set('Authorization', L).expect(200);
     await http.get(`/v1/listings/${made.body.id}`).expect(404);
+  });
+});
+
+describe('bookings, reviews and favourites over HTTP', () => {
+  it('a student asks to visit, the landlord accepts, and favourites work', async () => {
+    const http = request(app.getHttpServer());
+    const reg = async (email: string, role: string) => (await http.post('/v1/auth/register').send({ email, password: 'a-long-enough-pass', name: 'Some Person', role }).expect(201)).body.accessToken;
+    const L = `Bearer ${await reg('newlandlord@example.test', 'landlord')}`;
+    const S = `Bearer ${await reg('newstudent@example.test', 'student')}`;
+    const place = (await http.post('/v1/listings').set('Authorization', L).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed' }).expect(201)).body.id;
+    const ask = { propertyId: place, kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM' };
+    await http.post('/v1/bookings').send(ask).expect(401);
+    await http.post('/v1/bookings').set('Authorization', L).send(ask).expect(403);
+    await http.post('/v1/bookings').set('Authorization', S).send({ ...ask, date: '2020-01-01' }).expect(400);
+    const made = await http.post('/v1/bookings').set('Authorization', S).send(ask).expect(201);
+    await http.post('/v1/bookings').set('Authorization', S).send(ask).expect(409);
+    await http.patch(`/v1/bookings/${made.body.id}`).set('Authorization', S).send({ status: 'Accepted' }).expect(403);
+    await http.patch(`/v1/bookings/${made.body.id}`).set('Authorization', L).send({ status: 'Accepted' }).expect(200);
+    expect((await http.get('/v1/bookings').set('Authorization', L).expect(200)).body[0]).toMatchObject({ status: 'Accepted', studentName: 'Some Person' });
+    await http.put(`/v1/favourites/${place}`).set('Authorization', S).expect(200);
+    expect((await http.get('/v1/favourites').set('Authorization', S).expect(200)).body.length).toBe(1);
+    await http.delete(`/v1/favourites/${place}`).set('Authorization', S).expect(200);
+    await http.post(`/v1/listings/${place}/reviews`).set('Authorization', S).send({ rating: 5, comment: 'x', categories: {} }).expect(400);
+    expect((await http.get(`/v1/listings/${place}/reviews`).set('Authorization', S).expect(200)).body).toEqual([]);
   });
 });

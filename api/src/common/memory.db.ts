@@ -8,6 +8,12 @@ export class MemoryDb {
   readonly refresh = new Map<string, RefreshRecord>();
   readonly listings = new Map<string, Doc>();
   seq = 0;
+  /** Units of work of every memory store run one after another through this, like row locks do in PostgreSQL. */
+  queue: Promise<unknown> = Promise.resolve();
+  readonly bookings = new Map<string, Record<string, any>>();
+  readonly stays = new Map<string, Record<string, any>>();
+  readonly reviews = new Map<string, Record<string, any>>();
+  readonly favourites = new Map<string, Record<string, any>>();
 }
 
 export const clone = <T>(v: T): T => (v === null || v === undefined ? v : structuredClone(v));

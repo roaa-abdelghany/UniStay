@@ -2,6 +2,8 @@ import { MemoryBillingStore } from '../src/billing/memory.store';
 import { MemoryDb } from '../src/common/memory.db';
 import { MemoryIdentityStore, MemoryLimiter } from '../src/identity/memory.identity';
 import { AuthService } from '../src/identity/auth.service';
+import { MarketService } from '../src/market/market.service';
+import { MemoryMarketStore } from '../src/market/memory.market';
 import { ListingsService } from '../src/listings/listings.service';
 import { MemoryListingStore } from '../src/listings/memory.listings';
 import { BillingService } from '../src/billing/billing.service';
@@ -38,18 +40,22 @@ export async function makeWorld({ withGateway = true, saveCatalog = true } = {})
   const gateway = withGateway ? await startFakePaymob() : null;
   let provider: any = gateway ? createPaymob({ config: { ...CONFIG, baseUrl: gateway.baseUrl } }) : null;
   const providers = { get: (name: string) => (name === 'paymob' ? provider : null) };
-  const service = new BillingService(store, { tell: async (n) => void notices.push(n) }, () => clock.now, providers, identity);
+  const notifier = { tell: async (n: any) => void notices.push(n) };
+  const service = new BillingService(store, notifier, () => clock.now, providers, identity);
   store.admins.add('admin');
+  store.users.set('admin', { id: 'admin', role: 'admin', name: 'Admin', email: 'admin@example.test', phone: '', suspended: false });
   for (const id of ['owner', 'other']) store.users.set(id, { id, role: 'landlord', name: 'Omar Hassan', email: `${id}@example.test`, phone: '0100', suspended: false });
-  store.users.set('student', { id: 'student', role: 'student', name: 's', email: 's@example.test', phone: '', suspended: false });
+  for (const id of ['student', 'student2']) store.users.set(id, { id, role: 'student', name: id === 'student' ? 'Sara Ali' : 'Mona Adel', email: `${id}@example.test`, phone: '', suspended: false });
   store.listings.set('p1', flat('owner'));
   store.listings.set('p2', flat('other'));
   if (saveCatalog) await service.setCatalog('admin', CATALOG);
   const listingStore = new MemoryListingStore(db);
   const listings = new ListingsService(listingStore, identity, () => clock.now, service);
   const auth = new AuthService(identity, new MemoryLimiter(), () => clock.now, 'x'.repeat(40));
+  const marketStore = new MemoryMarketStore(db);
+  const market = new MarketService(marketStore, listingStore, identity, () => clock.now, notifier);
   return {
-    listings, listingStore, auth, db, store, identity, service, clock, notices, gateway, providers,
+    market, marketStore, listings, listingStore, auth, db, store, identity, service, clock, notices, gateway, providers,
     setProvider: (p: any) => { provider = p; },
     close: async () => { await gateway?.close(); },
     send: (over: Doc, secret?: string) => {
