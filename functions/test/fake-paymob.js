@@ -37,7 +37,7 @@ async function startFakePaymob({ failOn } = {}) {
   return {
     baseUrl: `http://127.0.0.1:${server.address().port}`,
     calls,
-    close: () => new Promise((r) => server.close(r)),
+    close: () => new Promise((r) => { server.close(r); server.closeAllConnections(); }),
   };
 }
 
