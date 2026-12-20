@@ -44,6 +44,10 @@ export class MemoryMarketStore implements MarketStore {
   }
 
   async booking(id: string) { return this.withId(this.db.bookings, id); }
+  async hasAccess(studentId: string, propertyId: string) {
+    return this.db.stays.has(`${propertyId}__${studentId}`)
+      || [...this.db.bookings.values()].some((b) => b.studentId === studentId && b.propertyId === propertyId && b.status === 'Accepted');
+  }
   async bookingCounts() {
     const out: Record<string, number> = {};
     for (const b of this.db.bookings.values()) out[b.status] = (out[b.status] ?? 0) + 1;

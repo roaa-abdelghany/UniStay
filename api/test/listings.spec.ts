@@ -12,7 +12,7 @@ const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: HttpsError) => e.co
 
 const good = {
   title: 'Sunny room near campus', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza',
-  monthlyRent: 3000, type: 'Private Room', gender: 'Mixed', landlordPhone: '+20 100 000 0000',
+  monthlyRent: 3000, type: 'Private Room', gender: 'Any', landlordPhone: '+20 100 000 0000',
   photos: ['https://img.example.test/a.jpg'], amenities: ['WiFi'],
 };
 
@@ -30,9 +30,14 @@ describe('what an owner may send', () => {
     [{ monthlyRent: -1 }], [{ monthlyRent: 1.5 }], [{ monthlyRent: 2_000_000 }], [{ type: 'Castle' }], [{ gender: 'x' }],
     [{ title: 'ab' }], [{ photos: ['http://insecure.test/a.jpg'] }], [{ photos: ['javascript:alert(1)'] }],
     [{ photos: Array(31).fill('https://a.test/x.jpg') }], [{ landlordPhone: 'call me' }], [{ lat: 100 }], [{ distanceKm: -2 }],
-    [{ amenities: 'WiFi' }], [{ rooms: 99 }],
+    [{ amenities: 'WiFi' }], [{ rooms: 99 }], [{ nearbyServices: ['Metro'] }], [{ nearbyServices: [{ name: 'x', type: 'metro' }] }],
   ])('refuses %j', (bad) => {
     expect(() => validateListing({ ...good, ...bad }, { partial: false })).toThrow(HttpsError);
+  });
+
+  it('nearby services take the apps\' shape', () => {
+    const v = validateListing({ ...good, nearbyServices: [{ name: ' Metro ', type: 'metro', distance: ' 5 min ', extra: 1 }] }, { partial: false });
+    expect(v.nearbyServices).toEqual([{ name: 'Metro', type: 'metro', distance: '5 min' }]);
   });
 
   it('an edit takes any subset, but not nothing', () => {
@@ -94,21 +99,39 @@ describe('who sees what', () => {
 });
 
 describe('searching', () => {
-  const L = (id: string, over: any = {}) => ({ id, title: `Room ${id}`, area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed', furnished: false, createdAt: 100, ...over });
+  const L = (id: string, over: any = {}) => ({ id, title: `Room ${id}`, area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any', furnished: false, createdAt: 100, ...over });
 
-  it('filters by university, type, gender (mixed fits everyone), furnishing, rent and words', () => {
+  it('filters by university, type, gender (Any fits everyone), furnishing, rent and words', () => {
     const all = [
-      L('a'), L('b', { university: 'Ain Shams University', monthlyRent: 2000 }), L('c', { gender: 'Female', furnished: true, type: 'Studio' }),
+      L('a'), L('b', { university: 'Ain Shams University', monthlyRent: 2000 }), L('c', { gender: 'Female', furnished: true, type: 'Apartment' }),
       L('d', { gender: 'Male' }), L('e', { title: 'Garden flat', area: 'Maadi', monthlyRent: 5000 }),
     ];
     const ids = (f: any) => searchListings(all, { sort: 'newest', ...f }).items.map((x) => x.id).sort();
     expect(ids({ university: 'Ain Shams University' })).toEqual(['b']);
-    expect(ids({ type: 'Studio' })).toEqual(['c']);
+    expect(ids({ type: 'Apartment' })).toEqual(['c']);
     expect(ids({ gender: 'Female' })).toEqual(['a', 'b', 'c', 'e']);
     expect(ids({ furnished: true })).toEqual(['c']);
     expect(ids({ minRent: 2500, maxRent: 3500 })).toEqual(['a', 'c', 'd']);
     expect(ids({ q: 'garden' })).toEqual(['e']);
     expect(ids({ q: 'MAADI' })).toEqual(['e']);
+  });
+
+  it('filters by rooms, distance, amenities and featured; sorts by distance and rating', () => {
+    const all = [
+      L('a', { rooms: 1, distanceKm: 2, amenities: ['WiFi'], rating: 3, reviewCount: 1 }),
+      L('b', { rooms: 3, distanceKm: 0.5, amenities: ['WiFi', 'AC'], featured: true, rating: 4.5, reviewCount: 9 }),
+      L('c', { rooms: 2, amenities: [], rating: 4.5, reviewCount: 2 }),
+    ];
+    const ids = (f: any) => searchListings(all, f).items.map((x) => x.id);
+    expect(ids({ minRooms: 2, sort: 'newest' }).sort()).toEqual(['b', 'c']);
+    expect(ids({ maxDistance: 1 })).toEqual(['b']);
+    expect(ids({ maxDistance: 5 }).sort()).toEqual(['a', 'b']);
+    expect(ids({ amenities: ['WiFi', 'AC'] })).toEqual(['b']);
+    expect(ids({ amenities: ['WiFi'], sort: 'newest' }).sort()).toEqual(['a', 'b']);
+    expect(ids({ featured: true })).toEqual(['b']);
+    expect(ids({ featured: false, sort: 'newest' }).sort()).toEqual(['a', 'c']);
+    expect(ids({ sort: 'distance' })).toEqual(['b', 'a', 'c']);
+    expect(ids({ sort: 'rating' })).toEqual(['b', 'c', 'a']);
   });
 
   it('sorts by price and newest, and pages', () => {
@@ -146,5 +169,33 @@ describe('searching', () => {
     expect(r.total).toBe(0);
     const all = await w.listings.search({});
     expect(all.items.map((x: any) => x.landlordPhone)).toEqual([undefined]);
+  });
+});
+
+describe('the owner\'s phone number and views', () => {
+  it('shared with the owner, staff and a student whose visit was accepted; refused to others', async () => {
+    const { id } = await w.listings.create('owner', good);
+    expect(await w.listings.contact('owner', id)).toEqual({ phone: good.landlordPhone });
+    expect((await w.listings.contact('admin', id)).phone).toBe(good.landlordPhone);
+    expect(await code(w.listings.contact('student', id))).toBe('permission-denied');
+    expect(await code(w.listings.contact(undefined, id))).toBe('unauthenticated');
+    expect(await code(w.listings.contact('owner', 'missing'))).toBe('not-found');
+    const { id: b } = await w.market.request('student', { propertyId: id, kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM' });
+    expect(await code(w.listings.contact('student', id))).toBe('permission-denied');
+    await w.market.change('owner', b, { status: 'Accepted' });
+    expect((await w.listings.contact('student', id)).phone).toBe(good.landlordPhone);
+    expect(await code(w.listings.contact('student2', id))).toBe('permission-denied');
+  });
+
+  it('counts a view once per person, never the owner, nothing for hidden listings', async () => {
+    const { id } = await w.listings.create('owner', good);
+    expect(await w.listings.view('student', id)).toEqual({ counted: true });
+    expect(await w.listings.view('student', id)).toEqual({ counted: false });
+    expect(await w.listings.view('student2', id)).toEqual({ counted: true });
+    expect(await w.listings.view('owner', id)).toEqual({ counted: false });
+    expect((await w.listingStore.get(id))!.views).toBe(2);
+    await w.listingStore.update(id, { hidden: true });
+    expect(await w.listings.view('admin', id)).toEqual({ counted: false });
+    expect(await code(w.listings.view(undefined, id))).toBe('unauthenticated');
   });
 });

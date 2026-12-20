@@ -27,6 +27,8 @@ export interface MarketStore {
   /** `lockKey` names what the work touches (a booking, a listing); work on the same key never overlaps. */
   tx<T>(lockKey: string, fn: (tx: MarketTx) => Promise<T>): Promise<T>;
   booking(id: string): Promise<Doc | null>;
+  /** Has the student an accepted request (a visit or a move-in) at the listing, or a stay there? */
+  hasAccess(studentId: string, propertyId: string): Promise<boolean>;
   /** Counts of requests by status. */
   bookingCounts(): Promise<Record<string, number>>;
   /** Saves a report under its id (`propertyId__reporterId`); false when that reporter already reported it. */

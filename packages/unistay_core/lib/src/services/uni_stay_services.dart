@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
+import '../api/api_client.dart';
+import '../api/api_config.dart';
+import '../api/api_property_repository.dart';
 import '../firebase/firebase_auth_repository.dart';
 import '../firebase/firebase_billing_repository.dart';
 import '../firebase/firestore_repositories.dart';
@@ -53,14 +57,24 @@ class UniStayServices {
         emailCodeWait = emailCodeWait ?? ResendCooldown();
 
   /// Production wiring backed by Firebase. Call after `Firebase.initializeApp`.
-  factory UniStayServices.firebase() {
+  ///
+  /// [api] says which areas the UniStay API serves instead (default: the build's `--dart-define`s, which
+  /// are off unless set). Sign-in always stays with Firebase: the API accepts its token.
+  factory UniStayServices.firebase({ApiConfig? api}) {
+    final apiConfig = api ?? ApiConfig.fromEnvironment();
+    final apiClient = apiConfig.baseUrl.isEmpty
+        ? null
+        : ApiClient(baseUrl: apiConfig.baseUrl, token: () async => FirebaseAuth.instance.currentUser?.getIdToken());
+    final firestoreProperties = FirestorePropertyRepository();
     final devices = FirestoreDeviceRepository();
     return UniStayServices(
       // The code screen sends the email after sign up, the link included when there are no codes.
       auth: FirebaseAuthRepository(linkOnSignUp: false),
       emailCodes: FunctionsEmailCodeRepository(),
       users: FirestoreUserRepository(),
-      properties: FirestorePropertyRepository(),
+      properties: apiClient != null && apiConfig.uses(ApiConfig.listings)
+          ? ApiPropertyRepository(apiClient, firestoreProperties)
+          : firestoreProperties,
       reviews: FirestoreReviewRepository(),
       bookings: FirestoreBookingRepository(),
       chat: FirestoreChatRepository(),

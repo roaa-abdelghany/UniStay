@@ -6,7 +6,7 @@ type World = Awaited<ReturnType<typeof makeWorld>>;
 let w: World;
 let pid: string;
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: HttpsError) => e.code);
-const place = { title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Mixed', photos: ['https://img.example.test/a.jpg'] };
+const place = { title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any', photos: ['https://img.example.test/a.jpg'] };
 const visit = (over: any = {}) => ({ propertyId: pid, kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM', ...over });
 const move = (over: any = {}) => ({ propertyId: pid, kind: 'booking', date: '2026-12-25', timeSlot: 'Move-in', durationMonths: 6, ...over });
 const stars = { security: 5, cleanliness: 4, electricity: 4, water: 5, landlord: 5, value: 4 };

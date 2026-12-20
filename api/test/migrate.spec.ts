@@ -8,7 +8,7 @@ const source = (users: [string, any][], listings: [string, any][], admins: strin
 
 const oldListing = {
   title: 'Old flat', landlordId: 'l1', landlordName: 'Omar', address: 'x', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 2500.7,
-  type: 'Studio', gender: 'Mixed', availability: 'Few spaces left', availableBeds: 1, photos: ['https://a.test/1.jpg', 5, null], amenities: ['WiFi', 3],
+  type: 'Studio', gender: 'Any', availability: 'Few spaces left', availableBeds: 1, photos: ['https://a.test/1.jpg', 5, null], amenities: ['WiFi', 3],
   featured: 'yes', createdAt: 1700000000000, legacyField: 1, anotherOne: 2, landlordPhone: '+20 100 000 0000',
 };
 
@@ -26,11 +26,11 @@ describe('converting Firestore documents', () => {
     const c = convertListing('p1', oldListing) as any;
     expect(c.dropped.sort()).toEqual(['anotherOne', 'legacyField']);
     expect(c.listing).toMatchObject({
-      landlordId: 'l1', title: 'Old flat', monthlyRent: 2500, availability: 'Limited', photos: ['https://a.test/1.jpg'], amenities: ['WiFi'],
+      landlordId: 'l1', title: 'Old flat', monthlyRent: 2500, availability: 'Few spaces left', photos: ['https://a.test/1.jpg'], amenities: ['WiFi'],
       featured: false, hidden: false, paused: false, createdAt: 1700000000000, landlordPhone: '+20 100 000 0000',
     });
     expect(c.listing.legacyField).toBeUndefined();
-    expect((convertListing('p', { ...oldListing, availability: 'Fully Booked' }) as any).listing.availability).toBe('Full');
+    expect((convertListing('p', { ...oldListing, availability: 'Fully Booked' }) as any).listing.availability).toBe('Fully Booked');
     expect((convertListing('p', { ...oldListing, availability: 'Weird' }) as any).listing.availability).toBeUndefined();
     expect((convertListing('p', { ...oldListing, createdAt: undefined }) as any).listing.createdAt).toBe(0);
     expect((convertListing('p', { ...oldListing, hidden: true, paused: true, pausedReason: 'slots' }) as any).listing).toMatchObject({ hidden: true, paused: true, pausedReason: 'slots' });

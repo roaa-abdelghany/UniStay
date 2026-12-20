@@ -220,4 +220,21 @@ describe.each(kits)('accounts and listings storage: %s', (_n, make) => {
     expect((await k.market.reports(undefined, 10))[0]).toMatchObject({ status: 'resolved', resolvedBy: 'a' });
     expect(await k.market.bookingCounts()).toEqual({});
   });
+
+  it('views count once per person; access follows accepted requests and stays', async () => {
+    const l = await k.listings.create({ landlordId: 'l1', title: 'A', monthlyRent: 1, createdAt: 1 });
+    expect(await k.listings.addView(l, 's1')).toBe(true);
+    expect(await k.listings.addView(l, 's1')).toBe(false);
+    expect(await k.listings.addView(l, 's2')).toBe(true);
+    expect(await k.listings.addView('missing', 's1')).toBe(false);
+    expect((await k.listings.get(l))!.views).toBe(2);
+    expect(await k.market.hasAccess('s1', l)).toBe(false);
+    const b = await k.market.tx('t', (t) => t.insertBooking({ studentId: 's1', landlordId: 'l1', propertyId: l, status: 'Pending', kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM', createdAt: 1 }));
+    expect(await k.market.hasAccess('s1', l)).toBe(false);
+    await k.market.tx('t', (t) => t.patchBooking(b, { status: 'Accepted' }));
+    expect(await k.market.hasAccess('s1', l)).toBe(true);
+    await k.market.tx('t', async (t) => { await t.putStay(`${l}__s2`, { studentId: 's2', fromDay: 20261225 }); });
+    expect(await k.market.hasAccess('s2', l)).toBe(true);
+    expect(await k.market.hasAccess('s3', l)).toBe(false);
+  });
 });

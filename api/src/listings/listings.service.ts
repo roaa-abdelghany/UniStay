@@ -4,6 +4,7 @@ import { CLOCK, Doc } from '../billing/store';
 import { HttpsError } from '../common/errors';
 import { IDENTITY, IdentityStore } from '../identity/store';
 import { OWNER_KEYS, SearchFilters, isLive, publicView, searchListings, validateListing } from './rules';
+import { MARKET_STORE, MarketStore } from '../market/store';
 import { LISTING_STORE, ListingStore } from './store';
 
 const denied = (m = 'Not allowed.') => new HttpsError('permission-denied', m);
@@ -17,6 +18,7 @@ export class ListingsService {
     @Inject(IDENTITY) private readonly identity: IdentityStore,
     @Inject(CLOCK) private readonly now: () => number,
     private readonly billing: BillingService,
+    @Inject(MARKET_STORE) private readonly market: MarketStore,
   ) {}
 
   private async requireLandlord(uid?: string) {
@@ -79,6 +81,27 @@ export class ListingsService {
     if (l.landlordId === uid || (await this.isStaff(uid))) return l;
     if (!isLive(l)) throw new HttpsError('not-found', 'No such listing.');
     return publicView(l);
+  }
+
+  /**
+   * The owner's phone number: for the owner, administrators, and a student who has an accepted request or a stay at the
+   * listing. Anyone else is refused (the apps show "no number yet").
+   */
+  async contact(uid: string | undefined, id: string) {
+    if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+    const l = await this.store.get(id);
+    if (!l) throw new HttpsError('not-found', 'No such listing.');
+    const allowed = l.landlordId === uid || (await this.isStaff(uid)) || (await this.market.hasAccess(uid, id));
+    if (!allowed) throw denied('The number is shared once a visit or a stay is accepted.');
+    return { phone: typeof l.landlordPhone === 'string' ? l.landlordPhone : '' };
+  }
+
+  /** Counts one view by a signed-in person (once per listing); never the owner's own. */
+  async view(uid: string | undefined, id: string) {
+    if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+    const l = await this.store.get(id);
+    if (!l || !isLive(l) || l.landlordId === uid) return { counted: false };
+    return { counted: await this.store.addView(id, uid) };
   }
 
   async mine(uid: string | undefined) {

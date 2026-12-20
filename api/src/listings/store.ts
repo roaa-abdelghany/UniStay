@@ -9,6 +9,8 @@ export interface ListingStore {
   remove(id: string): Promise<boolean>;
   /** Adds or replaces a listing under a given id (the data copy keeps Firestore's ids). */
   put(id: string, doc: Doc): Promise<void>;
+  /** Counts one view by `uid` (at most once per listing and person); false when already counted. */
+  addView(id: string, uid: string): Promise<boolean>;
   counts(): Promise<{ total: number; hidden: number; paused: number; featured: number }>;
   byLandlord(landlordId: string): Promise<Doc[]>;
   /** Listings students may see (not hidden, not paused), newest first, at most `limit`. */
