@@ -23,11 +23,21 @@ export class AuthGuard implements CanActivate {
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     // This API's own token (HS256) first; else, when Firebase is set up, a Firebase sign-in token (RS256).
     let uid = token ? verifyToken(token, this.secret, this.now())?.sub : undefined;
-    if (!uid && token && this.firebase) uid = (await this.firebase.verify(token))?.uid;
+    let verified = false;
+    if (!uid && token && this.firebase) {
+      const f = await this.firebase.verify(token);
+      uid = f?.uid;
+      // Firebase says whether the person has confirmed their email; this API's own accounts have no such step yet.
+      verified = f?.claims?.email_verified === true;
+    }
     req.uid = uid;
+    req.emailVerified = verified;
     return true;
   }
 }
+
+/** Whether the caller's sign-in token says their email address is confirmed (Firebase tokens only). */
+export const MailVerified = createParamDecorator((_: unknown, ctx: ExecutionContext): boolean => ctx.switchToHttp().getRequest().emailVerified === true);
 
 /** The caller's id, or undefined for an anonymous call. */
 export const Uid = createParamDecorator((_: unknown, ctx: ExecutionContext): string | undefined => ctx.switchToHttp().getRequest().uid);

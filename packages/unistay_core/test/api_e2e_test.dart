@@ -61,9 +61,84 @@ void main() {
     expect(await student.getById(id), isNull);
     await expectLater(landlord.save(Property.fromMap('', {...draft.toMap(), 'monthlyRent': -1})), throwsA(isA<AppFailure>()));
   }, skip: _url.isEmpty ? 'set UNISTAY_API_E2E_URL to run against a real API' : null);
+
+  test('a student asks to visit, the landlord answers with a reason, reviews wait for a stay', () async {
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    Future<ApiClient> person(String role) async {
+      final r = await ApiClient(baseUrl: _url, token: () async => null).post('/v1/auth/register', {
+        'email': '$role$stamp@example.test', 'password': 'a-long-enough-pass', 'name': 'Test $role', 'role': role,
+      }) as Map;
+      final token = r['accessToken'] as String;
+      return ApiClient(baseUrl: _url, token: () async => token);
+    }
+
+    final landlordApi = await person('landlord');
+    final studentApi = await person('student');
+    final listings = ApiPropertyRepository(landlordApi, _Nothing());
+    final landlordBookings = ApiBookingRepository(landlordApi, _NothingBookings());
+    final studentBookings = ApiBookingRepository(studentApi, _NothingBookings());
+    final studentReviews = ApiReviewRepository(studentApi, _NothingReviews());
+
+    final pid = await listings.save(Property.fromMap('', {
+      'title': 'E2E visit room', 'address': '1 Nile St', 'area': 'Giza', 'university': 'Cairo University, Giza', 'monthlyRent': 2500,
+      'type': 'Private Room', 'gender': 'Any', 'availableBeds': 1, 'availability': 'Available',
+    }));
+    final me = (await studentApi.get('/v1/me') as Map)['id'] as String;
+    final owner = (await landlordApi.get('/v1/me') as Map)['id'] as String;
+    final day = DateTime.now().add(const Duration(days: 3)).toIso8601String().substring(0, 10);
+    final id = await studentBookings.create(Booking.fromMap('', {
+      'propertyId': pid, 'kind': 'visit', 'date': day, 'timeSlot': '10:00 AM', 'roomOption': '', 'notes': 'hello',
+    }));
+    expect(id, isNotEmpty);
+
+    final pending = await landlordBookings.watchPendingForLandlord(owner, limit: 10).first;
+    expect(pending.map((b) => b.id), contains(id));
+    final seen = pending.firstWhere((b) => b.id == id);
+    expect(seen.propertyTitle, 'E2E visit room');
+    expect(seen.studentId, me);
+    expect(seen.status, BookingStatus.pending);
+    expect(seen.studentVerified, isFalse, reason: 'no confirmed university address');
+
+    await expectLater(studentBookings.create(Booking.fromMap('', {'propertyId': pid, 'kind': 'visit', 'date': day, 'timeSlot': '10:00 AM'})),
+        throwsA(isA<AppFailure>().having((f) => f.code, 'code', 'already-exists')));
+
+    await landlordBookings.updateStatus(id, BookingStatus.rejected, updatedBy: 'x', rejectReason: 'date', rejectNote: 'Try the week after');
+    final rejected = (await studentBookings.watchById(id).first)!;
+    expect(rejected.status, BookingStatus.rejected);
+    expect(rejected.rejectReason, 'date');
+    expect(rejected.rejectNote, 'Try the week after');
+    await expectLater(studentBookings.updateStatus(id, BookingStatus.cancelled, updatedBy: me), throwsA(isA<AppFailure>()));
+
+    final second = await studentBookings.create(Booking.fromMap('', {'propertyId': pid, 'kind': 'visit', 'date': day, 'timeSlot': '11:00 AM'}));
+    await studentBookings.updateStatus(second, BookingStatus.pending, updatedBy: me, date: day, timeSlot: '01:00 PM');
+    expect((await studentBookings.watchById(second).first)!.timeSlot, '01:00 PM');
+    await studentBookings.updateStatus(second, BookingStatus.cancelled, updatedBy: me);
+    expect((await studentBookings.watchForStudent(me, limit: 10).first).map((b) => b.status), everyElement(isNot(BookingStatus.accepted)));
+
+    expect(await studentReviews.canReview(pid, me), isFalse);
+    expect(await studentReviews.starCounts(pid), {1: 0, 2: 0, 3: 0, 4: 0, 5: 0});
+    await expectLater(
+      studentReviews.add(Review.fromMap('${pid}__$me', {
+        'propertyId': pid, 'userId': me, 'userName': 'x', 'rating': 5, 'comment': 'No stay yet',
+        'categories': {'security': 5, 'cleanliness': 5, 'electricity': 5, 'water': 5, 'landlord': 5, 'value': 5},
+      })),
+      throwsA(isA<AppFailure>().having((f) => f.code, 'code', 'permission-denied')),
+    );
+  }, skip: _url.isEmpty ? 'set UNISTAY_API_E2E_URL to run against a real API' : null);
+
 }
 
 class _Nothing implements PropertyRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError('Firestore is not reached in this test: ${invocation.memberName}');
+}
+
+class _NothingBookings implements BookingRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError('Firestore is not reached in this test: ${invocation.memberName}');
+}
+
+class _NothingReviews implements ReviewRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError('Firestore is not reached in this test: ${invocation.memberName}');
 }

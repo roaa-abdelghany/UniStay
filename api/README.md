@@ -52,3 +52,7 @@ Copy from Firestore: `bash scripts/rehearse-copy.sh` (emulator rehearsal), `scri
 
 Phase 6 routes: `POST/GET /v1/bookings`, `GET/PATCH /v1/bookings/:id`, `GET/POST /v1/listings/:id/reviews`,
 `DELETE /v1/listings/:id/reviews/:userId`, `GET /v1/favourites`, `PUT/DELETE /v1/favourites/:id`.
+Phase 10 additions: `GET /v1/listings/:id/can-review` (stay begun and not yet reviewed), a rejection takes
+`rejectReason` (`full` | `date` | `other`) and a `rejectNote` (300 characters), and a request or review is marked
+`studentVerified` / `verifiedStudent` only when the Firebase token says the email is confirmed and it is a listed
+university address (the domain list is checked against `firestore.rules` by a test).

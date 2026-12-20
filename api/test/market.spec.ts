@@ -1,5 +1,7 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { HttpsError } from '../src/common/errors';
-import { applyChange, cairoDay, dayNumber, validateRequest, validateReview, withReview } from '../src/market/rules';
+import { UNIVERSITY_DOMAINS, applyChange, cairoDay, dayNumber, isUniversityEmail, validateRequest, validateReview, withReview } from '../src/market/rules';
 import { DAY, NOW, makeWorld } from './harness';
 
 type World = Awaited<ReturnType<typeof makeWorld>>;
@@ -235,5 +237,49 @@ describe('favourites', () => {
     await w.market.unfavourite('student', pid);
     expect((await w.market.favourites('student')).length).toBe(0);
     expect(await code(w.market.favourites(undefined))).toBe('unauthenticated');
+  });
+});
+
+describe('university mail, rejection reasons and the review check', () => {
+  it('knows student addresses, subdomains, and not look-alikes', () => {
+    expect(isUniversityEmail('Sara@CU.edu.eg')).toBe(true);
+    expect(isUniversityEmail('x@eng.cu.edu.eg')).toBe(true);
+    expect(isUniversityEmail('x@evilcu.edu.eg')).toBe(false);
+    expect(isUniversityEmail('x@gmail.com')).toBe(false);
+    expect(isUniversityEmail(undefined)).toBe(false);
+  });
+
+  it('keeps the same domain list as the security rules', () => {
+    const rules = fs.readFileSync(path.join(__dirname, '..', '..', 'firestore.rules'), 'utf8');
+    const list = /matches\(\s*'\[\^@\]\+@\(\[a-z0-9-\]\+\[\.\]\)\*\(([^)]*)\)'/.exec(rules)![1].split('|').map((d) => d.replace(/\[\.\]/g, '.'));
+    expect([...UNIVERSITY_DOMAINS].sort()).toEqual([...list].sort());
+  });
+
+  it('a rejection carries a reason and a short note; nothing else may', async () => {
+    const { id } = await w.market.request('student', visit());
+    expect(await code(w.market.change('owner', id, { status: 'Rejected', rejectReason: 'nope' }))).toBe('invalid-argument');
+    expect(await code(w.market.change('owner', id, { status: 'Rejected', rejectNote: 'x'.repeat(301) }))).toBe('invalid-argument');
+    expect(await code(w.market.change('owner', id, { status: 'Accepted', rejectReason: 'full' }))).toBe('invalid-argument');
+    await w.market.change('owner', id, { status: 'Rejected', rejectReason: 'full', rejectNote: '  Try next month  ' });
+    expect(await w.marketStore.booking(id)).toMatchObject({ status: 'Rejected', rejectReason: 'full', rejectNote: 'Try next month' });
+    const again = (await w.market.request('student', visit({ timeSlot: '11:00 AM' }))).id;
+    expect(await code(w.market.change('student', again, { status: 'Cancelled', rejectReason: 'full' }))).toBe('invalid-argument');
+  });
+
+  it('a request is marked verified only with a confirmed university address', async () => {
+    w.store.users.set('uni', { id: 'uni', role: 'student', name: 'Uni', email: 'uni@cu.edu.eg', phone: '', suspended: false });
+    const asked = async (uid: string, verified: boolean, slot: string) => (await w.marketStore.booking((await w.market.request(uid, visit({ timeSlot: slot }), verified)).id))!.studentVerified;
+    expect(await asked('uni', true, '10:00 AM')).toBe(true);
+    expect(await asked('uni', false, '11:00 AM')).toBe(false);
+    expect(await asked('student', true, '01:00 PM')).toBe(false);
+  });
+
+  it('can-review: no stay, then a stay that has begun, then already reviewed', async () => {
+    expect(await w.market.canReview('student', pid)).toEqual({ canReview: false });
+    await w.marketStore.tx('x', (t) => t.putStay(`${pid}__student`, { propertyId: pid, studentId: 'student', landlordId: 'owner', fromDay: 20261201 }));
+    expect(await w.market.canReview('student', pid)).toEqual({ canReview: true });
+    await w.market.review('student', pid, review(), true);
+    expect(await w.market.canReview('student', pid)).toEqual({ canReview: false });
+    expect(await code(w.market.canReview(undefined, pid))).toBe('unauthenticated');
   });
 });
