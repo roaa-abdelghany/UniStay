@@ -53,6 +53,29 @@ The page also does a `HEAD` request on the file and keeps the button disabled ("
 
 `links.privacy`, `links.terms`, `links.contact` (use `mailto:` for contact). Empty means a greyed placeholder.
 
+## Story structure (what each scroll scene is for)
+
+The page serves one message: **find a safe room near campus, fast.**
+
+1. **Arrive**: the student reaches Cairo (tap him; tap him six times for a surprise).
+2. **The hunt**: sticky-note chaos of groups and brokers, ending with "There has to be a better way."
+3. **The path**: five steps (search near campus, ask for a visit, chat, request move-in, leave a review) with the student walking the route and ending on "Near campus. Visited. Reviewed. Yours." On screens 1180px wide and up, real app screens in a phone frame change with each step.
+4. **Landlords**: an interactive dollhouse (open/close rooms, boost the listing).
+5. **Join**: the wishlist, then the APK and the store mockups.
+
+A small pill at the bottom ("3 / 5 · The path") shows the chapter. The trust beat uses real app rules: landlords can carry a Verified badge, listings can show an inspection note, and reviews are only possible after an accepted visit or stay.
+
+All numbers stay Latin (0-9) in Arabic too, by design.
+
+### Real app screens (`assets/screens/`)
+
+`search.webp`, `details.webp`, `chat.webp` and `profile.webp` are resized copies of `docs/screenshots/05, 06, 09, 10` from the main UniStay repo, and show **demo data** (demo names, stock room photos). Before launch, confirm you may publish the stock photos in them, or retake the screenshots with your own images. To regenerate after the app changes:
+
+```powershell
+pip install pillow
+python -c "from PIL import Image; [Image.open(f'docs/screenshots/{n}.png').convert('RGB').resize((390,844)).save(f'website/assets/screens/{o}.webp','WEBP',quality=78) for o,n in [('search','05-search'),('details','06-property-details'),('chat','09-chat'),('profile','10-profile')]]"
+```
+
 ## Going live checklist
 
 1. **Wishlist**: create a free form at Formspree (or Basin/Getform), allow your site's domain, paste its URL into `wishlist.endpoint`. Test one real sign-up. Until then the form politely says sign-up isn't open and saves nothing.
@@ -93,7 +116,10 @@ js/characters.js    SVG character builder, pointer-following eyes
 js/i18n.js          Arabic copy and runtime strings, language switch
 js/main.js          scroll story, dollhouse, form, config
 assets/logo.svg     the UniStay mark (from the design-system painter paths)
+assets/screens/     app screenshots shown in the phone frame
 downloads/          drop unistay.apk here (not committed)
+privacy.html, terms.html, css/policy.css, js/policy.js   policy pages (EN/AR)
+_headers, robots.txt                      host config (CSP, APK headers)
 ```
 
 ## Accessibility notes

@@ -72,7 +72,7 @@
 
   /* ---------- language ---------- */
   function initLang() {
-    document.addEventListener('langchange', function () { var h = $('[data-hello]'); if (h) h.setAttribute('aria-label', t('hello_aria')); });
+    document.addEventListener('langchange', function () { $$('#phone img').forEach(function (im) { im.alt = t(im.dataset.alt); }); var h = $('[data-hello]'); if (h) h.setAttribute('aria-label', t('hello_aria')); });
     var saved = null; try { saved = localStorage.getItem('unistay-lang'); } catch (e) {}
     var l = saved || ((navigator.language || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en');
     I18N.apply(l);
@@ -138,7 +138,7 @@
       stopsEl.innerHTML = ''; stops = [];
       fr.forEach(function (f, i) {
         var p = pos(L * f), d = document.createElement('span');
-        d.className = 'stop'; d.style.left = p[0] + '%'; d.style.top = p[1] + '%'; d.textContent = isRtl() ? '٠١٢٣٤٥٦٧٨٩'.charAt(i + 1) : i + 1;
+        d.className = 'stop'; d.style.left = p[0] + '%'; d.style.top = p[1] + '%'; d.textContent = i + 1;
         stopsEl.appendChild(d); stops.push(d);
       });
       var pin = $('#mapPin'); // the pin sits at path end; mirror for RTL via svg flip, nothing to do
@@ -161,6 +161,8 @@
       var idx = -1; fr.forEach(function (f, i) { if (pp >= f - .015) idx = i; });
       stops.forEach(function (s, i) { s.classList.toggle('on', i <= idx); });
       $('#payoff').classList.toggle('show', pp >= .97);
+      var shots = $$('#phone img'), want = [0, 1, 2, 3, 3][Math.max(idx, 0)];
+      shots.forEach(function (im, i) { im.classList.toggle('on', i === want); im.setAttribute('aria-hidden', i === want ? 'false' : 'true'); });
       steps.forEach(function (s, i) { s.classList.toggle('on', i === idx || (rm && true)); });
       if (idx !== last || force) {
         last = idx;
@@ -312,7 +314,7 @@
       var max = document.documentElement.scrollHeight - innerHeight;
       bar.style.transform = 'scaleX(' + (max > 0 ? clamp(scrollY / max, 0, 1) : 0).toFixed(3) + ')';
       rail.classList.toggle('show', scrollY > innerHeight * .35);
-      if (idx !== cur) { cur = idx; n.textContent = (isRtl() ? '٠١٢٣٤٥٦٧٨٩'.charAt(idx + 1) + ' / ٥' : (idx + 1) + ' / 5'); tt.textContent = t('rail' + idx); }
+      if (idx !== cur) { cur = idx; n.textContent = (idx + 1) + ' / 5'; tt.textContent = t('rail' + idx); }
     }
     document.addEventListener('langchange', function () { cur = -1; upd(); });
     return upd;
