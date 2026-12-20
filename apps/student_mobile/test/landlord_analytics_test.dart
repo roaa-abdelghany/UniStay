@@ -36,6 +36,11 @@ class _Bookings extends FakeBookingRepository {
   Stream<List<Booking>> watchForLandlord(String landlordId, {required int limit}) => Stream.value(bookings);
 
   @override
+  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
+      {required String fromDay, required int limit}) =>
+      Stream.value(const []);
+
+  @override
   Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit}) => Stream.value(bookings);
 
   @override
@@ -93,6 +98,8 @@ Future<({FakeAuthRepository auth, GoRouter Function() router})> _app(WidgetTeste
           create: (_) => LandlordBookingsCubit(session: session, bookings: s.bookings)),
       BlocProvider<LandlordPendingCubit>(
           create: (_) => LandlordPendingCubit(session: session, bookings: s.bookings)),
+      BlocProvider<LandlordAgendaCubit>(
+          create: (_) => LandlordAgendaCubit(session: session, bookings: s.bookings)),
     ],
   ));
   return (auth: auth, router: () => router);

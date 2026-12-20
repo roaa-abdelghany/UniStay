@@ -35,6 +35,9 @@ class _LandlordAppState extends State<LandlordApp> {
           BlocProvider<LandlordPendingCubit>(
             create: (_) => LandlordPendingCubit(session: session, bookings: s.bookings),
           ),
+          BlocProvider<LandlordAgendaCubit>(
+            create: (_) => LandlordAgendaCubit(session: session, bookings: s.bookings),
+          ),
         ],
       );
 }

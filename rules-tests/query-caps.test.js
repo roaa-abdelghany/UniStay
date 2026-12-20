@@ -45,6 +45,8 @@ const queries = [
     [where('type', '==', 'Apartment'), where('area', '==', 'Dokki')], 500],
   ["a student's requests", 's1', ['bookings'], [where('studentId', '==', 's1'), newest], 2000],
   ["a landlord's requests", 'll1', ['bookings'], [where('landlordId', '==', 'll1'), newest], 2000],
+  ["a landlord's accepted requests ahead", 'll1', ['bookings'],
+    [where('landlordId', '==', 'll1'), where('status', '==', 'Accepted'), where('date', '>=', '2030-01-01'), orderBy('date')], 2000],
   ['requests pending between two', 's1', ['bookings'],
     [where('studentId', '==', 's1'), where('landlordId', '==', 'll1'), where('status', '==', 'Pending')], 2000],
   ["a listing's reviews", 's1', ['reviews'], [where('propertyId', '==', 'p1'), newest], 2000],

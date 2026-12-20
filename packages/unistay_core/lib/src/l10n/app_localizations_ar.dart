@@ -4880,4 +4880,38 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get rejectFromLandlord => 'من المؤجر';
+
+  @override
+  String get agendaTitle => 'اليوم والأيام السبعة القادمة';
+
+  @override
+  String get agendaEmpty =>
+      'لا توجد زيارات أو انتقالات خلال الأيام السبعة القادمة.';
+
+  @override
+  String get agendaTomorrow => 'غداً';
+
+  @override
+  String agendaWaiting(String count) {
+    return 'بانتظار ردك: $count';
+  }
+
+  @override
+  String get agendaReview => 'مراجعة';
+
+  @override
+  String agendaMore(String count) {
+    return 'عرض $count أخرى';
+  }
+
+  @override
+  String agendaItem(String who, String what) {
+    return '$who · $what';
+  }
+
+  @override
+  String get agendaMoveIn => 'انتقال';
+
+  @override
+  String get agendaVisit => 'زيارة';
 }

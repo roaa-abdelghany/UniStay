@@ -1438,5 +1438,14 @@
   "rejectReasonOther": "سبب آخر",
   "rejectNoteLabel": "رسالة إلى الطالب (اختياري)",
   "rejectReasonShown": "السبب: {reason}",
-  "rejectFromLandlord": "من المؤجر"
+  "rejectFromLandlord": "من المؤجر",
+  "agendaTitle": "اليوم والأيام السبعة القادمة",
+  "agendaEmpty": "لا توجد زيارات أو انتقالات خلال الأيام السبعة القادمة.",
+  "agendaTomorrow": "غداً",
+  "agendaWaiting": "بانتظار ردك: {count}",
+  "agendaReview": "مراجعة",
+  "agendaMore": "عرض {count} أخرى",
+  "agendaItem": "{who} · {what}",
+  "agendaMoveIn": "انتقال",
+  "agendaVisit": "زيارة"
 }

@@ -3,6 +3,7 @@ library;
 
 export 'src/catalog.dart';
 export 'src/enums.dart';
+export 'src/logic/agenda.dart';
 export 'src/logic/analytics.dart';
 export 'src/logic/booking_rules.dart';
 export 'src/logic/code_entry.dart';

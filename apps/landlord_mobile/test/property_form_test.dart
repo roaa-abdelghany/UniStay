@@ -60,9 +60,17 @@ class _FakeBookings implements BookingRepository {
   _FakeBookings(this.bookings);
   final List<Booking> bookings;
 
+  /// What the agenda query answers.
+  List<Booking> ahead = const [];
+
   @override
   Stream<List<Booking>> watchForLandlord(String landlordId, {required int limit}) =>
       Stream.value(bookings.take(limit).toList());
+
+  @override
+  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
+      {required String fromDay, required int limit}) =>
+      Stream.value(ahead);
 
   @override
   Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit}) =>
@@ -203,6 +211,7 @@ Future<_FakeBookings> _pumpRequests(WidgetTester tester, List<Booking> bookings,
   final repo = _FakeBookings(bookings);
   final all = LandlordBookingsCubit(session: session, bookings: repo);
   final waiting = LandlordPendingCubit(session: session, bookings: repo);
+  final agenda = LandlordAgendaCubit(session: session, bookings: repo);
   final blockedCubit = BlockedCubit(session: session, chat: _FakeChat(blocked));
   addTearDown(all.close);
   addTearDown(waiting.close);
@@ -216,6 +225,7 @@ Future<_FakeBookings> _pumpRequests(WidgetTester tester, List<Booking> bookings,
         BlocProvider<LandlordBookingsCubit>.value(value: all),
         BlocProvider<LandlordPendingCubit>.value(value: waiting),
         BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: repo)),
+        BlocProvider<LandlordAgendaCubit>.value(value: agenda),
         BlocProvider<BlockedCubit>.value(value: blockedCubit),
       ],
       child: const MaterialApp(
@@ -398,6 +408,7 @@ Future<_FakeProperties> _pumpProperties(WidgetTester tester, List<Property> list
   final bookings = _FakeBookings(const []);
   final all = LandlordBookingsCubit(session: session, bookings: bookings);
   final waiting = LandlordPendingCubit(session: session, bookings: bookings);
+  final agenda = LandlordAgendaCubit(session: session, bookings: bookings);
   addTearDown(all.close);
   addTearDown(waiting.close);
 
@@ -410,6 +421,7 @@ Future<_FakeProperties> _pumpProperties(WidgetTester tester, List<Property> list
         BlocProvider<LandlordBookingsCubit>.value(value: all),
         BlocProvider<LandlordPendingCubit>.value(value: waiting),
         BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: bookings)),
+        BlocProvider<LandlordAgendaCubit>.value(value: agenda),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -489,7 +501,7 @@ Finder _bedsField(String shown) => find.widgetWithText(TextFormField, shown);
 
 /// The dashboard with its cubits, over [listings] and the pending [requests].
 Future<void> _pumpDashboard(WidgetTester tester, List<Property> listings,
-    {List<Booking> requests = const []}) async {
+    {List<Booking> requests = const [], List<Booking> ahead = const []}) async {
   tester.view.physicalSize = const Size(900, 3200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -497,11 +509,14 @@ Future<void> _pumpDashboard(WidgetTester tester, List<Property> listings,
   final session = SessionCubit(auth: _FakeAuth(), users: _FakeUsers(), requiredRole: UserRole.landlord);
   addTearDown(session.close);
   final properties = LandlordPropertiesCubit(session: session, properties: _FakeProperties(listings));
-  final waiting = LandlordPendingCubit(session: session, bookings: _FakeBookings(requests));
+  final fakeBookings = _FakeBookings(requests)..ahead = ahead;
+  final waiting = LandlordPendingCubit(session: session, bookings: fakeBookings);
+  final agenda = LandlordAgendaCubit(session: session, bookings: fakeBookings);
   final blocked = BlockedCubit(session: session, chat: _FakeChat());
   final notifications = NotificationsCubit(session: session, notifications: _NoNotifications());
   addTearDown(properties.close);
   addTearDown(waiting.close);
+  addTearDown(agenda.close);
   addTearDown(blocked.close);
   addTearDown(notifications.close);
 
@@ -512,6 +527,7 @@ Future<void> _pumpDashboard(WidgetTester tester, List<Property> listings,
         BlocProvider<LandlordPropertiesCubit>.value(value: properties),
         BlocProvider<LandlordPendingCubit>.value(value: waiting),
         BlocProvider<LandlordBookingsCubit>(create: (_) => LandlordBookingsCubit(session: session, bookings: _FakeBookings(requests))),
+        BlocProvider<LandlordAgendaCubit>.value(value: agenda),
         BlocProvider<BlockedCubit>.value(value: blocked),
         BlocProvider<NotificationsCubit>.value(value: notifications),
       ],
@@ -785,6 +801,66 @@ void main() {
     expect(find.textContaining('Mona Samir'), findsNothing);
     await _choose(tester, 'Upcoming');
     expect(find.textContaining('Mona Samir'), findsOneWidget);
+  });
+
+  group('the agenda card', () {
+    String day(int offset) => isoDate(DateTime.now().add(Duration(days: offset)));
+    Booking accepted(String id, String name, int offset, {String slot = '10:00 AM', BookingKind kind = BookingKind.visit}) =>
+        _booking(
+            id: id,
+            studentName: name,
+            studentVerified: false,
+            date: day(offset),
+            kind: kind,
+            status: BookingStatus.accepted,
+            timeSlot: slot);
+
+    testWidgets('lists what is coming up by day, with the visit time and the student', (tester) async {
+      await _pumpDashboard(tester, const [], ahead: [
+        accepted('a1', 'Sara Ali', 0, slot: '03:00 PM'),
+        accepted('a2', 'Youssef Adel', 1, slot: '11:00 AM'),
+        accepted('a3', 'Mona Samir', 3, kind: BookingKind.booking, slot: Booking.moveInSlot),
+      ]);
+
+      expect(find.byKey(const Key('agenda-card')), findsOneWidget);
+      expect(find.text('Today and the next 7 days'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Tomorrow'), findsOneWidget);
+      expect(find.text('Sara Ali · Visit'), findsOneWidget);
+      expect(find.text('Mona Samir · Move-in'), findsOneWidget);
+      expect(find.byKey(const Key('agenda-empty')), findsNothing);
+      // Today comes before tomorrow.
+      expect(tester.getTopLeft(find.text('Sara Ali · Visit')).dy,
+          lessThan(tester.getTopLeft(find.text('Youssef Adel · Visit')).dy));
+    });
+
+    testWidgets('says when nothing is coming up, and leaves out what is beyond the week', (tester) async {
+      await _pumpDashboard(tester, const [], ahead: [accepted('far', 'Hany Zaki', 9)]);
+
+      expect(find.byKey(const Key('agenda-empty')), findsOneWidget);
+      expect(find.textContaining('Hany Zaki'), findsNothing);
+    });
+
+    testWidgets('shows five and offers the rest', (tester) async {
+      await _pumpDashboard(tester, const [], ahead: [
+        for (var i = 0; i < 7; i++) accepted('b$i', 'Student $i', 1 + i % 3, slot: '1${i % 2}:00 AM'),
+      ]);
+
+      expect(find.byKey(const Key('agenda-more')), findsOneWidget);
+      expect(find.text('See 2 more'), findsOneWidget);
+    });
+
+    testWidgets('counts what waits for an answer, and hides that line when nothing does', (tester) async {
+      await _pumpDashboard(tester, const [], requests: [
+        _booking(id: 'p1', studentName: 'Sara Ali', studentVerified: false),
+        _booking(id: 'p2', studentName: 'Youssef Adel', studentVerified: false),
+      ]);
+      expect(find.text('Waiting for your answer: 2'), findsOneWidget);
+      expect(find.byKey(const Key('agenda-review')), findsOneWidget);
+
+      await _pumpDashboard(tester, const []);
+      expect(find.byKey(const Key('agenda-waiting')), findsNothing);
+    });
   });
 
   testWidgets('the pending counter leaves out expired requests', (tester) async {
@@ -1090,6 +1166,7 @@ Booking _booking({
   BookingKind kind = BookingKind.visit,
   int? durationMonths,
   BookingStatus status = BookingStatus.pending,
+  String timeSlot = '10:00',
 }) =>
     Booking(
       id: id,
@@ -1103,7 +1180,7 @@ Booking _booking({
       landlordId: 'landlord-1',
       kind: kind,
       date: date,
-      timeSlot: '10:00',
+      timeSlot: timeSlot,
       durationMonths: durationMonths,
       roomOption: 'Private Room',
       notes: '',
