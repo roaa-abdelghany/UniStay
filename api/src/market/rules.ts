@@ -9,6 +9,14 @@ export const STATUSES = ['Pending', 'Accepted', 'Rejected', 'Cancelled'] as cons
 export const MAX_ACTIVE_PER_STUDENT = 10;
 export const REVIEW_CATEGORIES = ['security', 'cleanliness', 'electricity', 'water', 'landlord', 'value'] as const;
 
+/** The student mail domains of the listed universities: the same list as firestore.rules and the apps' catalog. */
+export const UNIVERSITY_DOMAINS = ["acu.edu.eg", "alexu.edu.eg", "aou.edu.eg", "asu.edu.eg", "aswu.edu.eg", "aucegypt.edu", "aun.edu.eg", "azhar.edu.eg", "bsu.edu.eg", "bu.edu.eg", "buc.edu.eg", "bue.edu.eg", "cu.edu.eg", "deltauniv.edu.eg", "dmu.edu.eg", "du.edu.eg", "eelu.edu.eg", "ejust.edu.eg", "eru.edu.eg", "fayoum.edu.eg", "fue.edu.eg", "guc.edu.eg", "helwan.edu.eg", "hti.edu.eg", "hu.edu.eg", "kfs.edu.eg", "mans.edu.eg", "menofia.edu.eg", "miuegypt.edu.eg", "msa.edu.eg", "mti.edu.eg", "mu.edu.eg", "must.edu.eg", "ngu.edu.eg", "nu.edu.eg", "o6u.edu.eg", "psu.edu.eg", "pua.edu.eg", "scuegypt.edu.eg", "sohag-univ.edu.eg", "svu.edu.eg", "tanta.edu.eg", "zewailcity.edu.eg", "zu.edu.eg"];
+const UNIVERSITY_MAIL = new RegExp(`^[^@]+@([a-z0-9-]+[.])*(${UNIVERSITY_DOMAINS.map((d) => d.replace(/\./g, '\\.')).join('|')})$`);
+/** A student address of a listed university (a subdomain counts; `evilcu.edu.eg` does not). */
+export const isUniversityEmail = (email: unknown) => typeof email === 'string' && UNIVERSITY_MAIL.test(email.toLowerCase());
+export const REJECT_REASONS = ['full', 'date', 'other'];
+export const REJECT_NOTE_MAX = 300;
+
 const bad = (m: string) => new HttpsError('invalid-argument', m);
 const isInt = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
@@ -55,7 +63,7 @@ export function validateRequest(input: any, nowMs: number) {
   return { kind: input.kind as 'visit' | 'booking', date: input.date as string, timeSlot: input.timeSlot as string, durationMonths, roomOption: roomOption.trim(), notes: notes.trim() };
 }
 
-export interface Change { status?: string; date?: string; timeSlot?: string }
+export interface Change { status?: string; date?: string; timeSlot?: string; rejectReason?: string; rejectNote?: string }
 
 /**
  * What the student or the landlord may do to a request that is still open (Pending or Accepted).
@@ -91,6 +99,17 @@ export function applyChange(booking: Record<string, any>, actor: 'student' | 'la
   if (to === 'Accepted' && booking.status !== 'Pending') throw new HttpsError('failed-precondition', 'Only a waiting request can be accepted.');
   if (to === 'Accepted' && (dayNumber(booking.date) ?? 0) < today) throw new HttpsError('failed-precondition', 'That day has passed.');
   patch.status = to;
+  if (change.rejectReason !== undefined || change.rejectNote !== undefined) {
+    if (actor !== 'landlord' || to !== 'Rejected') throw bad('A reason goes with a rejection by the landlord.');
+    if (change.rejectReason !== undefined) {
+      if (!REJECT_REASONS.includes(change.rejectReason)) throw bad(`Reason is one of: ${REJECT_REASONS.join(', ')}.`);
+      patch.rejectReason = change.rejectReason;
+    }
+    if (change.rejectNote !== undefined) {
+      if (typeof change.rejectNote !== 'string' || change.rejectNote.length > REJECT_NOTE_MAX) throw bad(`The note is up to ${REJECT_NOTE_MAX} characters.`);
+      if (change.rejectNote.trim()) patch.rejectNote = change.rejectNote.trim();
+    }
+  }
   return patch;
 }
 

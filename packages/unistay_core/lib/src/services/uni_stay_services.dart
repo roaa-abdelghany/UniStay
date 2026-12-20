@@ -6,9 +6,11 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
+import '../api/api_booking_repository.dart';
 import '../api/api_client.dart';
 import '../api/api_config.dart';
 import '../api/api_property_repository.dart';
+import '../api/api_review_repository.dart';
 import '../firebase/firebase_auth_repository.dart';
 import '../firebase/firebase_billing_repository.dart';
 import '../firebase/firestore_repositories.dart';
@@ -66,6 +68,8 @@ class UniStayServices {
         ? null
         : ApiClient(baseUrl: apiConfig.baseUrl, token: () async => FirebaseAuth.instance.currentUser?.getIdToken());
     final firestoreProperties = FirestorePropertyRepository();
+    final firestoreReviews = FirestoreReviewRepository();
+    final firestoreBookings = FirestoreBookingRepository();
     final devices = FirestoreDeviceRepository();
     return UniStayServices(
       // The code screen sends the email after sign up, the link included when there are no codes.
@@ -75,8 +79,12 @@ class UniStayServices {
       properties: apiClient != null && apiConfig.uses(ApiConfig.listings)
           ? ApiPropertyRepository(apiClient, firestoreProperties)
           : firestoreProperties,
-      reviews: FirestoreReviewRepository(),
-      bookings: FirestoreBookingRepository(),
+      reviews: apiClient != null && apiConfig.uses(ApiConfig.reviews)
+          ? ApiReviewRepository(apiClient, firestoreReviews)
+          : firestoreReviews,
+      bookings: apiClient != null && apiConfig.uses(ApiConfig.bookings)
+          ? ApiBookingRepository(apiClient, firestoreBookings)
+          : firestoreBookings,
       chat: FirestoreChatRepository(),
       notifications: FirestoreNotificationRepository(),
       reports: FirestoreReportRepository(),

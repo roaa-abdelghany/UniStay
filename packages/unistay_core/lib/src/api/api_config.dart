@@ -30,4 +30,6 @@ class ApiConfig {
 
   /// The areas the API can serve today.
   static const listings = 'listings';
+  static const bookings = 'bookings';
+  static const reviews = 'reviews';
 }

@@ -5,7 +5,7 @@ import { IDENTITY, IdentityStore } from '../identity/store';
 import { isLive, publicView } from '../listings/rules';
 import { LISTING_STORE, ListingStore } from '../listings/store';
 import { CHAT_STORE, ChatStore } from '../chat/store';
-import { MAX_ACTIVE_PER_STUDENT, applyChange, cairoDay, dayNumber, validateRequest, validateReview, withBedReturned, withBedTaken, withReview } from './rules';
+import { MAX_ACTIVE_PER_STUDENT, applyChange, isUniversityEmail, cairoDay, dayNumber, validateRequest, validateReview, withBedReturned, withBedTaken, withReview } from './rules';
 import { MARKET_STORE, MarketStore } from './store';
 
 const denied = (m = 'Not allowed.') => new HttpsError('permission-denied', m);
@@ -33,7 +33,7 @@ export class MarketService {
 
   // ---- visit and move-in requests ----
 
-  async request(uid: string | undefined, data: any) {
+  async request(uid: string | undefined, data: any, mailVerified = false) {
     const me = await this.active(uid);
     if (me.role !== 'student') throw denied('Only students can ask to visit or book.');
     if (typeof data?.propertyId !== 'string' || !data.propertyId) throw new HttpsError('invalid-argument', 'Choose a place.');
@@ -54,7 +54,7 @@ export class MarketService {
       return tx.insertBooking({
         propertyId: l.id, propertyTitle: l.title, propertyPhoto: (l.photos as string[] | undefined)?.[0] ?? '', propertyRent: l.monthlyRent,
         studentId: uid, studentName: me.name, studentPhone: me.phone ?? '', landlordId: l.landlordId,
-        ...req, status: 'Pending', createdAt: t, updatedBy: uid,
+        ...req, status: 'Pending', createdAt: t, updatedBy: uid, studentVerified: mailVerified && isUniversityEmail(me.email),
       });
     });
     const b = (await this.store.booking(id))!;
@@ -72,7 +72,7 @@ export class MarketService {
       const actor = b.studentId === uid ? 'student' : b.landlordId === uid ? 'landlord' : null;
       if (!actor) throw denied('Not your request.');
       if (!change || typeof change !== 'object') throw new HttpsError('invalid-argument', 'Send the change.');
-      const patch: Record<string, any> = applyChange(b, actor, { status: change.status, date: change.date, timeSlot: change.timeSlot }, t);
+      const patch: Record<string, any> = applyChange(b, actor, { status: change.status, date: change.date, timeSlot: change.timeSlot, rejectReason: change.rejectReason, rejectNote: change.rejectNote }, t);
       // A block stops every change but ending the request.
       if (!['Cancelled', 'Rejected'].includes(patch.status) && (await this.chat.blockedBetween(b.studentId, b.landlordId))) throw denied('You cannot change this request.');
       const next = { ...b, ...patch };
@@ -141,8 +141,18 @@ export class MarketService {
     return this.store.reviewsOf(propertyId, MAX_LIST);
   }
 
+  /** Whether the caller may write a review of the place now: their stay has begun and they have not reviewed it yet. */
+  async canReview(uid: string | undefined, propertyId: string) {
+    await this.active(uid);
+    const rid = `${propertyId}__${uid}`;
+    return this.store.tx(`property:${propertyId}`, async (tx) => {
+      const stay = await tx.stay(rid);
+      return { canReview: !!stay && Number(stay.fromDay) <= cairoDay(this.now()) && !(await tx.review(rid)) };
+    });
+  }
+
   /** A student reviews a place once, after the stay they booked has begun. */
-  async review(uid: string | undefined, propertyId: string, data: any) {
+  async review(uid: string | undefined, propertyId: string, data: any, mailVerified = false) {
     const me = await this.active(uid);
     if (me.role !== 'student') throw denied('Only students can review.');
     const input = validateReview(data);
@@ -154,7 +164,7 @@ export class MarketService {
       const stay = await tx.stay(rid);
       if (!stay || Number(stay.fromDay) > cairoDay(t)) throw denied('You can review a place once your stay there has begun.');
       if (await tx.review(rid)) throw new HttpsError('already-exists', 'You already reviewed this place.');
-      await tx.putReview(rid, { propertyId, userId: uid, userName: me.name, ...input, createdAt: t });
+      await tx.putReview(rid, { propertyId, userId: uid, userName: me.name, ...input, verifiedStudent: mailVerified && isUniversityEmail(me.email), createdAt: t });
       await tx.patchListing(propertyId, withReview(Number(l.rating) || 0, Number(l.reviewCount) || 0, input.rating, 1));
     });
     return { id: rid };

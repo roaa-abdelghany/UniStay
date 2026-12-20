@@ -1,8 +1,7 @@
-import 'dart:async';
-
 import 'package:unistay_domain/unistay_domain.dart';
 
 import 'api_client.dart';
+import 'api_poll.dart';
 
 /// Listings served by the UniStay API (`/v1/listings`), for the builds that turn the `listings` area on (see [ApiConfig]).
 ///
@@ -105,33 +104,7 @@ class ApiPropertyRepository implements PropertyRepository {
   @override
   Future<List<Property>> allByLandlord(String landlordId) => _mine();
 
-  /// A value now and again every [pollEvery] while someone listens; an error is passed on once and the stream goes on.
-  Stream<T> _poll<T>(Future<T> Function() read) {
-    late final StreamController<T> c;
-    Timer? timer;
-    var busy = false;
-    Future<void> tick() async {
-      if (busy || c.isClosed) return;
-      busy = true;
-      try {
-        final v = await read();
-        if (!c.isClosed) c.add(v);
-      } on Object catch (e, s) {
-        if (!c.isClosed) c.addError(e, s);
-      } finally {
-        busy = false;
-      }
-    }
-
-    c = StreamController<T>(
-      onListen: () {
-        tick();
-        timer = Timer.periodic(pollEvery, (_) => tick());
-      },
-      onCancel: () => timer?.cancel(),
-    );
-    return c.stream;
-  }
+  Stream<T> _poll<T>(Future<T> Function() read) => pollStream(read, pollEvery);
 
   // ---- writing ----
 
