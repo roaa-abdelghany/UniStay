@@ -13,6 +13,8 @@ export interface MarketTx {
   activeBookingsOf(studentId: string): Promise<Doc[]>;
   /** Accepted requests holding one day and time slot of a listing (other than `exceptId`). */
   acceptedAt(propertyId: string, date: string, timeSlot: string, exceptId: string): Promise<Doc[]>;
+  /** Pending requests between two people, either way round. */
+  pendingBetween(a: string, b: string): Promise<Doc[]>;
   stay(id: string): Promise<Doc | null>;
   putStay(id: string, doc: Doc): Promise<void>;
   deleteStay(id: string): Promise<void>;

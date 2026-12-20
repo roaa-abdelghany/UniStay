@@ -4,7 +4,8 @@ import { HttpsError } from '../common/errors';
 import { IDENTITY, IdentityStore } from '../identity/store';
 import { isLive, publicView } from '../listings/rules';
 import { LISTING_STORE, ListingStore } from '../listings/store';
-import { MAX_ACTIVE_PER_STUDENT, applyChange, cairoDay, dayNumber, validateRequest, validateReview, withReview } from './rules';
+import { CHAT_STORE, ChatStore } from '../chat/store';
+import { MAX_ACTIVE_PER_STUDENT, applyChange, cairoDay, dayNumber, validateRequest, validateReview, withBedReturned, withBedTaken, withReview } from './rules';
 import { MARKET_STORE, MarketStore } from './store';
 
 const denied = (m = 'Not allowed.') => new HttpsError('permission-denied', m);
@@ -19,6 +20,7 @@ export class MarketService {
     @Inject(IDENTITY) private readonly identity: IdentityStore,
     @Inject(CLOCK) private readonly now: () => number,
     @Inject(NOTIFIER) private readonly notifier: Notifier,
+    @Inject(CHAT_STORE) private readonly chat: ChatStore,
   ) {}
 
   private async active(uid?: string) {
@@ -37,6 +39,9 @@ export class MarketService {
     if (typeof data?.propertyId !== 'string' || !data.propertyId) throw new HttpsError('invalid-argument', 'Choose a place.');
     const t = this.now();
     const req = validateRequest(data, t);
+    const target = await this.listings.get(data.propertyId);
+    // Either side may have blocked the other.
+    if (target && (await this.chat.blockedBetween(uid!, target.landlordId))) throw denied('You cannot send this request.');
     const id = await this.store.tx(`property:${data.propertyId}`, async (tx) => {
       const l = await tx.listing(data.propertyId);
       if (!l || !isLive(l)) throw new HttpsError('not-found', 'That place is not available.');
@@ -67,17 +72,31 @@ export class MarketService {
       const actor = b.studentId === uid ? 'student' : b.landlordId === uid ? 'landlord' : null;
       if (!actor) throw denied('Not your request.');
       if (!change || typeof change !== 'object') throw new HttpsError('invalid-argument', 'Send the change.');
-      const patch = applyChange(b, actor, { status: change.status, date: change.date, timeSlot: change.timeSlot }, t);
+      const patch: Record<string, any> = applyChange(b, actor, { status: change.status, date: change.date, timeSlot: change.timeSlot }, t);
+      // A block stops every change but ending the request.
+      if (!['Cancelled', 'Rejected'].includes(patch.status) && (await this.chat.blockedBetween(b.studentId, b.landlordId))) throw denied('You cannot change this request.');
       const next = { ...b, ...patch };
       if (patch.status === 'Accepted') {
         // A visit slot is given once. Move-in has no slot to fight over.
         if (next.timeSlot !== 'Move-in' && (await tx.acceptedAt(b.propertyId, next.date, next.timeSlot, id)).length > 0) {
           throw new HttpsError('failed-precondition', 'That time is already taken by another visit.');
         }
+        const listing = await tx.listing(b.propertyId);
+        if (!listing || !isLive(listing)) throw new HttpsError('failed-precondition', 'The listing is not available.');
         if (b.kind === 'booking') {
+          // A move-in holds one bed; none free, no accept.
+          const bed = withBedTaken(listing);
+          if (!bed) throw new HttpsError('failed-precondition', 'No beds are left.');
+          await tx.patchListing(b.propertyId, bed);
+          patch.bedTaken = true;
           await tx.putStay(`${b.propertyId}__${b.studentId}`, { propertyId: b.propertyId, studentId: b.studentId, landlordId: b.landlordId, fromDay: dayNumber(b.date), bookingId: id });
         }
       } else if (b.status === 'Accepted' && b.kind === 'booking') {
+        if (b.bedTaken === true) {
+          const listing = await tx.listing(b.propertyId);
+          if (listing) await tx.patchListing(b.propertyId, withBedReturned(listing));
+          patch.bedTaken = false;
+        }
         // Leaving Accepted gives the stay back, unless the stay has begun (a review may rest on it).
         const stay = await tx.stay(`${b.propertyId}__${b.studentId}`);
         if (stay && stay.bookingId === id && Number(stay.fromDay) > cairoDay(t)) await tx.deleteStay(stay.id);
@@ -90,6 +109,16 @@ export class MarketService {
       args: { property: result.booking.propertyTitle, status: result.patch.status, date: result.patch.date ?? result.booking.date, time: result.patch.timeSlot ?? result.booking.timeSlot },
     });
     return { id, ...result.patch };
+  }
+
+  /** Ends the waiting requests between two people (when one blocks the other). */
+  async endPendingBetween(a: string, b: string) {
+    const t = this.now();
+    return this.store.tx(`pair:${[a, b].sort().join('|')}`, async (tx) => {
+      const open = await tx.pendingBetween(a, b);
+      for (const x of open) await tx.patchBooking(x.id, { status: 'Cancelled', updatedBy: 'system', closedAt: t });
+      return open.length;
+    });
   }
 
   async mine(uid: string | undefined) {

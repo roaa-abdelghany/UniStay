@@ -2,6 +2,9 @@ import { MemoryBillingStore } from '../src/billing/memory.store';
 import { MemoryDb } from '../src/common/memory.db';
 import { MemoryIdentityStore, MemoryLimiter } from '../src/identity/memory.identity';
 import { AuthService } from '../src/identity/auth.service';
+import { ChatService } from '../src/chat/chat.service';
+import { MemoryChatStore } from '../src/chat/memory.chat';
+import { SupportService } from '../src/chat/support.service';
 import { MarketService } from '../src/market/market.service';
 import { MemoryMarketStore } from '../src/market/memory.market';
 import { ListingsService } from '../src/listings/listings.service';
@@ -53,9 +56,12 @@ export async function makeWorld({ withGateway = true, saveCatalog = true } = {})
   const listings = new ListingsService(listingStore, identity, () => clock.now, service);
   const auth = new AuthService(identity, new MemoryLimiter(), () => clock.now, 'x'.repeat(40));
   const marketStore = new MemoryMarketStore(db);
-  const market = new MarketService(marketStore, listingStore, identity, () => clock.now, notifier);
+  const chatStore = new MemoryChatStore(db);
+  const market = new MarketService(marketStore, listingStore, identity, () => clock.now, notifier, chatStore);
+  const chat = new ChatService(chatStore, listingStore, identity, () => clock.now, notifier, market);
+  const support = new SupportService(chatStore, identity, () => clock.now, notifier);
   return {
-    market, marketStore, listings, listingStore, auth, db, store, identity, service, clock, notices, gateway, providers,
+    chat, chatStore, support, market, marketStore, listings, listingStore, auth, db, store, identity, service, clock, notices, gateway, providers,
     setProvider: (p: any) => { provider = p; },
     close: async () => { await gateway?.close(); },
     send: (over: Doc, secret?: string) => {

@@ -9,16 +9,19 @@ import { IdentityStore } from '../src/identity/store';
 import { MemoryListingStore } from '../src/listings/memory.listings';
 import { PgListingStore } from '../src/listings/pg.listings';
 import { ListingStore } from '../src/listings/store';
+import { MemoryChatStore } from '../src/chat/memory.chat';
+import { PgChatStore } from '../src/chat/pg.chat';
+import { ChatStore } from '../src/chat/store';
 import { MemoryMarketStore } from '../src/market/memory.market';
 import { PgMarketStore } from '../src/market/pg.market';
 import { MarketStore } from '../src/market/store';
 
 const url = process.env.TEST_DATABASE_URL;
-interface Kit { identity: IdentityStore; listings: ListingStore; market: MarketStore; makeAdmin: (id: string) => Promise<void>; done: () => Promise<void> }
+interface Kit { identity: IdentityStore; listings: ListingStore; market: MarketStore; chat: ChatStore; makeAdmin: (id: string) => Promise<void>; done: () => Promise<void> }
 
 const memory = async (): Promise<Kit> => {
   const db = new MemoryDb();
-  return { identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db), market: new MemoryMarketStore(db), makeAdmin: async (id) => void db.admins.add(id), done: async () => undefined };
+  return { identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db), market: new MemoryMarketStore(db), chat: new MemoryChatStore(db), makeAdmin: async (id) => void db.admins.add(id), done: async () => undefined };
 };
 
 const postgres = async (): Promise<Kit> => {
@@ -27,7 +30,7 @@ const postgres = async (): Promise<Kit> => {
   await admin.query(`create schema ${schema}`);
   const store = await PgBillingStore.connect(`${url}${url!.includes('?') ? '&' : '?'}options=-c%20search_path%3D${schema}`);
   return {
-    identity: new PgIdentityStore(store.pool), listings: new PgListingStore(store.pool), market: new PgMarketStore(store.pool),
+    identity: new PgIdentityStore(store.pool), listings: new PgListingStore(store.pool), market: new PgMarketStore(store.pool), chat: new PgChatStore(store.pool),
     makeAdmin: async (id) => void (await admin.query(`insert into ${schema}.admins (user_id) values ($1)`, [id])),
     done: async () => { await store.close(); await admin.query(`drop schema ${schema} cascade`); await admin.end(); },
   };
@@ -134,5 +137,52 @@ describe.each(kits)('accounts and listings storage: %s', (_n, make) => {
     expect(await k.market.removeFavourite('s1', l)).toBe(true);
     expect(await k.market.removeFavourite('s1', l)).toBe(false);
     expect(await k.market.favouritesOf('s2', 10)).toEqual([]);
+  });
+
+  it('chat: threads, messages, reading, counts, all-or-nothing', async () => {
+    await k.chat.tx('t', async (t) => {
+      await t.putThread('p__s', { propertyId: 'p', studentId: 's', landlordId: 'l', propertyTitle: 'P', lastAt: 5, unreadLandlord: 1, unreadStudent: 0 });
+      await t.insertMessage({ threadId: 'p__s', senderId: 's', receiverId: 'l', text: 'one', createdAt: 5, read: false });
+      await t.insertMessage({ threadId: 'p__s', senderId: 's', receiverId: 'l', text: 'two', createdAt: 6, read: false });
+    });
+    await expect(k.chat.tx('t', async (t) => { await t.insertMessage({ threadId: 'p__s', senderId: 's', receiverId: 'l', text: 'lost', createdAt: 7, read: false }); throw new Error('boom'); })).rejects.toThrow('boom');
+    expect(await k.chat.thread('p__s')).toMatchObject({ studentId: 's', landlordId: 'l', propertyTitle: 'P', unreadLandlord: 1 });
+    expect((await k.chat.threadsOf('l', 10)).map((x) => x.id)).toEqual(['p__s']);
+    expect((await k.chat.messagesOf('p__s', 10)).map((m) => m.text)).toEqual(['one', 'two']);
+    expect((await k.chat.messagesOf('p__s', 1)).map((m) => m.text)).toEqual(['two']);
+    expect((await k.chat.messagesOf('p__s', 10, 5)).map((m) => m.text)).toEqual(['two']);
+    expect(await k.chat.sentSince('s', 5)).toBe(1);
+    expect(await k.chat.sentSince('s', 0)).toBe(2);
+    expect(await k.chat.tx('t', (t) => t.markRead('p__s', 'l'))).toBe(2);
+    expect(await k.chat.tx('t', (t) => t.markRead('p__s', 'l'))).toBe(0);
+    const [m] = await k.chat.messagesOf('p__s', 1);
+    expect(m.read).toBe(true);
+    expect(await k.chat.removeMessage(m.id)).toBe(true);
+    expect(await k.chat.message(m.id)).toBeNull();
+  });
+
+  it('support tickets and blocks', async () => {
+    const id = await k.chat.tx('t', async (t) => {
+      const tid = await t.insertTicket({ userId: 'u', status: 'open', updatedAt: 5, subject: 'S', createdAt: 5 });
+      await t.insertTicketMessage({ ticketId: tid, senderId: 'u', text: 'hi', createdAt: 5 });
+      return tid;
+    });
+    await k.chat.tx('t', async (t) => {
+      await t.patchTicket(id, { status: 'answered', updatedAt: 9, unread: true });
+      await t.insertTicketMessage({ ticketId: id, senderId: 'a', fromSupport: true, text: 'yo', createdAt: 9 });
+    });
+    expect(await k.chat.ticket(id)).toMatchObject({ id, userId: 'u', status: 'answered', updatedAt: 9, subject: 'S', unread: true });
+    expect((await k.chat.ticketsOf('u', 10)).length).toBe(1);
+    expect((await k.chat.allTickets('answered', 10)).length).toBe(1);
+    expect((await k.chat.allTickets('open', 10)).length).toBe(0);
+    expect((await k.chat.allTickets(undefined, 10)).length).toBe(1);
+    expect((await k.chat.ticketMessages(id, 10)).map((m) => m.text)).toEqual(['hi', 'yo']);
+    await k.chat.addBlock('a', 'b', 'Bee', 1);
+    await k.chat.addBlock('a', 'b', 'Bee2', 2);
+    expect(await k.chat.blocksOf('a')).toEqual([{ uid: 'a', other: 'b', name: 'Bee2', at: 2 }]);
+    expect(await k.chat.blockedBetween('b', 'a')).toBe(true);
+    expect(await k.chat.blockedBetween('a', 'c')).toBe(false);
+    expect(await k.chat.removeBlock('a', 'b')).toBe(true);
+    expect(await k.chat.blockedBetween('b', 'a')).toBe(false);
   });
 });

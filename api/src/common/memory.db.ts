@@ -14,6 +14,11 @@ export class MemoryDb {
   readonly stays = new Map<string, Record<string, any>>();
   readonly reviews = new Map<string, Record<string, any>>();
   readonly favourites = new Map<string, Record<string, any>>();
+  readonly threads = new Map<string, Record<string, any>>();
+  readonly messages = new Map<string, Record<string, any>>();
+  readonly tickets = new Map<string, Record<string, any>>();
+  readonly ticketMessages = new Map<string, Record<string, any>>();
+  readonly blocks = new Map<string, Record<string, any>>();
 }
 
 export const clone = <T>(v: T): T => (v === null || v === undefined ? v : structuredClone(v));

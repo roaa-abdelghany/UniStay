@@ -115,3 +115,29 @@ export function withReview(rating: number, count: number, stars: number, sign: 1
   const total = Math.max(0, (Number(rating) || 0) * Math.max(0, count) + sign * stars);
   return { rating: Math.round((total / n) * 10) / 10, reviewCount: n };
 }
+
+// ---- beds ----
+// An accepted move-in holds one of the listing's beds (`availableBeds`). A listing with no bed count is not tracked,
+// and takes any number of move-ins. The label follows the count; a listing its owner marked Full stays Full.
+
+export const hasBeds = (l: Record<string, any>) => typeof l.availableBeds === 'number';
+
+/** The listing's fields after one of its beds is taken; null when none is free. */
+export function withBedTaken(l: Record<string, any>) {
+  if (!hasBeds(l)) return {};
+  const left = l.availableBeds - 1;
+  if (left < 0) return null;
+  const patch: Record<string, any> = { availableBeds: left };
+  if (left === 0) patch.availability = 'Full';
+  else if (left === 1 && l.availability !== 'Full') patch.availability = 'Limited';
+  return patch;
+}
+
+/** The listing's fields after a bed is given back. */
+export function withBedReturned(l: Record<string, any>) {
+  if (!hasBeds(l)) return {};
+  const left = l.availableBeds + 1;
+  const patch: Record<string, any> = { availableBeds: left };
+  if (l.availability === 'Full') patch.availability = left === 1 ? 'Limited' : 'Available';
+  return patch;
+}

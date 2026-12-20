@@ -40,6 +40,9 @@ class PgTx implements MarketTx {
       `select * from bookings where property_id = $1 and status = 'Accepted' and data->>'date' = $2 and data->>'timeSlot' = $3 and id <> $4`,
       [propertyId, date, timeSlot, exceptId])).rows.map(bk);
   }
+  async pendingBetween(a: string, b: string) {
+    return (await this.q(`select * from bookings where status = 'Pending' and ((student_id = $1 and landlord_id = $2) or (student_id = $2 and landlord_id = $1))`, [a, b])).rows.map(bk);
+  }
   async stay(id: string) {
     const r = await this.q('select id, data from stays where id = $1', [id]);
     return r.rows[0] ? { id, ...r.rows[0].data } : null;
