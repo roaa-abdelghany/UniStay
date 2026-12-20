@@ -53,6 +53,16 @@ The page also does a `HEAD` request on the file and keeps the button disabled ("
 
 `links.privacy`, `links.terms`, `links.contact` (use `mailto:` for contact). Empty means a greyed placeholder.
 
+## Going live checklist
+
+1. **Wishlist**: create a free form at Formspree (or Basin/Getform), allow your site's domain, paste its URL into `wishlist.endpoint`. Test one real sign-up. Until then the form politely says sign-up isn't open and saves nothing.
+2. **Policies**: `privacy.html` and `terms.html` are plain-language drafts (EN/AR) that match what the site actually does. Have them reviewed (ideally by someone who knows Egyptian data-protection rules) before launch, and update them if you add analytics or a different form service.
+3. **Contact**: no public address is set yet. When you have a project mailbox, add it to the *Contact* section of `privacy.html` (both languages) and set `links.contact` to `mailto:...`.
+4. **APK**: see above; the button stays "coming soon" until `available` is true and the file is served. Prefer GitHub Releases or your own host for the file and put its URL in `apk.path` (full https URL works).
+5. **Store badges**: stay mockups until `stores.*Url` are filled.
+6. **Headers**: `_headers` (Cloudflare Pages/Netlify format) sets a strict Content-Security-Policy and APK download headers. With Caddy add equivalent `header` lines.
+7. Optional: add a canonical URL and a 1200x630 share image (`og:image`) once the domain exists.
+
 ## Copy and languages
 
 English text sits in `index.html`; the Arabic translation and the runtime strings (speech bubbles, form messages) are in `js/i18n.js`. The switch remembers the choice and flips the page to RTL. Please have a native Arabic speaker read the translation before launch; it is written in a light Egyptian-friendly tone.

@@ -1,0 +1,8 @@
+.doc { max-width: 46rem; margin: 0 auto; padding: 7rem var(--pad) 4rem; min-height: 70vh; }
+.doc h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); }
+.doc h2 { font-size: 1.35rem; margin: 2rem 0 .5rem; letter-spacing: -.01em; }
+.doc p, .doc li { color: #334155; }
+.doc li { margin-bottom: .5rem; }
+.doc .lead { font-size: 1.15rem; }
+html[lang="en"] .t-ar, html[lang="ar"] .t-en { display: none !important; }
+.doc :target { scroll-margin-top: 6rem; }

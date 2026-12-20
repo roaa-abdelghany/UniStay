@@ -2,7 +2,8 @@
    (read once on load); `en` below only holds strings that JavaScript writes at runtime. */
 (function () {
   var en = {
-    hb1: 'Cairo. Day one.', hb2: 'Dokki? Giza? Where even is Dokki?', hb3: 'I just need a room.', hb4: 'Ahlan! Scroll, I’ll show you.',
+    hello_aria: 'Say hi to Nour, the student',
+    hb1: 'Cairo. Day one.', hb2: 'Dokki? Giza? Where even is Dokki?', hb3: 'I just need a room.', hb4: 'Ahlan! Scroll, I’ll show you.', hb5: 'Okay okay, I’m dizzy! Scroll instead.',
     chaos_done: 'All gone. You still have no room, though.', chaos_more: 'Notes left:',
     sb1: 'Near campus. Nice.', sb2: 'Thursday, 4 pm?', sb3: 'Is the wifi included?', sb4: 'I’m in!', sb5: 'Honest review, done.', sb0: 'Let’s go.',
     ll1: 'Marhaba! Come in.', ll_open: 'Listed. Students can see it.', ll_closed: 'Taken. Closed to requests.', ll_all: 'All four listed. Good morning!',
@@ -11,13 +12,14 @@
     j_idle: 'Ahlan! Your email?', j_ok: 'You’re on the list. See you in Cairo!', j_err: 'Hmm, check that.', j_land: 'Landlord? Welcome!', j_stud: 'Student? Welcome!',
     e_email: 'That email doesn’t look right.', e_email_empty: 'Please enter your email.',
     ok_msg: 'You’re on the list. We’ll write to you the day UniStay opens.',
-    notlive: 'Sign-up isn’t live yet, so nothing was saved. This is a preview of the form.',
+    notlive: 'Sign-up isn’t open just yet, so nothing was saved. Please check back very soon.',
     slow: 'One at a time, please. Try again in a minute.', neterr: 'We couldn’t reach the list. Please try again in a bit.', sending: 'Sending…',
     apk_ready: 'Download APK', apk_soon: 'APK coming soon', apk_meta_none: 'Android APK · not published yet',
     sha: 'SHA-256: ', mb: 'MB', soon_label: 'coming soon', link_soon: 'Coming soon'
   };
 
   var ar = {
+    hello_aria: 'سلّم على نور، الطالب',
     skip: 'تخطَّ إلى المحتوى', nav_join: 'انضم لقائمة الانتظار', cue: 'مرّر',
     hero_kicker: 'سكن الطلاب في مصر',
     hero_h1: 'غرفة قريبة من جامعتك. <em>من غير لفّ ودوران.</em>',
@@ -52,7 +54,7 @@
     st_kicker: 'قريبًا على المتاجر', play_s: 'احصل عليه من', app_s: 'نزّله من', mockup: 'نموذج', soon_note: 'رسم توضيحي فقط. قريبًا.',
     foot_line: 'مبني للطلاب والملّاك في مصر.', l_privacy: 'الخصوصية', l_terms: 'الشروط', l_contact: 'تواصل معنا',
     apk_ready: 'حمّل APK', apk_soon: 'APK قريبًا', apk_meta_none: 'ملف أندرويد APK · لم يُنشر بعد',
-    hb1: 'القاهرة. أول يوم.', hb2: 'الدقي؟ الجيزة؟ هو الدقي فين أصلًا؟', hb3: 'أنا محتاج غرفة وبس.', hb4: 'أهلًا! مرّر وأنا أوريك.',
+    hb1: 'القاهرة. أول يوم.', hb2: 'الدقي؟ الجيزة؟ هو الدقي فين أصلًا؟', hb3: 'أنا محتاج غرفة وبس.', hb4: 'أهلًا! مرّر وأنا أوريك.', hb5: 'خلاص خلاص، دوخت! مرّر بدل كده.',
     chaos_done: 'كلها راحت. بس لسه معندكش غرفة.',
     sb0: 'يلا بينا.', sb1: 'قريبة من الجامعة. حلو.', sb2: 'الخميس، ٤ العصر؟', sb3: 'الواي فاي مشمول؟', sb4: 'أنا دخلت!', sb5: 'تقييم صريح، تمّ.',
     ll1: 'مرحبًا! اتفضّل.', ll_open: 'معروضة. الطلاب يقدروا يشوفوها.', ll_closed: 'محجوزة. مقفولة للطلبات.', ll_all: 'الأربع غرف معروضة. صباح الخير!',
@@ -61,7 +63,7 @@
     j_idle: 'أهلًا! إيميلك؟', j_ok: 'اتسجّلت. نشوفك في القاهرة!', j_err: 'همم، راجع ده.', j_land: 'مالك؟ أهلًا بيك!', j_stud: 'طالب؟ أهلًا بيك!',
     e_email: 'البريد الإلكتروني ده شكله مش صح.', e_email_empty: 'من فضلك اكتب إيميلك.',
     ok_msg: 'اتسجّلت في القائمة. هنكلمك يوم ما يونيستاي يفتح.',
-    notlive: 'التسجيل لسه مش شغّال، فمفيش حاجة اتحفظت. ده شكل تجريبي للنموذج.',
+    notlive: 'التسجيل لسه ما اتفتحش، فمفيش حاجة اتحفظت. ارجع لنا قريب جدًا.',
     slow: 'واحدة واحدة لو سمحت. جرّب بعد دقيقة.', neterr: 'مقدرناش نوصل للقائمة. جرّب تاني بعد شوية.', sending: 'جارٍ الإرسال…',
     sha: 'SHA-256: ', mb: 'ميجابايت', soon_label: 'قريبًا', link_soon: 'قريبًا'
   };

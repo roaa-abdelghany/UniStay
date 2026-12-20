@@ -16,8 +16,8 @@
     "note": "Leave empty while the apps are not published: the badges stay marked as mockups. Fill in the real listing URL to turn a badge into a live link."
   },
   "links": {
-    "privacy": "",
-    "terms": "",
-    "contact": ""
+    "privacy": "privacy.html",
+    "terms": "terms.html",
+    "contact": "privacy.html#contact"
   }
 }

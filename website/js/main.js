@@ -72,6 +72,7 @@
 
   /* ---------- language ---------- */
   function initLang() {
+    document.addEventListener('langchange', function () { var h = $('[data-hello]'); if (h) h.setAttribute('aria-label', t('hello_aria')); });
     var saved = null; try { saved = localStorage.getItem('unistay-lang'); } catch (e) {}
     var l = saved || ((navigator.language || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en');
     I18N.apply(l);
@@ -81,7 +82,7 @@
 
   /* ---------- hero ---------- */
   function hero() {
-    var w = $('#heroWalker'), bub = $('#heroBubble'), btn = $('[data-hello]', w), i = 0;
+    var w = $('#heroWalker'), bub = $('#heroBubble'), btn = $('[data-hello]', w), i = 0, taps = 0;
     var line = ['hb1', 'hb2', 'hb3', 'hb4'];
     var ch = $('.char', w);
     function arrived() {
@@ -92,6 +93,8 @@
     ch.classList.add('walking');
     w.addEventListener('animationend', function (e) { if (e.target === w) arrived(); });
     btn.addEventListener('click', function () {
+      taps++;
+      if (taps % 6 === 0) { Characters.play(w, 'spin', 1300); Characters.mood(w, 'dizzy', 1800); say(bub, t('hb5'), 2600); return; }
       Characters.play(w, 'wave', 2200); Characters.mood(w, 'big', 2200);
       say(bub, t(line[i % line.length]), 2800); i++;
     });

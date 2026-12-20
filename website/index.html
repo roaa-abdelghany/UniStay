@@ -6,16 +6,16 @@
 <title>UniStay: a room near your university, without the chase</title>
 <meta name="description" content="UniStay helps students in Egypt find a room near their university and helps landlords find the right student. Join the early-access wishlist.">
 <meta name="theme-color" content="#144272">
+<meta property="og:type" content="website">
+<meta property="og:title" content="UniStay: a room near your university, without the chase">
+<meta property="og:description" content="Student housing in Egypt. Find a room near campus, ask for a visit, chat, move in. Join the early-access wishlist.">
+<meta property="og:site_name" content="UniStay">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index,follow">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<script>
-/* Pick the language before the first paint so a reload never flashes English first. */
-(function(){var l=null;try{l=localStorage.getItem('unistay-lang')}catch(e){}
-if(!l)l=((navigator.language||'').toLowerCase().indexOf('ar')===0)?'ar':'en';
-var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr';
-if(l==='ar'){d.classList.add('pending');setTimeout(function(){d.classList.remove('pending')},2000);}})();
-</script>
-<link rel="stylesheet" href="css/style.css?v=4">
-<link rel="stylesheet" href="css/characters.css?v=4">
+<script src="js/lang-boot.js?v=6"></script>
+<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/characters.css?v=6">
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
@@ -239,16 +239,16 @@ if(l==='ar'){d.classList.add('pending');setTimeout(function(){d.classList.remove
     <a class="brand" href="#top" aria-label="UniStay"><img src="assets/logo.svg" alt="" width="26" height="28"><span>UniStay</span></a>
     <p data-i18n="foot_line">Built for students and landlords in Egypt.</p>
     <nav aria-label="Footer" class="foot-links">
-      <a data-link="privacy" href="#" data-i18n="l_privacy">Privacy</a>
-      <a data-link="terms" href="#" data-i18n="l_terms">Terms</a>
-      <a data-link="contact" href="#" data-i18n="l_contact">Contact</a>
+      <a data-link="privacy" href="privacy.html" data-i18n="l_privacy">Privacy</a>
+      <a data-link="terms" href="terms.html" data-i18n="l_terms">Terms</a>
+      <a data-link="contact" href="privacy.html#contact" data-i18n="l_contact">Contact</a>
       <button type="button" class="lang-btn" data-lang-toggle aria-label="Switch language" lang="ar">العربية</button>
     </nav>
   </div>
 </footer>
 
-<script src="js/characters.js?v=4"></script>
-<script src="js/i18n.js?v=4"></script>
-<script src="js/main.js?v=4"></script>
+<script src="js/characters.js?v=6"></script>
+<script src="js/i18n.js?v=6"></script>
+<script src="js/main.js?v=6"></script>
 </body>
 </html>
