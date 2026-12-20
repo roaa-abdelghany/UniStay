@@ -179,11 +179,13 @@ class ApiPropertyRepository implements PropertyRepository {
   }
 
   @override
-  Future<void> setAvailability(String propertyId, AvailabilityStatus status, {int? availableBeds}) async {
+  Future<void> setAvailability(String propertyId, AvailabilityStatus status,
+      {int? availableBeds, String? Function()? availableFrom}) async {
     try {
       await _api.patch('/v1/listings/${Uri.encodeComponent(propertyId)}', {
         'availability': status.label,
         if (availableBeds != null) 'availableBeds': availableBeds,
+        if (availableFrom != null) 'availableFrom': availableFrom(),
       });
     } on ApiException catch (e) {
       throw e.toFailure();

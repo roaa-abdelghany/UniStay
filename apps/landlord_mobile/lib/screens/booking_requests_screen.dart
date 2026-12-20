@@ -9,6 +9,7 @@ import 'package:unistay_domain/unistay_domain.dart';
 import 'package:unistay_shared_features/unistay_shared_features.dart';
 
 import '../state/landlord_state.dart';
+import '../widgets/reject_dialog.dart';
 
 class BookingRequestsScreen extends StatefulWidget {
   const BookingRequestsScreen({super.key, this.target});
@@ -71,11 +72,17 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     );
   }
 
-  Future<void> _update(Booking b, BookingStatus status) async {
+  Future<void> _update(Booking b, BookingStatus status, {RejectAnswer? why}) async {
     final me = context.read<SessionCubit>().state.profile;
     if (me == null) return;
     try {
-      await context.services.actions.updateBookingStatus(me: me, booking: b, status: status);
+      await context.services.actions.updateBookingStatus(
+        me: me,
+        booking: b,
+        status: status,
+        rejectReason: why?.reason,
+        rejectNote: why?.note,
+      );
       if (mounted) showToast(context, context.l10n.bookingUpdatedTo(status.localized(context.l10n)));
     } on AppFailure catch (e) {
       if (mounted) showToast(context, failureText(context.l10n, e), ToastType.error);
@@ -97,17 +104,10 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     if (ok && mounted) await _update(b, BookingStatus.cancelled);
   }
 
-  /// Asks first: a rejected request cannot be reopened.
+  /// Asks first, and for an optional reason the student will see: a rejected request cannot be reopened.
   Future<void> _reject(Booking b) async {
-    final l = context.l10n;
-    final ok = await showConfirmDialog(
-      context,
-      title: l.landlordRejectRequestTitle,
-      message: l.landlordRejectRequestBody,
-      confirmLabel: l.commonReject,
-      danger: true,
-    );
-    if (ok && mounted) await _update(b, BookingStatus.rejected);
+    final answer = await showRejectDialog(context);
+    if (answer != null && mounted) await _update(b, BookingStatus.rejected, why: answer);
   }
 
   void _chat(Booking b) {
@@ -239,6 +239,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     );
   }
 
+  /// The student's number is for an accepted request: before that, the chat is the way to reach them.
+  bool _phoneShown(Booking b) => b.status == BookingStatus.accepted;
+
   /// The student's name (and phone, when the request carries one). It opens their profile, unless
   /// their account is deleted or the landlord blocked them.
   Widget _studentLine(Booking b) {
@@ -255,7 +258,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
           TextSpan(
               text: context.inSentence(personNameText(l, b.studentName)),
               style: TextStyle(fontWeight: FontWeight.w700, color: opens ? p.primaryText : null)),
-          if (b.studentPhone.isNotEmpty) TextSpan(text: ' (${context.inSentence(b.studentPhone)})'),
+          if (b.studentPhone.isNotEmpty && _phoneShown(b))
+            TextSpan(text: ' (${context.inSentence(b.studentPhone)})'),
         ],
       ),
     );
@@ -408,6 +412,13 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
                     style: TextStyle(color: p.dangerText)),
               ),
             ),
+          if (_phoneShown(b) && b.studentPhone.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            PhoneButtons(
+              phone: b.studentPhone,
+              message: context.l10n.landlordStudentWhatsAppMessage(b.propertyTitle),
+            ),
+          ],
           RequestActions(booking: b),
         ],
       ),

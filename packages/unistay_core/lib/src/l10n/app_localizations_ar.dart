@@ -4827,4 +4827,57 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contactWhatsAppFailed => 'تعذر فتح واتساب.';
+
+  @override
+  String get landlordAvailabilityTitle => 'الأسرّة المتاحة';
+
+  @override
+  String get landlordAvailabilityBeds => 'الأسرّة المتاحة الآن';
+
+  @override
+  String get landlordAvailabilityFrom => 'متاح من (اختياري)';
+
+  @override
+  String get landlordAvailabilityFromHint =>
+      'حدد التاريخ عندما لا يوجد سرير متاح الآن لكن سيتوفر سرير.';
+
+  @override
+  String get landlordAvailabilitySave => 'حفظ';
+
+  @override
+  String get landlordAvailabilityEdit => 'الأسرّة والتواريخ';
+
+  @override
+  String get landlordAvailabilityMinus => 'سرير أقل';
+
+  @override
+  String get landlordAvailabilityPlus => 'سرير أكثر';
+
+  @override
+  String landlordStudentWhatsAppMessage(String title) {
+    return 'مرحباً، بخصوص طلبك للإعلان \"$title\" على UniStay.';
+  }
+
+  @override
+  String get rejectReasonTitle => 'لماذا ترفض هذا الطلب؟';
+
+  @override
+  String get rejectReasonFull => 'لا يوجد سرير متاح';
+
+  @override
+  String get rejectReasonDate => 'هذا التاريخ غير مناسب';
+
+  @override
+  String get rejectReasonOther => 'سبب آخر';
+
+  @override
+  String get rejectNoteLabel => 'رسالة إلى الطالب (اختياري)';
+
+  @override
+  String rejectReasonShown(String reason) {
+    return 'السبب: $reason';
+  }
+
+  @override
+  String get rejectFromLandlord => 'من المؤجر';
 }

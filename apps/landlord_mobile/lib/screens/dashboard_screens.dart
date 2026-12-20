@@ -8,6 +8,7 @@ import 'package:unistay_domain/unistay_domain.dart';
 import 'package:unistay_shared_features/unistay_shared_features.dart';
 
 import '../state/landlord_state.dart';
+import '../widgets/availability_dialog.dart';
 import '../widgets/hidden_listing_mark.dart';
 export 'booking_requests_screen.dart';
 
@@ -894,20 +895,38 @@ class _StatCard extends StatelessWidget {
 class MyPropertiesScreen extends StatelessWidget {
   const MyPropertiesScreen({super.key});
 
+  /// Marks a listing full, or asks how many beds are free before marking it available: an available
+  /// listing has a free bed (a move-in can only be accepted into one), and the landlord knows how many.
   Future<void> _toggleAvailability(BuildContext context, Property prop) async {
-    final next = prop.availability == AvailabilityStatus.fullyBooked
-        ? AvailabilityStatus.available
-        : AvailabilityStatus.fullyBooked;
-    // An available listing has a free bed: a move-in can only be accepted into one.
-    final beds = next == AvailabilityStatus.available && prop.availableBeds <= 0
-        ? 1
-        : null;
+    if (prop.availability == AvailabilityStatus.fullyBooked) {
+      final choice = await showAvailabilityDialog(context, prop, markingAvailable: true);
+      if (choice == null || !context.mounted) return;
+      return _save(context, prop, choice);
+    }
+    return _write(context, prop, AvailabilityStatus.fullyBooked);
+  }
+
+  /// The "beds and dates" editor: no free bed means fully booked, any free bed means available.
+  Future<void> _editAvailability(BuildContext context, Property prop) async {
+    final choice = await showAvailabilityDialog(context, prop);
+    if (choice == null || !context.mounted) return;
+    return _save(context, prop, choice);
+  }
+
+  Future<void> _save(BuildContext context, Property prop, AvailabilityChoice choice) => _write(
+        context,
+        prop,
+        choice.beds <= 0 ? AvailabilityStatus.fullyBooked : AvailabilityStatus.available,
+        beds: choice.beds,
+        from: () => choice.from,
+      );
+
+  Future<void> _write(BuildContext context, Property prop, AvailabilityStatus next,
+      {int? beds, String? Function()? from}) async {
     try {
       await context.services.actions
-          .setAvailability(prop.landlordId, prop.id, next, availableBeds: beds);
-      if (context.mounted) {
-        showToast(context, context.l10n.landlordPropertyUpdated);
-      }
+          .setAvailability(prop.landlordId, prop.id, next, availableBeds: beds, availableFrom: from);
+      if (context.mounted) showToast(context, context.l10n.landlordPropertyUpdated);
     } on AppFailure catch (e) {
       if (context.mounted) {
         showToast(context, failureText(context.l10n, e), ToastType.error);
@@ -1095,6 +1114,17 @@ class MyPropertiesScreen extends StatelessWidget {
                 tooltip: l.landlordMoreActions(prop.title),
                 icon: Icon(Icons.more_vert_rounded, color: p.textSecondary),
                 itemBuilder: (_) => [
+                  PopupMenuItem<void>(
+                    key: ValueKey('beds-${prop.id}'),
+                    onTap: () => _editAvailability(context, prop),
+                    child: Row(
+                      children: [
+                        Icon(Icons.bed_outlined, size: 20, color: p.textBody),
+                        const SizedBox(width: 10),
+                        Flexible(child: Text(l.landlordAvailabilityEdit)),
+                      ],
+                    ),
+                  ),
                   PopupMenuItem<void>(
                     onTap: () => _delete(context, prop),
                     child: Row(

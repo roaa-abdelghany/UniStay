@@ -8172,6 +8172,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open WhatsApp.'**
   String get contactWhatsAppFailed;
+
+  /// No description provided for @landlordAvailabilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Beds free'**
+  String get landlordAvailabilityTitle;
+
+  /// No description provided for @landlordAvailabilityBeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Beds free now'**
+  String get landlordAvailabilityBeds;
+
+  /// No description provided for @landlordAvailabilityFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Free from (optional)'**
+  String get landlordAvailabilityFrom;
+
+  /// No description provided for @landlordAvailabilityFromHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set when no bed is free now but one will be.'**
+  String get landlordAvailabilityFromHint;
+
+  /// No description provided for @landlordAvailabilitySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get landlordAvailabilitySave;
+
+  /// No description provided for @landlordAvailabilityEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Beds & dates'**
+  String get landlordAvailabilityEdit;
+
+  /// No description provided for @landlordAvailabilityMinus.
+  ///
+  /// In en, this message translates to:
+  /// **'One bed fewer'**
+  String get landlordAvailabilityMinus;
+
+  /// No description provided for @landlordAvailabilityPlus.
+  ///
+  /// In en, this message translates to:
+  /// **'One bed more'**
+  String get landlordAvailabilityPlus;
+
+  /// No description provided for @landlordStudentWhatsAppMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, about your request for \"{title}\" on UniStay.'**
+  String landlordStudentWhatsAppMessage(String title);
+
+  /// No description provided for @rejectReasonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you rejecting this?'**
+  String get rejectReasonTitle;
+
+  /// No description provided for @rejectReasonFull.
+  ///
+  /// In en, this message translates to:
+  /// **'No bed is free'**
+  String get rejectReasonFull;
+
+  /// No description provided for @rejectReasonDate.
+  ///
+  /// In en, this message translates to:
+  /// **'That date does not work'**
+  String get rejectReasonDate;
+
+  /// No description provided for @rejectReasonOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Another reason'**
+  String get rejectReasonOther;
+
+  /// No description provided for @rejectNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Message to the student (optional)'**
+  String get rejectNoteLabel;
+
+  /// No description provided for @rejectReasonShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String rejectReasonShown(String reason);
+
+  /// No description provided for @rejectFromLandlord.
+  ///
+  /// In en, this message translates to:
+  /// **'From the landlord'**
+  String get rejectFromLandlord;
 }
 
 class _AppLocalizationsDelegate

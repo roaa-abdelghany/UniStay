@@ -1422,5 +1422,21 @@
   "contactWhatsApp": "واتساب",
   "contactWhatsAppLandlord": "مراسلة {name} على واتساب",
   "contactWhatsAppMessage": "مرحباً، أنا مهتم بالإعلان \"{title}\" على UniStay.",
-  "contactWhatsAppFailed": "تعذر فتح واتساب."
+  "contactWhatsAppFailed": "تعذر فتح واتساب.",
+  "landlordAvailabilityTitle": "الأسرّة المتاحة",
+  "landlordAvailabilityBeds": "الأسرّة المتاحة الآن",
+  "landlordAvailabilityFrom": "متاح من (اختياري)",
+  "landlordAvailabilityFromHint": "حدد التاريخ عندما لا يوجد سرير متاح الآن لكن سيتوفر سرير.",
+  "landlordAvailabilitySave": "حفظ",
+  "landlordAvailabilityEdit": "الأسرّة والتواريخ",
+  "landlordAvailabilityMinus": "سرير أقل",
+  "landlordAvailabilityPlus": "سرير أكثر",
+  "landlordStudentWhatsAppMessage": "مرحباً، بخصوص طلبك للإعلان \"{title}\" على UniStay.",
+  "rejectReasonTitle": "لماذا ترفض هذا الطلب؟",
+  "rejectReasonFull": "لا يوجد سرير متاح",
+  "rejectReasonDate": "هذا التاريخ غير مناسب",
+  "rejectReasonOther": "سبب آخر",
+  "rejectNoteLabel": "رسالة إلى الطالب (اختياري)",
+  "rejectReasonShown": "السبب: {reason}",
+  "rejectFromLandlord": "من المؤجر"
 }

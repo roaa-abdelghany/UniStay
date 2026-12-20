@@ -73,8 +73,13 @@ class _FakeBookings implements BookingRepository {
 
   @override
   Future<void> updateStatus(String bookingId, BookingStatus status,
-          {required String updatedBy, String? date, String? timeSlot}) async =>
-      updated.add((bookingId, status));
+          {required String updatedBy, String? date, String? timeSlot, String? rejectReason, String? rejectNote}) async {
+    updated.add((bookingId, status));
+    why.add((rejectReason, rejectNote));
+  }
+
+  /// The reason and note each [updateStatus] carried (null when none).
+  final why = <(String?, String?)>[];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -337,8 +342,19 @@ class _FakeProperties implements PropertyRepository {
   final availability = <(String, AvailabilityStatus, int?)>[];
 
   @override
-  Future<void> setAvailability(String propertyId, AvailabilityStatus status, {int? availableBeds}) async =>
-      availability.add((propertyId, status, availableBeds));
+  Future<void> setAvailability(String propertyId, AvailabilityStatus status,
+      {int? availableBeds, String? Function()? availableFrom}) async =>
+      _record(propertyId, status, availableBeds, availableFrom);
+
+  /// The free-from day each call set: null when it left the day alone, else a function giving it.
+  final fromAsked = <String?>[];
+  final fromLeftAlone = <bool>[];
+
+  void _record(String id, AvailabilityStatus status, int? beds, String? Function()? from) {
+    availability.add((id, status, beds));
+    fromLeftAlone.add(from == null);
+    fromAsked.add(from?.call());
+  }
 
   /// The listings [delete] was asked to remove.
   final deleted = <String>[];
@@ -804,23 +820,98 @@ void main() {
     await tester.pump(const Duration(seconds: 4)); // let the toast timer finish
   });
 
-  testWidgets('marking a listing with no free bed available gives it one', (tester) async {
+  testWidgets('rejecting with a reason and a note sends both to the student', (tester) async {
+    final repo = await _pumpRequests(tester, [
+      _booking(id: 'b1', studentName: 'Sara Ali', studentVerified: false),
+    ]);
+
+    await tester.tap(find.text('Reject'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reject-note')), findsNothing, reason: 'the note comes with a reason');
+    await tester.tap(find.byKey(const Key('reject-reason-date')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('reject-note')), '  Try the 20th instead  ');
+    await tester.tap(find.byKey(const Key('reject-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(repo.updated, [('b1', BookingStatus.rejected)]);
+    expect(repo.why, [('date', 'Try the 20th instead')]);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a reason can be taken back, and then nothing is sent', (tester) async {
+    final repo = await _pumpRequests(tester, [
+      _booking(id: 'b1', studentName: 'Sara Ali', studentVerified: false),
+    ]);
+
+    await tester.tap(find.text('Reject'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('reject-reason-full')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('reject-reason-full')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('reject-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(repo.updated, [('b1', BookingStatus.rejected)]);
+    expect(repo.why, [('', '')]);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('marking available asks how many beds are free, starting from one, not guessing', (tester) async {
     final repo = await _pumpProperties(
         tester, [_listing(availableBeds: 0, availability: AvailabilityStatus.fullyBooked)]);
 
     await tester.tap(find.text('Mark Available'));
+    await tester.pumpAndSettle();
+    expect(find.text('Beds free'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '1');
+    expect(repo.availability, isEmpty, reason: 'nothing is written before the landlord answers');
+
+    await tester.tap(find.byKey(const Key('beds-plus')));
+    await tester.tap(find.byKey(const Key('beds-plus')));
     await tester.pump();
-    expect(repo.availability, [('p1', AvailabilityStatus.available, 1)]);
+    await tester.tap(find.byKey(const Key('availability-save')));
+    await tester.pumpAndSettle();
+    expect(repo.availability, [('p1', AvailabilityStatus.available, 3)]);
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('marking available keeps a free bed count', (tester) async {
+  testWidgets('marking available offers the own free beds of the listing and cannot go below one', (tester) async {
     final repo = await _pumpProperties(
         tester, [_listing(availableBeds: 3, availability: AvailabilityStatus.fullyBooked)]);
 
     await tester.tap(find.text('Mark Available'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '3');
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byKey(const Key('beds-minus')), warnIfMissed: false);
+      await tester.pump();
+    }
+    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '1');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.availability, isEmpty);
+  });
+
+  testWidgets('the beds and dates editor: no free bed means fully booked, with the day beds free up', (tester) async {
+    final repo = await _pumpProperties(tester, [_listing(availableBeds: 2)]);
+
+    await tester.tap(find.byKey(const ValueKey('menu-p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('beds-p1')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '2');
+    await tester.tap(find.byKey(const Key('beds-minus')));
+    await tester.tap(find.byKey(const Key('beds-minus')));
     await tester.pump();
-    expect(repo.availability, [('p1', AvailabilityStatus.available, null)]);
+    expect(tester.widget<Text>(find.byKey(const Key('beds-value'))).data, '0');
+    await tester.tap(find.byKey(const Key('availability-save')));
+    await tester.pumpAndSettle();
+
+    expect(repo.availability, [('p1', AvailabilityStatus.fullyBooked, 0)]);
+    expect(repo.fromLeftAlone, [false], reason: 'the editor always says what the day is');
+    expect(repo.fromAsked, [null]);
     await tester.pump(const Duration(seconds: 4));
   });
 
@@ -830,6 +921,7 @@ void main() {
     await tester.tap(find.text('Mark Full'));
     await tester.pump();
     expect(repo.availability, [('p1', AvailabilityStatus.fullyBooked, null)]);
+    expect(repo.fromLeftAlone, [true], reason: 'marking full does not touch the free-from day');
     await tester.pump(const Duration(seconds: 4));
   });
 

@@ -22,6 +22,8 @@ class Booking {
     required this.createdAt,
     this.studentVerified = false,
     this.updatedBy = '',
+    this.rejectReason = '',
+    this.rejectNote = '',
   });
 
   final String id;
@@ -49,6 +51,15 @@ class Booking {
 
   /// Uid of the user who last wrote the booking (`system` for server changes).
   final String updatedBy;
+
+  /// Why the landlord rejected it: one of [rejectReasons], or '' when no reason was given.
+  final String rejectReason;
+
+  /// An optional line from the landlord to the student, at most [rejectNoteMax] characters.
+  final String rejectNote;
+
+  static const rejectReasons = ['full', 'date', 'other'];
+  static const rejectNoteMax = 300;
 
   /// Time slot used for move-in (`booking`) requests, which have no visit time.
   static const moveInSlot = 'Move-in';
@@ -99,6 +110,9 @@ class Booking {
         'createdAt': createdAt,
         'studentVerified': studentVerified,
         'updatedBy': updatedBy,
+        // Only a rejection has them; a new request is written without.
+        if (rejectReason.isNotEmpty) 'rejectReason': rejectReason,
+        if (rejectNote.isNotEmpty) 'rejectNote': rejectNote,
       };
 
   factory Booking.fromMap(String id, Map<String, dynamic> m) => Booking(
@@ -121,5 +135,9 @@ class Booking {
         createdAt: readMillis(m['createdAt']),
         studentVerified: readBool(m['studentVerified']),
         updatedBy: readString(m['updatedBy']),
+        rejectReason: _knownReason(readString(m['rejectReason'])),
+        rejectNote: readString(m['rejectNote']),
       );
+
+  static String _knownReason(String v) => rejectReasons.contains(v) ? v : '';
 }
