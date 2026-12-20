@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { FirebaseVerifier } from './auth/firebase';
 import { buildModule } from './app.module';
 import { BillingService } from './billing/billing.service';
 import { MemoryBillingStore } from './billing/memory.store';
@@ -29,7 +30,7 @@ async function main() {
     const db = new MemoryDb();
     parts = { db, store: new MemoryBillingStore(db), identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db), market: new MemoryMarketStore(db), chat: new MemoryChatStore(db) };
   }
-  const app = await NestFactory.create(buildModule(parts));
+  const app = await NestFactory.create(buildModule({ ...parts, firebase: process.env.FIREBASE_PROJECT_ID ? new FirebaseVerifier(process.env.FIREBASE_PROJECT_ID) : null }));
   app.enableShutdownHooks();
   // Ends boosts, warns of ending plans, pauses listings over the plan and removes old receipts. Every step is safe to
   // repeat, so a restart or a second process does no harm.

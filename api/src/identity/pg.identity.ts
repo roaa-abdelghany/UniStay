@@ -37,6 +37,39 @@ export class PgIdentityStore implements IdentityStore {
     return r.rowCount === 1;
   }
 
+  async putUser(u: UserRecord) {
+    try {
+      const r = await this.pool.query(
+        `insert into users (id, role, name, email, phone, suspended, password_hash, created_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)
+         on conflict (id) do update set role = excluded.role, name = excluded.name, email = excluded.email,
+           phone = excluded.phone, suspended = excluded.suspended
+         returning (xmax = 0) as created`,
+        [u.id, u.role, u.name, u.email, u.phone, u.suspended, u.passwordHash ?? null, u.createdAt ?? Date.now()],
+      );
+      return r.rows[0].created ? ('created' as const) : ('updated' as const);
+    } catch (e: any) {
+      if (e?.code === '23505') return 'email-taken' as const;
+      throw e;
+    }
+  }
+  async addAdmin(id: string) { await this.pool.query('insert into admins (user_id) values ($1) on conflict do nothing', [id]); }
+  async searchUsers(q: string, limit: number) {
+    const like = `%${q.trim().toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const r = await this.pool.query(
+      `select ${COLS} from users where lower(name) like $1 or lower(email) like $1 order by coalesce(created_at, 0) desc limit $2`, [like, limit]);
+    return r.rows.map(userOf);
+  }
+  async setSuspended(id: string, suspended: boolean) {
+    return (await this.pool.query('update users set suspended = $2 where id = $1', [id, suspended])).rowCount === 1;
+  }
+  async userCounts() {
+    const r = (await this.pool.query(
+      `select count(*) filter (where role = 'student') as s, count(*) filter (where role = 'landlord') as l, count(*) filter (where suspended) as x from users`)).rows[0];
+    const a = (await this.pool.query('select count(*) as n from admins')).rows[0];
+    return { student: Number(r.s), landlord: Number(r.l), admin: Number(a.n), suspended: Number(r.x) };
+  }
+
   async saveRefresh(r: RefreshRecord) {
     await this.pool.query(
       'insert into refresh_tokens (id, user_id, family, hash, expires_at, revoked) values ($1, $2, $3, $4, $5, $6)',

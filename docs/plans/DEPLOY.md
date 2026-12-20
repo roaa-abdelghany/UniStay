@@ -32,9 +32,9 @@ Free limits change: check Firebase's and Oracle's own pricing pages as you go.
 - [ ] **1.12 First administrator.** Register through the API, then on B: `docker compose -f server-b.compose.yml exec db psql -U unistay -c "insert into admins (user_id) select id from users where email='<your email>'"`.
 - [ ] **1.13 Updating later.** On A: `git pull && docker compose -f server-a.compose.yml up -d --build`. Back out: `git checkout <old commit>`, same command.
 
-## STAGE 2: Move the app's data and logic to Oracle, one area at a time (needs Phase 8 first)
+## STAGE 2: Move the app's data and logic to Oracle, one area at a time
 
-Phase 8 (next, built by me): API accepts Firebase sign-in tokens; the admin endpoints; a Firestore → PostgreSQL copy script. Then, for each area below, repeat:
+Phase 8 is built: the API accepts Firebase sign-in tokens (set `FIREBASE_PROJECT_ID` in server A's `.env`), has the admin endpoints, and `api/scripts/copy-firestore.ts` copies **users, admins and listings** (rehearse first: `bash api/scripts/rehearse-copy.sh`). Copy scripts for bookings, reviews, chat, support and billing come with their own stages. For each area below, repeat:
 
 1. Run the copy script on the **emulator data** to rehearse, then on a staging database, then compare counts.
 2. Run it on production data in a quiet hour; turn the area's app flag on for 10% of users, then 50%, then 100%.

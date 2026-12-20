@@ -27,6 +27,13 @@ export interface MarketStore {
   /** `lockKey` names what the work touches (a booking, a listing); work on the same key never overlaps. */
   tx<T>(lockKey: string, fn: (tx: MarketTx) => Promise<T>): Promise<T>;
   booking(id: string): Promise<Doc | null>;
+  /** Counts of requests by status. */
+  bookingCounts(): Promise<Record<string, number>>;
+  /** Saves a report under its id (`propertyId__reporterId`); false when that reporter already reported it. */
+  insertReport(id: string, doc: Doc): Promise<boolean>;
+  report(id: string): Promise<Doc | null>;
+  reports(status: string | undefined, limit: number): Promise<Doc[]>;
+  patchReport(id: string, patch: Doc): Promise<boolean>;
   /** Requests where the person is the student or the landlord, newest first. */
   bookingsOf(uid: string, limit: number): Promise<Doc[]>;
   reviewsOf(propertyId: string, limit: number): Promise<Doc[]>;

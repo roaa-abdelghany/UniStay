@@ -7,6 +7,9 @@ export interface ListingStore {
   /** Merges `patch` into the listing; false when there is no such listing. */
   update(id: string, patch: Doc): Promise<boolean>;
   remove(id: string): Promise<boolean>;
+  /** Adds or replaces a listing under a given id (the data copy keeps Firestore's ids). */
+  put(id: string, doc: Doc): Promise<void>;
+  counts(): Promise<{ total: number; hidden: number; paused: number; featured: number }>;
   byLandlord(landlordId: string): Promise<Doc[]>;
   /** Listings students may see (not hidden, not paused), newest first, at most `limit`. */
   live(limit: number): Promise<Doc[]>;

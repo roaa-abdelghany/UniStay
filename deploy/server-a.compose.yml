@@ -7,6 +7,7 @@ services:
     environment:
       DATABASE_URL: postgres://unistay:${DB_PASSWORD}@${DB_HOST}:5432/unistay
       JWT_SECRET: ${JWT_SECRET}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}   # set to accept Firebase sign-in tokens (the apps' own)
       PORT: "3000"
   caddy:
     image: caddy:2-alpine

@@ -33,6 +33,13 @@ export interface IdentityStore {
   isAdmin(id: string): Promise<boolean>;
   /** False when the email is already taken (the check and the insert are one step). */
   createUser(user: UserRecord): Promise<boolean>;
+  /** Adds or updates an account by id (keeps its password hash); `email-taken` when another account has the email. Used by the data copy. */
+  putUser(user: UserRecord): Promise<'created' | 'updated' | 'email-taken'>;
+  addAdmin(id: string): Promise<void>;
+  /** Accounts whose name or email contains `q` (any when empty), newest first. */
+  searchUsers(q: string, limit: number): Promise<UserRecord[]>;
+  setSuspended(id: string, suspended: boolean): Promise<boolean>;
+  userCounts(): Promise<{ student: number; landlord: number; admin: number; suspended: number }>;
   saveRefresh(r: RefreshRecord): Promise<void>;
   refreshByHash(hash: string): Promise<RefreshRecord | null>;
   /** Spends `oldId` and stores `next` together; false when `oldId` was already spent. */
