@@ -10,6 +10,7 @@ enum AdminSection {
   reviews(Icons.rate_review_outlined),
   reports(Icons.flag_outlined),
   support(Icons.support_agent_outlined),
+  billing(Icons.payments_outlined),
   activity(Icons.history);
 
   const AdminSection(this.icon);

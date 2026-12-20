@@ -56,6 +56,11 @@ const TEXT = {
     chore_check: ['Check a task', '“{task}” is marked as done. Open My Room to say whether it was.'],
     chore_done: ['Task confirmed', 'Your roommates confirmed “{task}”. Points earned: {points}.'],
     chore_refused: ['Task not accepted', 'Your roommates did not accept “{task}” yet. It is still yours.'],
+    order_paid: ['Payment confirmed', '{item} is active. Receipt {receipt}.'],
+    order_rejected: ['Payment not accepted', '{item}: {reason}'],
+    plan_expiring: ['Your plan ends soon', '{plan} ends in {days} day(s). Renew to keep your extra listings showing.'],
+    listings_over_limit: ['Too many listings for your plan', '{count} listing(s) will be paused in {days} days unless you renew or upgrade. Nothing is deleted.'],
+    listings_paused: ['Listings paused', '{count} listing(s) are paused because they are over your plan. Renew to show them again. Nothing was deleted.'],
   },
   ar: {
     welcome: ['مرحباً بك في يونيستاي', 'أهلاً {name}، حسابك كـ {roleText} جاهز.'],
@@ -77,6 +82,11 @@ const TEXT = {
     chore_check: ['تحقق من مهمة', 'عُلِّمت مهمة «{task}» كمنجزة. افتح «غرفتي» لتؤكد ذلك أو ترفضه.'],
     chore_done: ['تأكدت المهمة', 'أكد زملاؤك إنجاز «{task}». النقاط المكتسبة: {points}.'],
     chore_refused: ['لم تُقبل المهمة', 'لم يقبل زملاؤك «{task}» بعد. ما زالت مهمتك.'],
+    order_paid: ['تم تأكيد الدفع', 'تم تفعيل {item}. رقم الإيصال {receipt}.'],
+    order_rejected: ['لم يُقبل الدفع', '{item}: {reason}'],
+    plan_expiring: ['باقتك على وشك الانتهاء', 'تنتهي {plan} خلال {days} يوم. جدّد لتبقى إعلاناتك الإضافية ظاهرة.'],
+    listings_over_limit: ['إعلاناتك أكثر من باقتك', 'سيتم إيقاف {count} إعلان خلال {days} أيام ما لم تجدد أو ترقّي باقتك. لا يتم حذف أي شيء.'],
+    listings_paused: ['تم إيقاف إعلانات', 'تم إيقاف {count} إعلان لأنها تتجاوز باقتك. جدّد لإظهارها من جديد. لم يُحذف شيء.'],
   },
 };
 
@@ -98,6 +108,11 @@ const TYPE_FOR_CODE = {
   chore_check: 'match',
   chore_done: 'match',
   chore_refused: 'match',
+  order_paid: 'match',
+  order_rejected: 'match',
+  plan_expiring: 'match',
+  listings_over_limit: 'availability',
+  listings_paused: 'availability',
 };
 
 // What a tapped push of each notice opens. A booking notice opens its request (see pushData); the

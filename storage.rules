@@ -7,6 +7,22 @@ service firebase.storage {
     // (users/{uid}.role) who is not blocked, into their own folder, images only (no SVG), under 8 MB.
     // Delete: the landlord, or a verified admin. Blocked: rateLimits/{uid}.blockedUntil, as in
     // firestore.rules (notBlocked). Uploads over the photo limits are removed by onPhotoUploaded.
+    // Payment receipts: a picture of a transfer, private to its landlord and to administrators. The
+    // landlord uploads into their own folder; nobody changes one after it is sent (a new file is a new
+    // receipt). The functions delete it 90 days after the decision.
+    match /receipts/{landlordId}/{file} {
+      function adminReads() {
+        return firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+      }
+      allow read: if request.auth != null && (request.auth.uid == landlordId || adminReads());
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == landlordId
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow update, delete: if false;
+    }
+
     match /property_photos/{landlordId}/{file} {
       // Each Firestore document is read once, with let: Storage rules allow only two per request.
       function notBlocked() {

@@ -20,6 +20,10 @@ same change that adds a field. The account deletion and export code is built fro
 | Listing photos | Storage `property_photos/{landlordId}/` | public | until listing deletion |
 | Admin actions | `adminLog` | admins | kept, contains ids only |
 | Support tickets and messages | support collections | owner, admins | until deletion |
+| Payment receipt pictures | Storage `receipts/{landlordId}/` | the landlord and admins | 90 days after the order is decided (`dailyBillingUpkeep`) |
+| Orders and receipts (number, price, status, decision) | `orders` | the landlord, admins | kept for accounting; contains ids and amounts only |
+| Plan, boost and slot state | `landlordBilling`, `promotions`, `counters/orders` | the landlord (own), admins | plan record removed with the account; orders and promotions kept for accounting |
+| Prices, offers, payment instructions | `billingCatalog/config` | every signed-in user | kept |
 
 To confirm during Phase 1: exact retention for chat after one side deletes their account, and whether support
 messages need a fixed retention period.

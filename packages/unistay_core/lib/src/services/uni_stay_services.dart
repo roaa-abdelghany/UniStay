@@ -6,6 +6,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
 import '../firebase/firebase_auth_repository.dart';
+import '../firebase/firebase_billing_repository.dart';
 import '../firebase/firestore_repositories.dart';
 import '../firebase/firestore_support_repository.dart';
 import '../firebase/functions_assistant_repository.dart';
@@ -43,6 +44,7 @@ class UniStayServices {
     this.support,
     this.home,
     this.media,
+    this.billing,
     LocalStore? local,
     ResendCooldown? verificationEmail,
     ResendCooldown? emailCodeWait,
@@ -73,6 +75,7 @@ class UniStayServices {
       support: FirestoreSupportRepository(),
       home: FunctionsHomeRepository(),
       media: defaultMediaUploader(),
+      billing: FirebaseBillingRepository(),
       verifications: FirestoreVerificationRepository(),
     );
   }
@@ -118,6 +121,9 @@ class UniStayServices {
 
   /// Stores profile pictures and listing videos; null where it is not wired up (tests).
   final MediaUploader? media;
+
+  /// Plans, boosts and orders; null where it is not wired up (tests), and then the Grow area is not offered.
+  final BillingRepository? billing;
 
   /// Account verification; null where it is not wired up (tests), and then nothing needs approval.
   final VerificationRepository? verifications;

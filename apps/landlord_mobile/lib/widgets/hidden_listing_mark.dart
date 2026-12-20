@@ -17,9 +17,24 @@ class HiddenListingMark extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => listing.hidden
-      ? Padding(padding: padding, child: _Mark(key: ValueKey(listing.landlordId), ownerId: listing.landlordId))
-      : const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    if (listing.paused) {
+      final ar = context.l10n.localeName.startsWith('ar');
+      return Padding(
+        padding: padding,
+        child: Pill(
+          label: ar ? 'متوقف: تجاوز باقتك. لم يُحذف' : 'Paused: over your plan. Nothing is deleted',
+          background: Colors.orange.shade100,
+          foreground: Colors.orange.shade900,
+          icon: Icons.pause_circle_outline,
+          fontSize: 12,
+        ),
+      );
+    }
+    return listing.hidden
+        ? Padding(padding: padding, child: _Mark(key: ValueKey(listing.landlordId), ownerId: listing.landlordId))
+        : const SizedBox.shrink();
+  }
 }
 
 class _Mark extends StatefulWidget {

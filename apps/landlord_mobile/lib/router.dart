@@ -6,6 +6,7 @@ import 'package:unistay_domain/unistay_domain.dart';
 import 'package:unistay_shared_features/unistay_shared_features.dart';
 
 import 'screens/analytics_screens.dart';
+import 'screens/grow_screen.dart';
 import 'screens/dashboard_screens.dart';
 import 'screens/property_form_screen.dart';
 import 'screens/property_overview_screen.dart';
@@ -18,7 +19,7 @@ final _rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 final _landlordReturnPaths = [
   RegExp(
     r'^/(dashboard|properties|properties/new|requests|messages|profile|edit-profile|notifications|blocked-people'
-    r'|verification|help|legal|analytics|open)$',
+    r'|verification|help|legal|analytics|grow|open)$',
   ),
   RegExp(r'^/properties/(?!new$)[^/]+$'),
   RegExp(r'^/analytics/[^/]+$'),
@@ -122,6 +123,12 @@ GoRouter buildLandlordRouter(SessionCubit session, {bool combined = false}) => G
                       label: context.l10n.landlordBookingRequests,
                       onTap: () => context.go(LandlordRoutes.requests),
                     ),
+                    if (context.services.billing != null)
+                      ProfileMenuEntry(
+                        icon: Icons.rocket_launch_outlined,
+                        label: context.l10n.localeName.startsWith('ar') ? 'نمّي إعلاناتك' : 'Grow your listings',
+                        onTap: () => context.push(LandlordRoutes.grow),
+                      ),
                   ],
                 ),
               ),
@@ -142,6 +149,11 @@ GoRouter buildLandlordRouter(SessionCubit session, {bool combined = false}) => G
           parentNavigatorKey: _rootKey,
           path: '/properties/:id/edit',
           builder: (_, s) => PropertyFormRoute(propertyId: s.pathParameters['id']),
+        ),
+        GoRoute(
+          parentNavigatorKey: _rootKey,
+          path: LandlordRoutes.grow,
+          builder: (_, __) => const GrowScreen(),
         ),
         GoRoute(
           parentNavigatorKey: _rootKey,

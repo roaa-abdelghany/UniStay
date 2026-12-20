@@ -5,6 +5,7 @@ export 'src/firebase/action_code_gateway.dart';
 export 'src/firebase/bootstrap.dart';
 export 'src/firebase/emulators.dart';
 export 'src/firebase/firebase_auth_repository.dart';
+export 'src/firebase/firebase_billing_repository.dart';
 export 'src/firebase/firestore_repositories.dart';
 export 'src/firebase/functions_assistant_repository.dart';
 export 'src/firebase/media_upload.dart';

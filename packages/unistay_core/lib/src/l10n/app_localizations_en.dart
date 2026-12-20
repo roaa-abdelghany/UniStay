@@ -3017,6 +3017,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminNavActivity => 'Activity log';
 
   @override
+  String get adminNavBilling => 'Money';
+
+  @override
   String get adminToggleTheme => 'Toggle dark mode';
 
   @override

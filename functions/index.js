@@ -27,6 +27,7 @@ const { decideBooking, decideReschedule, decideListing, bookingNames } = require
 const { decideAcceptance, releaseBed, releaseDeletedBed, releaseStay } = require('./lib/capacity');
 const { unfeatureIfRewritten, uninspectIfRewritten } = require('./lib/listing');
 const { markDuplicate } = require('./lib/listing-quality');
+const billing = require('./lib/billing-calls');
 const { endPendingBookings, hasBlocked, withholdsStatusNotice } = require('./lib/blocks');
 const { recordContact, recordMessageContact, followRename } = require('./lib/contacts');
 const {
@@ -546,6 +547,11 @@ exports.onListingCreated = limitedCreate('properties/{id}', async (event) => {
   if (outcome.result !== 'skipped' && outcome.result !== 'limit') {
     await markDuplicate(db(), snap.ref, p).catch((e) => logger.warn('duplicate check failed', { error: String(e) }));
   }
+  // A listing over what the landlord's plan allows is paused at once (lib/billing-calls.js); never deleted.
+  if (outcome.result !== 'skipped' && outcome.result !== 'limit') {
+    await billing.reconcileSlots(db(), uid, { immediate: true, tell: tellBilling })
+      .catch((e) => logger.warn('slot check failed', { error: String(e) }));
+  }
   await markDone(db(), uid, event.id);
 });
 
@@ -697,6 +703,34 @@ const assistantListings = listingCache(() => db());
 // Whether the callables take calls only from the apps (App Check). Off unless the functions' .env
 // file says ENFORCE_APP_CHECK=true (docs/RELEASE.md).
 const enforceAppCheck = process.env.ENFORCE_APP_CHECK === 'true';
+
+// Landlord billing (lib/billing.js, lib/billing-calls.js): the callables are the only way an order, a plan or
+// a boost is written. Every one checks who is calling; the apps never send a price.
+const tellBilling = (notice) => notify(db(), notice);
+const billingDeps = () => ({
+  db: db(),
+  tell: tellBilling,
+  fileExists: async (path) => (await getStorage().bucket().file(path).exists())[0],
+});
+const billingCall = (name, handler) => {
+  exports[name] = onCall({ maxInstances: 5, enforceAppCheck }, (request) =>
+    handler(billingDeps(), { uid: request.auth?.uid, data: request.data }));
+};
+['createOrder', 'attachReceipt', 'cancelOrder', 'reviewOrder', 'grantEntitlement', 'setCatalog']
+  .forEach((name) => billingCall(name, billing[name]));
+
+// Ends boosts, warns of plans about to end, pauses listings over the allowance after their notice and removes
+// old receipt pictures. Safe to run again.
+exports.dailyBillingUpkeep = onSchedule(
+  { schedule: 'every day 04:00', timeZone: 'Africa/Cairo', timeoutSeconds: 540, memory: '512MiB', retryCount: 3, maxInstances: 1 },
+  async () => {
+    const bucket = getStorage().bucket();
+    const result = await billing.dailyBillingUpkeep({
+      db: db(), tell: tellBilling, deleteFile: (path) => bucket.file(path).delete({ ignoreNotFound: true }),
+    });
+    logger.info('billing upkeep', result);
+  },
+);
 
 exports.assistantChat = onCall({ maxInstances: 2, enforceAppCheck }, async (request) => {
   const uid = request.auth?.uid;
