@@ -312,3 +312,14 @@ h2 { font-size: clamp(1.8rem, min(4.6vw, 7.2vh), 3.4rem); }
   .steps span { font-size: .88rem; line-height: 1.35; }
   .board { height: min(58vh, 520px); }
 }
+
+/* contrast + no flash */
+html.pending body { opacity: 0; }
+body { transition: opacity .15s; }
+.lead { color: #334155; }
+.kicker { color: #175EC2; }
+.steps li { opacity: .62; }
+.steps span { color: #475569; }
+.hero-copy { position: relative; z-index: 3; }
+.hero-scene { z-index: 1; }
+.walker { z-index: 2; }

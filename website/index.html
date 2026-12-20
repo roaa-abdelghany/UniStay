@@ -7,8 +7,15 @@
 <meta name="description" content="UniStay helps students in Egypt find a room near their university and helps landlords find the right student. Join the early-access wishlist.">
 <meta name="theme-color" content="#144272">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/characters.css">
+<script>
+/* Pick the language before the first paint so a reload never flashes English first. */
+(function(){var l=null;try{l=localStorage.getItem('unistay-lang')}catch(e){}
+if(!l)l=((navigator.language||'').toLowerCase().indexOf('ar')===0)?'ar':'en';
+var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr';
+if(l==='ar'){d.classList.add('pending');setTimeout(function(){d.classList.remove('pending')},2000);}})();
+</script>
+<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/characters.css?v=3">
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
@@ -240,8 +247,8 @@
   </div>
 </footer>
 
-<script src="js/characters.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/main.js"></script>
+<script src="js/characters.js?v=3"></script>
+<script src="js/i18n.js?v=3"></script>
+<script src="js/main.js?v=3"></script>
 </body>
 </html>

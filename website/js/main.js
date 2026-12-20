@@ -75,6 +75,7 @@
     var saved = null; try { saved = localStorage.getItem('unistay-lang'); } catch (e) {}
     var l = saved || ((navigator.language || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en');
     I18N.apply(l);
+    document.documentElement.classList.remove('pending');
     $$('[data-lang-toggle]').forEach(function (b) { b.addEventListener('click', function () { I18N.apply(I18N.lang === 'ar' ? 'en' : 'ar'); }); });
   }
 
@@ -295,7 +296,7 @@
     scenery(); Characters.mount();
     initLang();
     hero();
-    var updChaos = chaos(), updPath = pathChapter(); landlord(); wishlist(); applyConfig(); crowd();
+    var updChaos = chaos(), updPath = pathChapter(); landlord(); wishlist(); crowd();
     var tick = 0;
     function frame() { tick = 0; updChaos(); updPath(); }
     addEventListener('scroll', function () { if (!tick) tick = requestAnimationFrame(frame); }, { passive: true });
@@ -304,7 +305,8 @@
     rmQuery.addEventListener && rmQuery.addEventListener('change', function () { location.reload(); });
   }
 
-  fetch('config.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
-    .then(function (c) { Object.keys(c || {}).forEach(function (k) { cfg[k] = c[k]; }); })
-    .then(function () { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot(); });
+  /* Language and scenes start straight away; config.json only feeds the APK/store/form bits. */
+  function start() { boot(); fetch('config.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+    .then(function (c) { Object.keys(c || {}).forEach(function (k) { cfg[k] = c[k]; }); applyConfig(); }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
