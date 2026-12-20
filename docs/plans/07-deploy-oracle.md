@@ -1,5 +1,7 @@
 # Deploying UniStay for free: the choice and the step-by-step plan
 
+> **Start here: `DEPLOY.md` is the single step-by-step plan.** This file explains the choice and the Oracle risks.
+
 > **Superseded in part by `08-hybrid-roadmap.md`** (staged hybrid: Firebase now, Oracle takes data and logic later; two servers, A = API, B = database).
 > The server steps below still apply; where they say one machine, use A for the API and B for PostgreSQL.
 

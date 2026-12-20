@@ -1,5 +1,7 @@
 # The decision: use both, in stages (Firebase now, Oracle takes over the data and logic)
 
+> **The step-by-step plan is `DEPLOY.md`.**
+
 You asked for the best choice. It is neither "one or the other" nor "both forever". It is a **staged hybrid**:
 
 > **Firebase keeps what it does best and cheapest forever: sign-in (Auth), push (FCM) and the App Check shield.**
