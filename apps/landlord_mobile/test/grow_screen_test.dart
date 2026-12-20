@@ -29,6 +29,8 @@ class _Billing implements BillingRepository {
   final List<BillingOrder> orders;
   final bought = <(String, String?)>[];
   final cancelled = <String>[];
+  final started = <String>[];
+  String payUrl = 'https://pay.example.test/checkout?token=t1';
 
   @override
   Stream<BillingCatalog> watchCatalog() => Stream.value(catalog);
@@ -44,6 +46,12 @@ class _Billing implements BillingRepository {
 
   @override
   Future<void> cancelOrder(String orderId) async => cancelled.add(orderId);
+  @override
+  Future<String> startOnlinePayment(String orderId) async {
+    started.add(orderId);
+    return payUrl;
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -127,6 +135,7 @@ Future<_Billing> _pump(
   List<Property>? listings,
   Locale locale = const Locale('en'),
   Size size = const Size(420, 4000),
+  Future<bool> Function(Uri)? openUrl,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -134,7 +143,7 @@ Future<_Billing> _pump(
   final props = _Props(listings ?? [_listing('p1', 'Sunny Flat')]);
   final services = _services(props, billing: billing);
   final session = SessionCubit(auth: services.auth, users: services.users, requiredRole: UserRole.landlord);
-  final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, __) => const GrowScreen())]);
+  final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, __) => GrowScreen(openUrl: openUrl))]);
   addTearDown(session.close);
   addTearDown(router.dispose);
   await tester.pumpWidget(
@@ -239,6 +248,53 @@ void main() {
     expect(find.text('Plan: Pro'), findsOneWidget);
     expect(find.text('1 of 7 listings shown.'), findsOneWidget);
     expect(find.textContaining('paused'), findsWidgets);
+  });
+
+  final onlineCatalog = _catalog.copyWith(
+    payment: const BillingPayment(walletNumber: '01000000000', onlineEnabled: true),
+  );
+
+  testWidgets('paying online is offered only when the administrator switched it on', (tester) async {
+    await _pump(tester, _Billing(catalog: _catalog, orders: [_order(OrderStatus.pendingPayment)]));
+    expect(find.byKey(const ValueKey('online-o9')), findsNothing);
+  });
+
+  testWidgets('paying online opens the provider page the server returned, and nothing else', (tester) async {
+    final opened = <Uri>[];
+    final billing = await _pump(
+      tester,
+      _Billing(catalog: onlineCatalog, orders: [_order(OrderStatus.pendingPayment)]),
+      openUrl: (u) async {
+        opened.add(u);
+        return true;
+      },
+    );
+    expect(find.byKey(const ValueKey('receipt-o9')), findsOneWidget, reason: 'the transfer stays available');
+    await tester.tap(find.byKey(const ValueKey('online-o9')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(billing.started, ['o9']);
+    expect(opened.single.toString(), 'https://pay.example.test/checkout?token=t1');
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a link that is not https is never opened', (tester) async {
+    final opened = <Uri>[];
+    final billing = _Billing(catalog: onlineCatalog, orders: [_order(OrderStatus.pendingPayment)])..payUrl = 'http://evil.example.test/x';
+    await _pump(tester, billing, openUrl: (u) async {
+      opened.add(u);
+      return true;
+    });
+    await tester.tap(find.byKey(const ValueKey('online-o9')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(opened, isEmpty);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a refunded order says so and offers no payment', (tester) async {
+    await _pump(tester, _Billing(catalog: onlineCatalog, orders: [_order(OrderStatus.refunded)]));
+    expect(find.text('Refunded'), findsOneWidget);
+    expect(find.byKey(const ValueKey('online-o9')), findsNothing);
+    expect(find.byKey(const ValueKey('receipt-o9')), findsNothing);
   });
 
   testWidgets('reads in Arabic with large text and does not overflow', (tester) async {

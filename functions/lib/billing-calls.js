@@ -385,5 +385,5 @@ async function dailyBillingUpkeep({ db, now = Date.now, tell, deleteFile }) {
 
 module.exports = {
   createOrder, attachReceipt, cancelOrder, reviewOrder, grantEntitlement, setCatalog, reconcileSlots,
-  dailyBillingUpkeep, settleOrder, readCatalog, OPEN,
+  dailyBillingUpkeep, settleOrder, readCatalog, afterPaid, logAction, OPEN,
 };

@@ -146,5 +146,21 @@ class FirebaseBillingRepository implements BillingRepository {
   }
 
   @override
+  Future<String> startOnlinePayment(String orderId) async {
+    final r = await _call('startOnlinePayment', {'orderId': orderId});
+    return '${r['url'] ?? ''}';
+  }
+
+  @override
+  Future<bool> refundOrder(String orderId, String reason) async {
+    final r = await _call('refundOrder', {'orderId': orderId, 'reason': reason});
+    return r['manual'] == true;
+  }
+
+  @override
+  Future<PaymentCheck> paymentCheck({int days = 30}) async =>
+      PaymentCheck.fromMap(Map<String, dynamic>.from(await _call('paymentReport', {'days': days})));
+
+  @override
   Future<String> receiptUrl(String path) => (_storage ?? FirebaseStorage.instance).ref(path).getDownloadURL();
 }

@@ -23,6 +23,7 @@ same change that adds a field. The account deletion and export code is built fro
 | Payment receipt pictures | Storage `receipts/{landlordId}/` | the landlord and admins | 90 days after the order is decided (`dailyBillingUpkeep`) |
 | Orders and receipts (number, price, status, decision) | `orders` | the landlord, admins | kept for accounting; contains ids and amounts only |
 | Plan, boost and slot state | `landlordBilling`, `promotions`, `counters/orders` | the landlord (own), admins | plan record removed with the account; orders and promotions kept for accounting |
+| Provider payment records (transaction id, order, amount, flag) | `payments` | admins | kept for accounting; no card data is ever stored (the card page is Paymob's) |
 | Prices, offers, payment instructions | `billingCatalog/config` | every signed-in user | kept |
 
 To confirm during Phase 1: exact retention for chat after one side deletes their account, and whether support

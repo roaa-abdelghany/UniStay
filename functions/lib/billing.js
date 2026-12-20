@@ -35,7 +35,7 @@ const EMPTY_CATALOG = Object.freeze({
   items: [],
   freeTier: { enabled: false, freeListings: 3 },
   offers: [],
-  payment: { instructionsEn: '', instructionsAr: '', walletNumber: '', instapayHandle: '' },
+  payment: { instructionsEn: '', instructionsAr: '', walletNumber: '', instapayHandle: '', onlineEnabled: false },
   currency: 'EGP',
 });
 
@@ -120,6 +120,7 @@ function validateCatalog(input) {
     instructionsAr: text(pay.instructionsAr, 600, 'Payment instructions (Arabic)', { required: false }),
     walletNumber: text(pay.walletNumber, 40, 'Wallet number', { required: false }),
     instapayHandle: text(pay.instapayHandle, 80, 'InstaPay handle', { required: false }),
+    onlineEnabled: pay.onlineEnabled === true,
   };
   return { items, freeTier, offers, payment, currency: 'EGP' };
 }
@@ -163,9 +164,10 @@ const findItem = (catalog, id) => catalog.items.find((i) => i.id === id && i.act
 const NEXT = {
   pending_payment: ['awaiting_review', 'cancelled', 'paid'],
   awaiting_review: ['paid', 'rejected'],
-  paid: [],
+  paid: ['refunded'],
   rejected: [],
   cancelled: [],
+  refunded: [],
 };
 const canMove = (from, to) => (NEXT[from] ?? []).includes(to);
 
@@ -224,7 +226,50 @@ function roomFor(listings, allowed) {
   return paused.slice(0, room);
 }
 
+/**
+ * What a refund takes back. A plan loses the days that order added (never below now); a boost loses its days from
+ * the listing's featured end. Returns { planEndsAt } or { featuredUntil } for the new ends.
+ */
+function afterRefund(order, current, now) {
+  const cut = order.periodDays * DAY;
+  if (order.itemKind === 'plan') return { planEndsAt: Math.max(now, (Number(current.planEndsAt) || 0) - cut) };
+  return { featuredUntil: Math.max(now, (Number(current.featuredUntil) || 0) - cut) };
+}
+
+/**
+ * Compares what Paymob told us (`payments`, one per transaction callback) with the orders paid through it, over one
+ * window. Both are lists of plain objects. Returns what does not add up, for a person to look at:
+ *   unpaidPayments: money taken but no paid order (the order was cancelled, rejected or never settled)
+ *   missingPayments: an order marked paid through Paymob with no successful payment recorded
+ *   amountMismatches: the payment and the order disagree on the amount
+ */
+function reconcile(orders, payments) {
+  const okPayments = payments.filter((p) => p.success && !p.refund);
+  const byOrder = new Map(okPayments.map((p) => [p.orderId, p]));
+  const orderById = new Map(orders.map((o) => [o.id, o]));
+  const report = { matched: 0, unpaidPayments: [], missingPayments: [], amountMismatches: [], paidEgp: 0 };
+  for (const o of orders) {
+    if (o.status !== 'paid' && o.status !== 'refunded') continue;
+    const p = byOrder.get(o.id);
+    if (!p) {
+      report.missingPayments.push({ orderId: o.id, amountEgp: o.finalPrice });
+    } else if (p.amountCents !== o.finalPrice * 100) {
+      report.amountMismatches.push({ orderId: o.id, orderEgp: o.finalPrice, paidEgp: p.amountCents / 100, transactionId: p.transactionId });
+    } else {
+      report.matched += 1;
+      report.paidEgp += o.finalPrice;
+    }
+  }
+  for (const p of okPayments) {
+    const o = orderById.get(p.orderId);
+    if (!o || (o.status !== 'paid' && o.status !== 'refunded')) {
+      report.unpaidPayments.push({ orderId: p.orderId, paidEgp: p.amountCents / 100, transactionId: p.transactionId, orderStatus: o ? o.status : 'unknown' });
+    }
+  }
+  return report;
+}
+
 module.exports = {
-  DAY, GRACE_DAYS, EMPTY_CATALOG, validateCatalog, priceItem, findItem, canMove, planRuns, allowedListings,
+  afterRefund, reconcile, DAY, GRACE_DAYS, EMPTY_CATALOG, validateCatalog, priceItem, findItem, canMove, planRuns, allowedListings,
   afterPlanPaid, boostEnd, extrasOf, roomFor, periodStart, offerRuns, discountOf,
 };

@@ -157,6 +157,37 @@ class _OrdersTabState extends State<_OrdersTab> {
     if (mounted) setState(() => _busy.remove(o.id));
   }
 
+  Future<void> _refund(BillingOrder o) async {
+    final controller = TextEditingController();
+    final ar = _arabic(context);
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(ar ? 'رد ${formatEgp(o.finalPrice)}؟' : 'Refund ${formatEgp(o.finalPrice)}?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(o.provider == 'paymob'
+              ? (ar ? 'يعاد المبلغ عبر بوابة الدفع وتنتهي الخدمة.' : 'The money goes back through the payment gateway and what it bought ends.')
+              : (ar ? 'ستحول المبلغ بنفسك. هنا تنتهي الخدمة فقط.' : 'You send the money back yourself. This only ends what it bought.')),
+          TextField(key: const ValueKey('refundReason'), controller: controller, maxLength: 300, autofocus: true),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+          FilledButton(
+            key: const ValueKey('refundOk'),
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: Text(ar ? 'رد المبلغ' : 'Refund'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+    setState(() => _busy.add(o.id));
+    // ignore: use_build_context_synchronously
+    await _guard(context, () => widget.billing.refundOrder(o.id, reason), done: ar ? 'تم الرد' : 'Refunded');
+    if (mounted) setState(() => _busy.remove(o.id));
+  }
+
   Future<void> _showReceipt(BillingOrder o) async {
     try {
       final url = await widget.billing.receiptUrl(o.receiptPath);
@@ -188,6 +219,7 @@ class _OrdersTabState extends State<_OrdersTab> {
       OrderStatus.paid: t('Paid', 'مدفوعة'),
       OrderStatus.rejected: t('Rejected', 'مرفوضة'),
       OrderStatus.cancelled: t('Cancelled', 'ملغاة'),
+      OrderStatus.refunded: t('Refunded', 'مرتجعة'),
     };
     return Column(
       children: [
@@ -248,6 +280,12 @@ class _OrdersTabState extends State<_OrdersTab> {
                 onPressed: () => _showReceipt(o),
                 icon: const Icon(Icons.image_outlined),
                 label: Text(t('View receipt', 'عرض الإيصال')),
+              ),
+            if (o.status == OrderStatus.paid && o.finalPrice > 0)
+              OutlinedButton(
+                key: ValueKey('refund-${o.id}'),
+                onPressed: _busy.contains(o.id) ? null : () => _refund(o),
+                child: Text(t('Refund', 'رد المبلغ')),
               ),
             if (o.status == OrderStatus.awaitingReview) ...[
               FilledButton(
@@ -336,6 +374,7 @@ class _PricingTabState extends State<_PricingTab> {
           instapayHandle: _instapay.text.trim(),
           instructionsEn: _instEn.text.trim(),
           instructionsAr: _instAr.text.trim(),
+          onlineEnabled: c.payment.onlineEnabled,
         ),
       );
 
@@ -447,6 +486,25 @@ class _PricingTabState extends State<_PricingTab> {
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('How landlords pay', 'طريقة الدفع'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            SwitchListTile(
+              key: const ValueKey('onlineSwitch'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(t('Let landlords pay online (Paymob)', 'السماح بالدفع أونلاين (Paymob)')),
+              subtitle: Text(t('Needs the Paymob keys on the server. Off: transfer and receipt only.', 'يحتاج مفاتيح Paymob على الخادم. إيقاف: تحويل وإيصال فقط.')),
+              value: c.payment.onlineEnabled,
+              onChanged: (v) {
+                final fields = _withFields(c);
+                _edit(fields.copyWith(
+                  payment: BillingPayment(
+                    walletNumber: fields.payment.walletNumber,
+                    instapayHandle: fields.payment.instapayHandle,
+                    instructionsEn: fields.payment.instructionsEn,
+                    instructionsAr: fields.payment.instructionsAr,
+                    onlineEnabled: v,
+                  ),
+                ));
+              },
+            ),
             TextField(
               key: const ValueKey('wallet'),
               controller: _wallet,
@@ -805,6 +863,8 @@ class _RevenueTab extends StatefulWidget {
 }
 
 class _RevenueTabState extends State<_RevenueTab> {
+  PaymentCheck? _check;
+  bool _checking = false;
   List<BillingOrder>? _orders;
   bool _failed = false;
   late final StreamSubscription<List<BillingOrder>> _sub = widget.billing.watchAllOrders(status: OrderStatus.paid).listen(
@@ -823,6 +883,51 @@ class _RevenueTabState extends State<_RevenueTab> {
   void dispose() {
     _sub.cancel();
     super.dispose();
+  }
+
+  Future<void> _runCheck() async {
+    setState(() => _checking = true);
+    try {
+      final r = await widget.billing.paymentCheck();
+      if (mounted) setState(() => _check = r);
+    } on AppFailure catch (e) {
+      if (mounted) showToast(context, failureText(context.l10n, e), ToastType.error);
+    } catch (_) {
+      if (mounted) showToast(context, context.l10n.failureSomethingWrong, ToastType.error);
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  List<Widget> _checkView(PaymentCheck r, String Function(String, String) t) {
+    String what(PaymentIssue i) => switch (i.what) {
+          'unpaid' => t('Money taken, order not paid', 'تم الدفع والطلب غير مدفوع'),
+          'missing' => t('Order paid, no payment found', 'طلب مدفوع بلا دفعة'),
+          'amount' => t('Amount differs from the order', 'المبلغ يختلف عن الطلب'),
+          'amount_mismatch' => t('Wrong amount, not applied', 'مبلغ خاطئ ولم يطبق'),
+          'already_paid' => t('Paid twice', 'دفع مرتين'),
+          'unknown_order' => t('No such order', 'طلب غير موجود'),
+          final other => other,
+        };
+    return [
+      const SizedBox(height: 8),
+      Text(
+        '${t('Matched', 'مطابق')}: ${r.matched} · ${formatEgp(r.paidEgp)}',
+        key: const ValueKey('checkSummary'),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      if (r.clean)
+        Text(t('Everything adds up.', 'كل شيء مطابق.'), key: const ValueKey('checkClean'))
+      else
+        for (final i in r.issues)
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+            title: Text('${what(i)} · ${formatEgp(i.amountEgp)}'),
+            subtitle: Text('${t('Order', 'الطلب')} ${i.orderId}${i.transactionId.isEmpty ? '' : ' · ${i.transactionId}'}'),
+          ),
+      if (r.truncated) Text(t('Only the newest records were checked.', 'تم فحص أحدث السجلات فقط.')),
+    ];
   }
 
   @override
@@ -856,6 +961,19 @@ class _RevenueTabState extends State<_RevenueTab> {
       for (final e in r.byItem) ListTile(title: Text(e.key), trailing: Text(formatEgp(e.value))),
       const SizedBox(height: 8),
       Text(t('Based on the newest 100 paid orders.', 'بناء على أحدث 100 طلب مدفوع.'), style: TextStyle(color: context.palette.textSecondary)),
+      const SizedBox(height: 16),
+      Text(t('Online payments', 'المدفوعات أونلاين'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+      Text(t('Compares what Paymob took in the last 30 days with the orders marked paid.', 'يقارن ما حصلته Paymob في آخر 30 يوم بالطلبات المدفوعة.')),
+      const SizedBox(height: 8),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton(
+          key: const ValueKey('checkPayments'),
+          onPressed: _checking ? null : _runCheck,
+          child: Text(t('Check payments', 'افحص المدفوعات')),
+        ),
+      ),
+      if (_check != null) ..._checkView(_check!, t),
     ]);
   }
 }

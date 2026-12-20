@@ -121,3 +121,23 @@ describe('billing: receipts in storage', () => {
     await assertFails(deleteObject(ref(st('ll1'), 'receipts/ll1/a.jpg')));
   });
 });
+
+describe('billing: provider payments', () => {
+  beforeEach(async () => {
+    await withDb(env, (d) => setDoc(doc(d, 'payments', 'paymob-1'), { orderId: 'o1', amountCents: 10000, success: true }));
+  });
+
+  it('only an administrator reads them; nobody writes them', async () => {
+    await assertSucceeds(getDoc(doc(db('admin1'), 'payments', 'paymob-1')));
+    await assertSucceeds(getDocs(query(collection(db('admin1'), 'payments'), limit(50))));
+    for (const uid of ['ll1', 's1']) {
+      await assertFails(getDoc(doc(db(uid), 'payments', 'paymob-1')));
+      await assertFails(getDocs(query(collection(db(uid), 'payments'), limit(50))));
+    }
+    for (const uid of ['ll1', 'admin1']) {
+      await assertFails(setDoc(doc(db(uid), 'payments', 'paymob-2'), { orderId: 'o1', success: true }));
+      await assertFails(updateDoc(doc(db(uid), 'payments', 'paymob-1'), { flag: '' }));
+      await assertFails(deleteDoc(doc(db(uid), 'payments', 'paymob-1')));
+    }
+  });
+});

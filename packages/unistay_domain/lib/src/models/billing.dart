@@ -172,12 +172,21 @@ class BillingPrice {
 }
 
 class BillingPayment {
-  const BillingPayment({this.instructionsEn = '', this.instructionsAr = '', this.walletNumber = '', this.instapayHandle = ''});
+  const BillingPayment({
+    this.instructionsEn = '',
+    this.instructionsAr = '',
+    this.walletNumber = '',
+    this.instapayHandle = '',
+    this.onlineEnabled = false,
+  });
 
   final String instructionsEn;
   final String instructionsAr;
   final String walletNumber;
   final String instapayHandle;
+
+  /// Landlords may pay by card or wallet on the provider's page. Needs the provider's settings on the server too.
+  final bool onlineEnabled;
 
   String instructions({required bool arabic}) => arabic && instructionsAr.isNotEmpty ? instructionsAr : instructionsEn;
 
@@ -188,6 +197,7 @@ class BillingPayment {
       instructionsAr: readString(m['instructionsAr']),
       walletNumber: readString(m['walletNumber']),
       instapayHandle: readString(m['instapayHandle']),
+      onlineEnabled: readBool(m['onlineEnabled']),
     );
   }
 
@@ -196,6 +206,7 @@ class BillingPayment {
         'instructionsAr': instructionsAr,
         'walletNumber': walletNumber,
         'instapayHandle': instapayHandle,
+        'onlineEnabled': onlineEnabled,
       };
 }
 
@@ -281,7 +292,8 @@ enum OrderStatus {
   awaitingReview('awaiting_review'),
   paid('paid'),
   rejected('rejected'),
-  cancelled('cancelled');
+  cancelled('cancelled'),
+  refunded('refunded');
 
   const OrderStatus(this.value);
   final String value;
@@ -433,4 +445,75 @@ abstract interface class BillingRepository {
 
   /// A link to look at a receipt picture (administrators and its landlord).
   Future<String> receiptUrl(String path);
+
+  /// A landlord: the provider's checkout page for an order waiting for payment.
+  Future<String> startOnlinePayment(String orderId);
+
+  /// An administrator: gives a paid order's money back and ends what it bought. True when the money must be sent
+  /// back by hand (the order was paid by transfer).
+  Future<bool> refundOrder(String orderId, String reason);
+
+  /// An administrator: the provider's payments of the last [days] days checked against the orders.
+  Future<PaymentCheck> paymentCheck({int days = 30});
+}
+
+/// One thing in the payment check that a person should look at.
+class PaymentIssue {
+  const PaymentIssue({required this.orderId, required this.what, this.amountEgp = 0, this.transactionId = ''});
+
+  final String orderId;
+
+  /// `unpaid` (money taken, order not paid), `missing` (order paid, no payment), `amount` (they differ),
+  /// or the server's flag for a payment it did not apply.
+  final String what;
+  final int amountEgp;
+  final String transactionId;
+}
+
+/// The provider's payments against our orders over a window.
+class PaymentCheck {
+  const PaymentCheck({
+    this.days = 30,
+    this.orders = 0,
+    this.payments = 0,
+    this.matched = 0,
+    this.paidEgp = 0,
+    this.issues = const [],
+    this.truncated = false,
+  });
+
+  final int days;
+  final int orders;
+  final int payments;
+  final int matched;
+  final int paidEgp;
+  final List<PaymentIssue> issues;
+
+  /// More than the check can read in one go; it covers only the newest.
+  final bool truncated;
+
+  bool get clean => issues.isEmpty;
+
+  factory PaymentCheck.fromMap(Map<String, dynamic> m) {
+    List<Map<String, dynamic>> list(Object? v) =>
+        v is List ? [for (final e in v) if (e is Map) Map<String, dynamic>.from(e)] : const [];
+    return PaymentCheck(
+      days: readInt(m['days']),
+      orders: readInt(m['orders']),
+      payments: readInt(m['payments']),
+      matched: readInt(m['matched']),
+      paidEgp: readInt(m['paidEgp']),
+      truncated: readBool(m['truncated']),
+      issues: [
+        for (final e in list(m['unpaidPayments']))
+          PaymentIssue(orderId: readString(e['orderId']), what: 'unpaid', amountEgp: readInt(e['paidEgp']), transactionId: readString(e['transactionId'])),
+        for (final e in list(m['missingPayments']))
+          PaymentIssue(orderId: readString(e['orderId']), what: 'missing', amountEgp: readInt(e['amountEgp'])),
+        for (final e in list(m['amountMismatches']))
+          PaymentIssue(orderId: readString(e['orderId']), what: 'amount', amountEgp: readInt(e['paidEgp']), transactionId: readString(e['transactionId'])),
+        for (final e in list(m['flagged']))
+          PaymentIssue(orderId: readString(e['orderId']), what: readString(e['flag']), amountEgp: readInt(e['amountEgp']), transactionId: readString(e['transactionId'])),
+      ],
+    );
+  }
 }
