@@ -48,6 +48,8 @@ Phase 8 is built: the API accepts Firebase sign-in tokens (set `FIREBASE_PROJECT
 - [ ] e. Switch online payment on again (now saved in the API), make one small real payment and one refund.
 - [ ] f. Remove the Firebase functions for billing only when every user runs the new build: an old build still writes orders to Firestore, which the API never sees.
 
+**Google key for server A** (notices and receipt clean-up need it). In Google Cloud Console, make a service account with only the roles **Cloud Datastore User** and **Storage Object Admin** (the second on the receipts bucket only), download its JSON key, copy it to `deploy/secrets/key.json` on server A and follow the `GOOGLE_APPLICATION_CREDENTIALS` lines in `deploy/.env.example`. Never commit it.
+
 **Deploy the Firestore rules and the `relayApiNotice` function before turning `NOTIFY_VIA_FIRESTORE` on.**
 
 Order: **2.1 listings and search → 2.2 bookings, beds, reviews, favourites → 2.3 chat and support → 2.4 billing and Paymob** (change the Paymob webhook URL in a quiet hour; leave the old function answering for 48 hours).

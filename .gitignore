@@ -21,6 +21,7 @@ dist/
 .claude/
 
 # Secrets: never commit these
+deploy/secrets/
 .env
 .env.*
 !.env.example
