@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { Doc } from '../billing/store';
-import { ListingStore } from './store';
+import { ListingStore, StatField } from './store';
 
 const toDoc = (r: { id: string; landlord_id: string; data: Doc }) => ({ id: r.id, landlordId: r.landlord_id, ...r.data });
 
@@ -51,6 +51,22 @@ export class PgListingStore implements ListingStore {
     } finally {
       c.release();
     }
+  }
+  async bumpStat(listingId: string, day: number, field: StatField) {
+    if (!['views', 'saves', 'requests', 'accepted'].includes(field)) throw new Error('unknown number');
+    await this.pool.query(
+      `insert into listing_daily_stats (listing_id, day, ${field}) values ($1, $2, 1)
+       on conflict (listing_id, day) do update set ${field} = listing_daily_stats.${field} + 1`, [listingId, day]);
+  }
+  async dailyStats(listingId: string, fromDay: number, limit: number) {
+    return (await this.pool.query('select day, views, saves, requests, accepted from listing_daily_stats where listing_id = $1 and day >= $2 order by day limit $3', [listingId, fromDay, limit])).rows;
+  }
+  async page(offset: number, limit: number) {
+    const total = Number((await this.pool.query('select count(*) as n from listings')).rows[0].n);
+    const r = await this.pool.query(
+      `select id, landlord_id, data from listings
+       order by coalesce(data->>'featured', 'false') = 'true' desc, coalesce((data->>'createdAt')::bigint, 0) desc offset $1 limit $2`, [offset, limit]);
+    return { total, items: r.rows.map(toDoc) };
   }
   async counts() {
     const r = (await this.pool.query(

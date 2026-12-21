@@ -169,6 +169,10 @@ export interface SearchFilters {
   /** Only listings with a bed for someone moving in on this day (yyyy-mm-dd). */
   moveIn?: string;
   featured?: boolean;
+  area?: string;
+  /** Distances are measured from this point: they limit (`maxKm`) and, for the distance sort, order. */
+  near?: { lat: number; lng: number };
+  maxKm?: number;
   sort?: 'recommended' | 'priceAsc' | 'priceDesc' | 'newest' | 'distance' | 'rating';
   limit?: number;
   offset?: number;
@@ -191,11 +195,20 @@ export function spreadFeatured<T extends { featured?: boolean }>(list: T[], ever
   return out;
 }
 
+export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
 /** Filters and orders live listings. A featured one is never placed above an exact title match for the query. */
 export function searchListings(all: Record<string, any>[], f: SearchFilters) {
   const q = (f.q ?? '').trim().toLowerCase();
   let list = all.filter((l) => isLive(l)).filter((l) => {
     if (f.university && l.university !== f.university) return false;
+    if (f.area && l.area !== f.area) return false;
+    // Around a point, a listing without a position cannot be measured, so it is left out.
+    if (f.near && !(typeof l.lat === 'number' && typeof l.lng === 'number' && (f.maxKm === undefined || kmBetween(f.near, { lat: l.lat, lng: l.lng }) <= f.maxKm))) return false;
     if (f.type && l.type !== f.type) return false;
     if (f.gender && f.gender !== 'Any' && l.gender !== f.gender && l.gender !== 'Any') return false;
     if (f.furnished !== undefined && (l.furnished === true) !== f.furnished) return false;
@@ -214,7 +227,11 @@ export function searchListings(all: Record<string, any>[], f: SearchFilters) {
     case 'priceAsc': list.sort((a, b) => a.monthlyRent - b.monthlyRent || created(b) - created(a)); break;
     case 'priceDesc': list.sort((a, b) => b.monthlyRent - a.monthlyRent || created(b) - created(a)); break;
     case 'newest': list.sort((a, b) => created(b) - created(a)); break;
-    case 'distance': list.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || created(b) - created(a)); break;
+    case 'distance': {
+      const km = (l: Record<string, any>) => (f.near ? kmBetween(f.near, { lat: l.lat, lng: l.lng }) : l.distanceKm ?? Infinity);
+      list.sort((a, b) => km(a) - km(b) || created(b) - created(a));
+      break;
+    }
     case 'rating': list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || (Number(b.reviewCount) || 0) - (Number(a.reviewCount) || 0) || created(b) - created(a)); break;
     default: {
       list.sort((a, b) => created(b) - created(a));

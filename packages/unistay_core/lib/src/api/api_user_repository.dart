@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:unistay_domain/unistay_domain.dart';
 
+import 'api_account.dart';
 import 'api_client.dart';
 import 'api_poll.dart';
 
@@ -9,11 +10,16 @@ import 'api_poll.dart';
 /// The rest of the profile (name, language, history, ...) stays where it is: [fallback] answers it, and the profile it
 /// reports carries the API's saved places in place of its own list.
 class ApiUserRepository implements UserRepository {
-  ApiUserRepository(this._api, this.fallback, {this.pollEvery = const Duration(seconds: 30)});
+  ApiUserRepository(this._api, this.fallback,
+      {this.favourites = true, this.account, this.pollEvery = const Duration(seconds: 30)});
 
   final ApiClient _api;
   final UserRepository fallback;
   final Duration pollEvery;
+
+  /// False when the build moves other areas only: saved places then stay with [fallback].
+  final bool favourites;
+  final ApiAccount? account;
 
   List<String>? _known;
   final _changed = StreamController<void>.broadcast();
@@ -29,6 +35,7 @@ class ApiUserRepository implements UserRepository {
 
   @override
   Stream<UserProfile?> watchProfile(String uid) {
+    if (!favourites) return fallback.watchProfile(uid);
     late final StreamController<UserProfile?> c;
     final subs = <StreamSubscription<Object?>>[];
     var haveProfile = false;
@@ -60,10 +67,14 @@ class ApiUserRepository implements UserRepository {
   }
 
   @override
-  Future<void> saveProfile(UserProfile profile) => fallback.saveProfile(profile);
+  Future<void> saveProfile(UserProfile profile) async {
+    await fallback.saveProfile(profile);
+    account?.changed();
+  }
 
   @override
   Future<void> setFavorite(String uid, String propertyId, bool favorite) async {
+    if (!favourites) return fallback.setFavorite(uid, propertyId, favorite);
     try {
       final path = '/v1/favourites/${Uri.encodeComponent(propertyId)}';
       if (favorite) {
@@ -88,7 +99,9 @@ class ApiUserRepository implements UserRepository {
 
   /// The API does not need the marker the Firestore listing counts use.
   @override
-  Future<void> repairFavorites(String uid, List<String> favorites) async {}
+  Future<void> repairFavorites(String uid, List<String> saved) async {
+    if (!favourites) await fallback.repairFavorites(uid, saved);
+  }
 
   @override
   Future<StudentCard?> studentCard(String studentId) => fallback.studentCard(studentId);

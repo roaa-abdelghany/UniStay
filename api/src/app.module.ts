@@ -11,6 +11,9 @@ import { ChatService } from './chat/chat.service';
 import { MemoryChatStore } from './chat/memory.chat';
 import { CHAT_STORE, ChatStore } from './chat/store';
 import { SupportService } from './chat/support.service';
+import { AccountController } from './account/account.controller';
+import { AccountService } from './account/account.service';
+import { ERASER, Eraser, MemoryEraser } from './account/eraser';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
 import { MarketController } from './market/market.controller';
@@ -53,12 +56,12 @@ const logNotifier: Notifier = { tell: async (n) => void console.log('notice', n.
 
 /** The module, with its parts overridable: tests pass their own store, clock and providers. */
 export function buildModule(parts: {
-  store?: BillingStore; market?: MarketStore; chat?: ChatStore; identity?: IdentityStore; listings?: ListingStore; limiter?: Limiter; db?: MemoryDb;
+  store?: BillingStore; market?: MarketStore; chat?: ChatStore; identity?: IdentityStore; listings?: ListingStore; limiter?: Limiter; db?: MemoryDb; eraser?: Eraser;
   firebase?: FirebaseVerifier | null; notifier?: Notifier; now?: () => number; providers?: any; secret?: string;
 } = {}) {
   const db = parts.db ?? new MemoryDb();
   @Module({
-    controllers: [HealthController, BillingController, AuthController, ListingsController, MarketController, ChatController, AdminController],
+    controllers: [HealthController, BillingController, AuthController, ListingsController, MarketController, ChatController, AdminController, AccountController],
     providers: [
       BillingService,
       AuthService,
@@ -66,6 +69,8 @@ export function buildModule(parts: {
       MarketService,
       ChatService,
       AdminService,
+      AccountService,
+      { provide: ERASER, useValue: parts.eraser ?? new MemoryEraser(db) },
       SupportService,
       { provide: CHAT_STORE, useValue: parts.chat ?? new MemoryChatStore(db) },
       { provide: MARKET_STORE, useValue: parts.market ?? new MemoryMarketStore(db) },

@@ -11,10 +11,18 @@ export interface ListingStore {
   put(id: string, doc: Doc): Promise<void>;
   /** Counts one view by `uid` (at most once per listing and person); false when already counted. */
   addView(id: string, uid: string): Promise<boolean>;
+  /** Adds one to a listing's number for a day (`yyyymmdd`). */
+  bumpStat(listingId: string, day: number, field: StatField): Promise<void>;
+  /** A listing's days from `fromDay` on, oldest first. */
+  dailyStats(listingId: string, fromDay: number, limit: number): Promise<Doc[]>;
+  /** Every listing, hidden and paused too, the featured first, then the newest. */
+  page(offset: number, limit: number): Promise<{ total: number; items: Doc[] }>;
   counts(): Promise<{ total: number; hidden: number; paused: number; featured: number }>;
   byLandlord(landlordId: string): Promise<Doc[]>;
   /** Listings students may see (not hidden, not paused), newest first, at most `limit`. */
   live(limit: number): Promise<Doc[]>;
 }
+
+export type StatField = 'views' | 'saves' | 'requests' | 'accepted';
 
 export const LISTING_STORE = Symbol('LISTING_STORE');

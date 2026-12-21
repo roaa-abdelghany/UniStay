@@ -1,6 +1,6 @@
 import { MemoryDb, clone } from '../common/memory.db';
 import { Doc } from '../billing/store';
-import { ListingStore } from './store';
+import { ListingStore, StatField } from './store';
 
 export class MemoryListingStore implements ListingStore {
   constructor(private readonly db: MemoryDb = new MemoryDb()) {}
@@ -21,6 +21,18 @@ export class MemoryListingStore implements ListingStore {
     return true;
   }
   async put(id: string, doc: Doc) { this.db.listings.set(id, clone(doc)); }
+  async bumpStat(listingId: string, day: number, field: StatField) {
+    const key = `${listingId}__${day}`;
+    const row = this.db.dailyStats.get(key) ?? { listingId, day, views: 0, saves: 0, requests: 0, accepted: 0 };
+    this.db.dailyStats.set(key, { ...row, [field]: row[field] + 1 });
+  }
+  async dailyStats(listingId: string, fromDay: number, limit: number) {
+    return [...this.db.dailyStats.values()].filter((r) => r.listingId === listingId && r.day >= fromDay).sort((a, b) => a.day - b.day).slice(0, limit).map((r) => clone(r));
+  }
+  async page(offset: number, limit: number) {
+    const all = [...this.db.listings.keys()].map((id) => this.row(id)).sort((a, b) => Number(b.featured === true) - Number(a.featured === true) || (b.createdAt ?? 0) - (a.createdAt ?? 0));
+    return { total: all.length, items: all.slice(offset, offset + limit) };
+  }
   async addView(id: string, uid: string) {
     const l = this.db.listings.get(id);
     const key = `${id}__${uid}`;

@@ -9,6 +9,7 @@ import { MemoryDb } from './common/memory.db';
 import { MemoryIdentityStore } from './identity/memory.identity';
 import { PgIdentityStore } from './identity/pg.identity';
 import { MemoryChatStore } from './chat/memory.chat';
+import { PgEraser } from './account/eraser';
 import { PgChatStore } from './chat/pg.chat';
 import { MemoryMarketStore } from './market/memory.market';
 import { PgMarketStore } from './market/pg.market';
@@ -25,7 +26,7 @@ async function main() {
   let parts;
   if (process.env.DATABASE_URL) {
     const store = await PgBillingStore.connect(process.env.DATABASE_URL);
-    parts = { store, identity: new PgIdentityStore(store.pool), listings: new PgListingStore(store.pool), market: new PgMarketStore(store.pool), chat: new PgChatStore(store.pool) };
+    parts = { store, identity: new PgIdentityStore(store.pool), listings: new PgListingStore(store.pool), market: new PgMarketStore(store.pool), chat: new PgChatStore(store.pool), eraser: new PgEraser(store.pool) };
   } else {
     console.warn('No DATABASE_URL: using the in-memory store. Nothing is kept.');
     const db = new MemoryDb();

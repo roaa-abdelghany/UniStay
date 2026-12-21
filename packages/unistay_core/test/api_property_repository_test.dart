@@ -22,10 +22,7 @@ class _Fallback extends FakePropertyRepository {
   }
 
   @override
-  Future<List<Property>> nearest({String? university, int limit = 10}) async {
-    calls.add('nearest');
-    return const [];
-  }
+  Future<void> seedSampleListings(UserProfile owner) async => calls.add('seedSampleListings');
 }
 
 Map<String, dynamic> _json(String id, {String title = 'Sunny room', int rent = 3000}) => {
@@ -164,13 +161,13 @@ void main() {
         ),
         ' garden ',
         offset: 20,
-      )!;
+      );
       expect(q, {
         'limit': '20', 'offset': '20', 'sort': 'price_asc', 'q': 'garden', 'university': 'Cairo University, Giza',
         'minRent': '2000', 'maxRent': '5000', 'type': 'Private Room', 'gender': 'Female', 'furnished': 'true',
         'minRooms': '2', 'maxDistance': '3.0', 'amenities': 'WiFi,AC', 'moveIn': '2027-02-01',
       });
-      expect(ApiPropertyRepository.queryFor(FilterState.defaults, '')!.keys.toSet(), {'limit', 'offset', 'sort'});
+      expect(ApiPropertyRepository.queryFor(FilterState.defaults, '').keys.toSet(), {'limit', 'offset', 'sort'});
     });
 
     test('search pages by offset and says whether there is more', () async {
@@ -188,11 +185,45 @@ void main() {
       expect(requests.last.headers['authorization'], 'Bearer t');
     });
 
-    test('a search around a campus is Firestore\'s, because the API has no map ring', () async {
-      final around = FilterState(university: 'Cairo University, Giza', distanceFrom: Catalog.selectableUniversities.firstWhere((u) => u != 'Cairo University, Giza'), sortBy: SortBy.distance);
-      await repo.search(around, '');
-      expect(fallback.calls, ['search']);
+    test('a search around a campus asks by position, not by each listing\'s own stored distance', () async {
+      final campus = Catalog.selectableUniversities.firstWhere((u) => u != 'Cairo University, Giza' && Catalog.locationOf(u) != null);
+      final at = Catalog.locationOf(campus)!;
+      await repo.search(FilterState(university: 'Cairo University, Giza', distanceFrom: campus, sortBy: SortBy.distance), '');
+      final q = requests.single.url.queryParameters;
+      expect((q['lat'], q['lng'], q['sort']), ('${at.lat}', '${at.lng}', 'distance'));
+      expect(q.containsKey('maxDistance'), isFalse);
+      expect(fallback.calls, isEmpty);
+    });
+
+    test('nearest, candidates and comparable are asked of the API', () async {
+      answer = (_) => _ok({'total': 0, 'items': []});
+      await repo.nearest(limit: 3);
+      expect(requests.last.url.queryParameters, {'sort': 'distance', 'limit': '3'});
+      await repo.candidates(university: 'Cairo University, Giza', budget: 4000, slice: CandidateSlice.cheaper);
+      expect(requests.last.url.queryParameters, {'university': 'Cairo University, Giza', 'maxRent': '4000', 'sort': 'price_asc', 'limit': '20'});
+      await repo.candidates(university: 'Cairo University, Giza', budget: 4000, slice: CandidateSlice.elsewhere);
+      expect(requests.last.url.queryParameters.containsKey('university'), isFalse);
+      requests.clear();
+      expect(await repo.candidates(university: 'x', budget: 0, slice: CandidateSlice.cheaper), isEmpty);
       expect(requests, isEmpty);
+      answer = (_) => _ok({'total': 1, 'items': [_json('other')]});
+      final found = await repo.comparable(Property.fromMap('me', {..._json('me'), 'area': 'Dokki'}));
+      expect(found.map((p) => p.id), ['other']);
+      expect(requests.first.url.queryParameters.keys, containsAll(['type', 'area']));
+    });
+
+    test('moderation pages, numbers and featuring go to the API', () async {
+      answer = (_) => _ok({'total': 2, 'items': [_json('a')]});
+      final page = await repo.moderationPage(limit: 1);
+      expect((page.hasMore, page.cursor), (true, 1));
+      expect(requests.last.url.path, '/v1/admin/listings');
+      answer = (_) => _ok([{'day': 20261221, 'views': 2, 'saves': 1, 'requests': 0, 'accepted': 0}]);
+      final days = await repo.dailyStats('p1', landlordId: 'l1', fromDay: '20261201');
+      expect((days.single.day, days.single.views, days.single.saves), ('20261221', 2, 1));
+      expect(requests.last.url.queryParameters['from'], '20261201');
+      answer = (_) => _ok({'id': 'p1', 'featured': true});
+      await repo.setFeatured('p1', true);
+      expect(requests.last.url.path, '/v1/admin/listings/p1/featured');
     });
 
     test('an API failure reaches the screen as the failure it already shows', () async {
@@ -299,9 +330,10 @@ void main() {
       expect(seen.length, count);
     });
 
-    test('what the API cannot do yet is left to Firestore', () async {
-      await repo.nearest(university: 'x');
-      expect(fallback.calls, ['nearest']);
+    test('sample listings for development stay with Firestore', () async {
+      await repo.seedSampleListings(const UserProfile(id: 'o', name: 'O', email: 'o@x.test', role: UserRole.landlord));
+      expect(fallback.calls, ['seedSampleListings']);
+      expect(requests, isEmpty);
     });
   });
 }
