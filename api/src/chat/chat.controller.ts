@@ -11,6 +11,14 @@ export class ChatController {
   @Post('messages') send(@Uid() uid: string | undefined, @Body() body: any) { return this.chat.send(uid, body); }
   @Post('messages/:id/report')
   report(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.chat.report(uid, id, body); }
+  @Post('reviews/:id/report')
+  reportReview(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.chat.reportReview(uid, id, body); }
+  @Post('bookings/:id/report')
+  reportBooking(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.chat.reportBooking(uid, id, body); }
+  @Get('admin/review-reports')
+  reviewReports(@Uid() uid: string | undefined, @Query('closed') closed?: string, @Query('limit') limit?: string) { return this.chat.reports(uid, closed === 'true', Number(limit) || undefined, 'review'); }
+  @Get('admin/booking-reports')
+  bookingReports(@Uid() uid: string | undefined, @Query('closed') closed?: string, @Query('limit') limit?: string) { return this.chat.reports(uid, closed === 'true', Number(limit) || undefined, 'booking'); }
   @Get('admin/message-reports')
   reports(@Uid() uid: string | undefined, @Query('closed') closed?: string, @Query('limit') limit?: string) {
     return this.chat.reports(uid, closed === 'true', limit !== undefined && !Number.isNaN(Number(limit)) ? Number(limit) : undefined);

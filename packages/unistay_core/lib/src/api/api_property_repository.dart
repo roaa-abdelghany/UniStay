@@ -5,10 +5,8 @@ import 'api_poll.dart';
 
 /// Listings served by the UniStay API (`/v1/listings`), for the builds that turn the `listings` area on (see [ApiConfig]).
 ///
-/// What the API does not do yet is handed to [fallback] (the Firestore repository), and listed here so nothing is silently
-/// half-moved: map ring searches (`planAround`), `nearest`, `candidates`, `comparable`, `dailyStats`, `moderationPage`,
-/// `setFeatured`, `updateLandlordContact`, `uploadPhoto` and `seedSampleListings`. While those still read Firestore,
-/// use this on a staging copy, not for real users.
+/// Photos are still stored in Firebase Storage (by design), and the sample listings for development are written to
+/// Firestore: those two go to [fallback] (the Firestore repository).
 class ApiPropertyRepository implements PropertyRepository {
   ApiPropertyRepository(this._api, this.fallback, {this.pollEvery = const Duration(seconds: 20)});
 
@@ -28,8 +26,8 @@ class ApiPropertyRepository implements PropertyRepository {
   List<Property> _items(Object? json) => ((json as Map)['items'] as List).map(_parse).toList();
 
   /// The query the API understands. Null when the filters need what only Firestore does (a search around a campus).
-  static Map<String, String>? queryFor(FilterState f, String text, {int offset = 0, int limit = 20}) {
-    if (planAround(f) != null) return null;
+  static Map<String, String> queryFor(FilterState f, String text, {int offset = 0, int limit = 20}) {
+    final around = planAround(f);
     final q = <String, String>{'limit': '$limit', 'offset': '$offset', 'sort': f.sortBy.value};
     if (text.trim().isNotEmpty) q['q'] = text.trim();
     if (f.university != Catalog.allUniversities) q['university'] = f.university;
@@ -43,6 +41,12 @@ class ApiPropertyRepository implements PropertyRepository {
     if (f.maxDistance < FilterState.distanceSliderMax) q['maxDistance'] = '${f.maxDistance}';
     if (f.amenities.isNotEmpty) q['amenities'] = f.amenities.join(',');
     if (f.moveIn != null) q['moveIn'] = f.moveIn!;
+    if (around != null) {
+      // Measured from the campus, not by the distance each listing stores for its own university.
+      q.remove('maxDistance');
+      q.addAll(_point(Catalog.locationOf(around.campus)!));
+      if (around.maxKm != null) q['maxKm'] = '${around.maxKm}';
+    }
     return q;
   }
 
@@ -50,7 +54,6 @@ class ApiPropertyRepository implements PropertyRepository {
   Future<PropertyPage> search(FilterState filters, String text, {Object? cursor, int limit = 20}) async {
     final offset = cursor is int ? cursor : 0;
     final q = queryFor(filters, text, offset: offset, limit: limit);
-    if (q == null) return fallback.search(filters, text, cursor: cursor, limit: limit);
     try {
       final json = await _api.get('/v1/listings', query: q) as Map;
       final items = _items(json);
@@ -210,31 +213,106 @@ class ApiPropertyRepository implements PropertyRepository {
     }
   }
 
-  // ---- not in the API yet: Firestore still answers ----
+  // ---- around a campus, recommendations, moderation, numbers ----
+
+  Future<List<Property>> _listings(Map<String, String> query) async {
+    try {
+      return _items(await _api.get('/v1/listings', query: query));
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
+
+  static Map<String, String> _point(({double lat, double lng}) at) => {'lat': '${at.lat}', 'lng': '${at.lng}'};
 
   @override
-  Future<List<DailyStats>> dailyStats(String propertyId, {required String landlordId, required String fromDay}) =>
-      fallback.dailyStats(propertyId, landlordId: landlordId, fromDay: fromDay);
-
-  @override
-  Future<PropertyPage> moderationPage({Object? cursor, int limit = 20}) => fallback.moderationPage(cursor: cursor, limit: limit);
-
-  @override
-  Future<List<Property>> nearest({String? university, int limit = 10}) => fallback.nearest(university: university, limit: limit);
+  Future<List<Property>> nearest({String? university, int limit = 10}) {
+    final at = university == null ? null : Catalog.locationOf(university);
+    return _listings({
+      'sort': 'distance',
+      'limit': '$limit',
+      if (at != null) ..._point(at) else if (university != null) 'university': university,
+    });
+  }
 
   @override
   Future<List<Property>> candidates(
-          {required String university, required int budget, CandidateSlice slice = CandidateSlice.nearBudget}) =>
-      fallback.candidates(university: university, budget: budget, slice: slice);
+      {required String university, required int budget, CandidateSlice slice = CandidateSlice.nearBudget}) {
+    if (budget <= 0) {
+      if (slice != CandidateSlice.nearBudget) return Future.value(const []);
+      return _listings({'university': university, 'sort': 'newest', 'limit': '30'});
+    }
+    return _listings({
+      if (slice != CandidateSlice.elsewhere) 'university': university,
+      'maxRent': '$budget',
+      'sort': slice == CandidateSlice.cheaper ? 'price_asc' : 'price_desc',
+      'limit': slice == CandidateSlice.cheaper ? '20' : '30',
+    });
+  }
 
   @override
-  Future<List<Property>> comparable(Property listing) => fallback.comparable(listing);
+  Future<List<Property>> comparable(Property listing) async {
+    Future<List<Property>> similar(String key, String value) =>
+        _listings({'type': listing.type.label, key: value, 'limit': '50'});
+    final area = listing.area.trim().isEmpty ? const <Property>[] : await similar('area', listing.area);
+    // The area is enough for a guide: the university is not asked.
+    final inArea = PriceGuide.of(listing, area)?.scope == PriceScope.area;
+    final university = inArea ? const <Property>[] : await similar('university', listing.university);
+    final seen = <String>{listing.id};
+    return [
+      for (final p in [...area, ...university])
+        if (seen.add(p.id)) p,
+    ];
+  }
 
   @override
-  Future<List<String>> updateLandlordContact(UserProfile landlord) => fallback.updateLandlordContact(landlord);
+  Future<PropertyPage> moderationPage({Object? cursor, int limit = 20}) async {
+    final offset = cursor is int ? cursor : 0;
+    try {
+      final json = await _api.get('/v1/admin/listings', query: {'offset': '$offset', 'limit': '$limit'}) as Map;
+      final items = _items(json);
+      final next = offset + items.length;
+      final hasMore = next < (json['total'] as int);
+      return PropertyPage(items: items, hasMore: hasMore, cursor: hasMore ? next : null);
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
 
   @override
-  Future<void> setFeatured(String propertyId, bool featured) => fallback.setFeatured(propertyId, featured);
+  Future<List<DailyStats>> dailyStats(String propertyId, {required String landlordId, required String fromDay}) async {
+    try {
+      final list = (await _api.get('/v1/listings/${Uri.encodeComponent(propertyId)}/stats', query: {'from': fromDay})) as List;
+      return [for (final raw in list) DailyStats.fromMap('${(raw as Map)['day']}', Map<String, dynamic>.from(raw))];
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
+
+  @override
+  Future<void> setFeatured(String propertyId, bool featured) async {
+    try {
+      await _api.post('/v1/admin/listings/${Uri.encodeComponent(propertyId)}/featured', {'featured': featured});
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
+
+  /// The name and picture follow the account record ([ApiAccount]); the number is stored per listing.
+  @override
+  Future<List<String>> updateLandlordContact(UserProfile landlord) async {
+    final failed = <String>[];
+    for (final p in await _mine()) {
+      try {
+        await saveContactPhone(p.id, landlord.phone);
+      } on AppFailure {
+        failed.add(p.title);
+      }
+    }
+    return failed;
+  }
+
+  // ---- kept in Firebase ----
 
   @override
   Future<String> uploadPhoto({required String landlordId, required List<int> bytes, required String fileName}) =>

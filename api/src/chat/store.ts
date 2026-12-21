@@ -1,5 +1,7 @@
 import { Doc } from '../billing/store';
 
+export type ReportKind = 'message' | 'review' | 'booking';
+
 export const CHAT_STORE = Symbol('CHAT_STORE');
 
 export interface ChatTx {
@@ -34,7 +36,7 @@ export interface ChatStore {
   /** False when this report already exists. */
   addReport(id: string, doc: Doc): Promise<boolean>;
   /** Newest first. */
-  reports(statuses: string[], limit: number): Promise<Doc[]>;
+  reports(kind: ReportKind, statuses: string[], limit: number): Promise<Doc[]>;
   setReportStatus(id: string, status: string): Promise<boolean>;
 
   addBlock(uid: string, other: string, name: string, at: number): Promise<void>;

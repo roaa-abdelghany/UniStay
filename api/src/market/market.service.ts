@@ -58,6 +58,7 @@ export class MarketService {
       });
     });
     const b = (await this.store.booking(id))!;
+    await this.listings.bumpStat(b.propertyId, cairoDay(t), 'requests');
     const kind = String(b.kind);
     // The student is told it was sent, then the landlord that it arrived (as the Firestore triggers do).
     await this.notifier.tell({ uid: b.studentId, eventId: `booking-asked-${id}`, code: 'booking_asked', args: { kind, property: b.propertyTitle, date: b.date, bookingId: id } });
@@ -107,6 +108,7 @@ export class MarketService {
       await tx.patchBooking(id, { ...patch, updatedBy: uid });
       return { booking: b, patch, other: actor === 'student' ? b.landlordId : b.studentId };
     });
+    if (result.patch.status === 'Accepted' && result.booking.status !== 'Accepted') await this.listings.bumpStat(result.booking.propertyId, cairoDay(t), 'accepted');
     await this.notifier.tell({
       uid: result.other, eventId: `booking-${id}-${t}`, code: 'booking_status',
       args: { property: result.booking.propertyTitle, status: result.patch.status, date: result.patch.date ?? result.booking.date, time: result.patch.timeSlot ?? result.booking.timeSlot, bookingId: id },
@@ -122,6 +124,14 @@ export class MarketService {
       for (const x of open) await tx.patchBooking(x.id, { status: 'Cancelled', updatedBy: 'system', closedAt: t });
       return open.length;
     });
+  }
+
+  async findBooking(id: string) { return this.store.booking(id); }
+
+  async findReview(id: string) {
+    const at = id.indexOf('__');
+    if (at < 0) return null;
+    return (await this.store.reviewsOf(id.slice(0, at), MAX_LIST)).find((r) => r.id === id) ?? null;
   }
 
   /** The earliest request this student made to this landlord, or null. Used by chat to know they have been in touch. */
@@ -200,7 +210,7 @@ export class MarketService {
     await this.active(uid);
     const l = await this.listings.get(propertyId);
     if (!l || !isLive(l)) throw new HttpsError('not-found', 'That place is not available.');
-    await this.store.addFavourite(uid!, propertyId, this.now());
+    if (await this.store.addFavourite(uid!, propertyId, this.now())) await this.listings.bumpStat(propertyId, cairoDay(this.now()), 'saves');
     return { saved: true };
   }
 

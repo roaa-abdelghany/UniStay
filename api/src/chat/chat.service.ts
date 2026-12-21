@@ -5,7 +5,7 @@ import { IDENTITY, IdentityStore } from '../identity/store';
 import { isLive } from '../listings/rules';
 import { LISTING_STORE, ListingStore } from '../listings/store';
 import { MarketService } from '../market/market.service';
-import { CHAT_STORE, ChatStore } from './store';
+import { CHAT_STORE, ChatStore, ReportKind } from './store';
 
 const denied = (m = 'Not allowed.') => new HttpsError('permission-denied', m);
 const unauth = () => new HttpsError('unauthenticated', 'Sign in first.');
@@ -166,15 +166,41 @@ export class ChatService {
     const m = await this.store.message(messageId);
     if (!m || m.receiverId !== uid) throw new HttpsError('not-found', 'No such message.');
     const id = `${messageId}__${uid}`;
-    const fresh = await this.store.addReport(id, { messageId, reporterId: uid, senderId: m.senderId, text: m.text, reason, status: 'open', createdAt: this.now() });
+    const fresh = await this.store.addReport(id, { kind: 'message', messageId, reporterId: uid, senderId: m.senderId, text: m.text, reason, status: 'open', createdAt: this.now() });
     if (!fresh) throw new HttpsError('already-exists', 'You already reported this message.');
     return { id };
   }
 
-  async reports(uid: string | undefined, closed: boolean, limit = 100) {
+  /** Anyone but its author reports a review, once. The comment is copied. */
+  async reportReview(uid: string | undefined, reviewId: string, data: any) {
+    await this.active(uid);
+    const reason = cleanText(data?.reason, 200, 'Reason');
+    const rv = await this.market.findReview(reviewId);
+    if (!rv || rv.userId === uid) throw new HttpsError('not-found', 'No such review.');
+    return this.file(`${reviewId}__${uid}`, { kind: 'review', reviewId, propertyId: rv.propertyId, authorId: rv.userId, reporterId: uid, text: rv.comment ?? '', reason });
+  }
+
+  /** One of the two people of a request reports it, once. */
+  async reportBooking(uid: string | undefined, bookingId: string, data: any) {
+    await this.active(uid);
+    const reason = cleanText(data?.reason, 200, 'Reason');
+    const b = await this.market.findBooking(bookingId);
+    if (!b || (b.studentId !== uid && b.landlordId !== uid)) throw new HttpsError('not-found', 'No such request.');
+    return this.file(`${bookingId}__${uid}`, {
+      kind: 'booking', bookingId, propertyId: b.propertyId, propertyTitle: b.propertyTitle ?? '', studentId: b.studentId,
+      landlordId: b.landlordId, reporterId: uid, text: b.notes ?? '', reason,
+    });
+  }
+
+  private async file(id: string, doc: Doc) {
+    if (!(await this.store.addReport(id, { ...doc, status: 'open', createdAt: this.now() }))) throw new HttpsError('already-exists', 'You already reported this.');
+    return { id };
+  }
+
+  async reports(uid: string | undefined, closed: boolean, limit = 100, kind: ReportKind = 'message') {
     await this.active(uid);
     if (!(await this.identity.isAdmin(uid!))) throw denied('Only administrators can do this.');
-    return this.store.reports(closed ? ['resolved', 'dismissed'] : ['open'], Math.max(1, Math.min(limit, MAX_LIST)));
+    return this.store.reports(kind, closed ? ['resolved', 'dismissed'] : ['open'], Math.max(1, Math.min(limit, MAX_LIST)));
   }
 
   async closeReport(uid: string | undefined, id: string, status: unknown) {

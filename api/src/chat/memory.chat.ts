@@ -1,6 +1,6 @@
 import { Doc } from '../billing/store';
 import { MemoryDb, clone } from '../common/memory.db';
-import { ChatStore, ChatTx } from './store';
+import { ChatStore, ChatTx, ReportKind } from './store';
 
 export class MemoryChatStore implements ChatStore {
   constructor(private readonly db: MemoryDb = new MemoryDb()) {}
@@ -68,8 +68,8 @@ export class MemoryChatStore implements ChatStore {
     this.db.messageReports.set(id, clone(doc));
     return true;
   }
-  async reports(statuses: string[], limit: number) {
-    return this.all(this.db.messageReports).filter((x) => statuses.includes(x.status)).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
+  async reports(kind: ReportKind, statuses: string[], limit: number) {
+    return this.all(this.db.messageReports).filter((x) => (x.kind ?? 'message') === kind && statuses.includes(x.status)).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
   }
   async setReportStatus(id: string, status: string) {
     const r = this.db.messageReports.get(id);

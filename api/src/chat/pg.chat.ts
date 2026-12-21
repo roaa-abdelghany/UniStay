@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool, PoolClient } from 'pg';
 import { Doc } from '../billing/store';
-import { ChatStore, ChatTx } from './store';
+import { ChatStore, ChatTx, ReportKind } from './store';
 
 const without = (d: Doc, ...keys: string[]) => Object.fromEntries(Object.entries(d).filter(([k]) => !keys.includes(k)));
 const th = (r: any): Doc => ({ id: r.id, studentId: r.student_id, landlordId: r.landlord_id, propertyId: r.property_id, ...r.data });
@@ -95,12 +95,12 @@ export class PgChatStore implements ChatStore {
   }
 
   async addReport(id: string, d: Doc) {
-    const { status, createdAt, ...rest } = d;
-    return (await this.pool.query('insert into message_reports (id, status, created_at, data) values ($1,$2,$3,$4::jsonb) on conflict do nothing',
-      [id, status, createdAt, JSON.stringify(rest)])).rowCount === 1;
+    const { status, createdAt, kind = 'message', ...rest } = d;
+    return (await this.pool.query('insert into message_reports (id, kind, status, created_at, data) values ($1,$2,$3,$4,$5::jsonb) on conflict do nothing',
+      [id, kind, status, createdAt, JSON.stringify(rest)])).rowCount === 1;
   }
-  async reports(statuses: string[], limit: number) {
-    return (await this.rows('select * from message_reports where status = any($1) order by created_at desc limit $2', [statuses, limit]))
+  async reports(kind: ReportKind, statuses: string[], limit: number) {
+    return (await this.rows('select * from message_reports where kind = $1 and status = any($2) order by created_at desc limit $3', [kind, statuses, limit]))
       .map((r) => ({ id: r.id, status: r.status, createdAt: Number(r.created_at), ...r.data }));
   }
   async setReportStatus(id: string, status: string) {

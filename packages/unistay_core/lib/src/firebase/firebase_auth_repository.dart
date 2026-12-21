@@ -16,14 +16,19 @@ class FirebaseAuthRepository implements AuthRepository {
     GoogleSignIn? google,
     SessionCache? cache,
     bool linkOnSignUp = true,
-  }) : this._(auth ?? FirebaseAuth.instance, db ?? FirebaseFirestore.instance, google, cache, linkOnSignUp);
+    Future<Future<void> Function()> Function()? beforeDelete,
+  }) : this._(auth ?? FirebaseAuth.instance, db ?? FirebaseFirestore.instance, google, cache, linkOnSignUp, beforeDelete);
 
-  FirebaseAuthRepository._(this._auth, this._db, this._googleOverride, SessionCache? cache, this.linkOnSignUp)
+  FirebaseAuthRepository._(
+      this._auth, this._db, this._googleOverride, SessionCache? cache, this.linkOnSignUp, this.beforeDelete)
       : _cache = cache ?? SessionCache.firestore(_db);
 
   /// Whether sign up emails the verification link itself. Off in apps that go on to the code screen,
   /// which sends the code, or the link when there are no codes.
   final bool linkOnSignUp;
+
+  /// Run before an account is deleted; what it returns is run once it is gone (the API's copy of the data).
+  final Future<Future<void> Function()> Function()? beforeDelete;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
@@ -305,7 +310,9 @@ class FirebaseAuthRepository implements AuthRepository {
         if (signedInAt == null || DateTime.now().difference(signedInAt) > const Duration(minutes: 5)) {
           throw const AppFailure('For security, please log out and sign in again, then retry.', code: FailureCodes.reauthRequired);
         }
+        final after = await beforeDelete?.call();
         await user.delete();
+        await after?.call();
         await _signOutOfGoogle();
         unawaited(_syncCache());
       });

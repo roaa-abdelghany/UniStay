@@ -5,6 +5,7 @@ import { HttpsError } from '../common/errors';
 import { IDENTITY, IdentityStore } from '../identity/store';
 import { OWNER_KEYS, SearchFilters, isLive, publicView, searchListings, validateListing } from './rules';
 import { MARKET_STORE, MarketStore } from '../market/store';
+import { cairoDay } from '../market/rules';
 import { LISTING_STORE, ListingStore } from './store';
 
 const denied = (m = 'Not allowed.') => new HttpsError('permission-denied', m);
@@ -101,7 +102,9 @@ export class ListingsService {
     if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
     const l = await this.store.get(id);
     if (!l || !isLive(l) || l.landlordId === uid) return { counted: false };
-    return { counted: await this.store.addView(id, uid) };
+    const counted = await this.store.addView(id, uid);
+    if (counted) await this.store.bumpStat(id, cairoDay(this.now()), 'views');
+    return { counted };
   }
 
   async mine(uid: string | undefined) {
@@ -112,6 +115,27 @@ export class ListingsService {
   async search(filters: SearchFilters) {
     const r = searchListings(await this.store.live(SEARCH_POOL), filters);
     return { total: r.total, items: r.items.map(publicView) };
+  }
+
+  /** A listing's numbers per day, for its owner (and administrators). */
+  async stats(uid: string | undefined, id: string, fromDay: number) {
+    if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+    const l = await this.store.get(id);
+    if (!l) throw new HttpsError('not-found', 'No such listing.');
+    if (l.landlordId !== uid && !(await this.isStaff(uid))) throw denied('Not your listing.');
+    return this.store.dailyStats(id, fromDay, 400);
+  }
+
+  /** Every listing for moderation. */
+  async all(uid: string | undefined, offset: number, limit: number) {
+    if (!(await this.isStaff(uid))) throw denied('Only administrators can do this.');
+    return this.store.page(Math.max(0, Math.trunc(offset)), Math.max(1, Math.min(Math.trunc(limit), 100)));
+  }
+
+  async setFeatured(uid: string | undefined, id: string, featured: boolean) {
+    if (!(await this.isStaff(uid))) throw denied('Only administrators can do this.');
+    if (!(await this.store.update(id, { featured }))) throw new HttpsError('not-found', 'No such listing.');
+    return { id, featured };
   }
 
   /** An administrator hides or shows a listing (a report, a rule broken). Logged by the caller's audit trail. */

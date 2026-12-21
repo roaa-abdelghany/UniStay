@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
+import '../api/api_account.dart';
 import '../api/api_booking_repository.dart';
 import '../api/api_chat_repository.dart';
 import '../api/api_report_repository.dart';
@@ -77,12 +78,22 @@ class UniStayServices {
     final firestoreUsers = FirestoreUserRepository();
     final firestoreReports = FirestoreReportRepository();
     final devices = FirestoreDeviceRepository();
+    // With any area on, the API must know who is signed in.
+    final account = apiClient == null || apiConfig.areas.isEmpty
+        ? null
+        : ApiAccount(apiClient, () async {
+            final uid = FirebaseAuth.instance.currentUser?.uid;
+            if (uid == null) return null;
+            final p = await firestoreUsers.watchProfile(uid).first;
+            if (p == null) return null;
+            return (uid: uid, name: p.name, role: p.role.value, phone: p.phone, avatarUrl: p.avatarUrl);
+          });
     return UniStayServices(
       // The code screen sends the email after sign up, the link included when there are no codes.
-      auth: FirebaseAuthRepository(linkOnSignUp: false),
+      auth: FirebaseAuthRepository(linkOnSignUp: false, beforeDelete: account?.prepareErase),
       emailCodes: FunctionsEmailCodeRepository(),
-      users: apiClient != null && apiConfig.uses(ApiConfig.favourites)
-          ? ApiUserRepository(apiClient, firestoreUsers)
+      users: apiClient != null && account != null
+          ? ApiUserRepository(apiClient, firestoreUsers, favourites: apiConfig.uses(ApiConfig.favourites), account: account)
           : firestoreUsers,
       properties: apiClient != null && apiConfig.uses(ApiConfig.listings)
           ? ApiPropertyRepository(apiClient, firestoreProperties)
@@ -95,8 +106,12 @@ class UniStayServices {
           : firestoreBookings,
       chat: apiClient != null && apiConfig.uses(ApiConfig.chat) ? ApiChatRepository(apiClient) : FirestoreChatRepository(),
       notifications: FirestoreNotificationRepository(),
-      reports: apiClient != null && apiConfig.uses(ApiConfig.chat)
-          ? ApiReportRepository(apiClient, firestoreReports)
+      reports: apiClient != null && account != null
+          ? ApiReportRepository(apiClient, firestoreReports,
+              messages: apiConfig.uses(ApiConfig.chat),
+              reviews: apiConfig.uses(ApiConfig.reviews),
+              bookings: apiConfig.uses(ApiConfig.bookings),
+              listings: apiConfig.uses(ApiConfig.listings))
           : firestoreReports,
       admin: FirestoreAdminRepository(),
       devices: devices,

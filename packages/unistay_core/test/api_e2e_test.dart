@@ -212,6 +212,49 @@ void main() {
     expect((await studentApi.get('/v1/favourites')) as List, isEmpty);
   }, skip: _url.isEmpty ? 'set UNISTAY_API_E2E_URL to run against a real API' : null);
 
+  test('search around a campus, numbers, a request report and deleting an account against the real API', () async {
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    Future<ApiClient> person(String role) async {
+      final r = await ApiClient(baseUrl: _url, token: () async => null).post('/v1/auth/register', {
+        'email': '$role$stamp@example.test', 'password': 'a-long-enough-pass', 'name': 'Test $role', 'role': role,
+      }) as Map;
+      final token = r['accessToken'] as String;
+      return ApiClient(baseUrl: _url, token: () async => token);
+    }
+
+    final landlordApi = await person('landlord');
+    final studentApi = await person('student');
+    final mine = ApiPropertyRepository(landlordApi, _Nothing());
+    final theirs = ApiPropertyRepository(studentApi, _Nothing());
+    final campus = Catalog.selectableUniversities.firstWhere((u) => Catalog.locationOf(u) != null);
+    final at = Catalog.locationOf(campus)!;
+    final pid = await mine.save(Property.fromMap('', {
+      'title': 'E2E near room $stamp', 'address': '1 Nile St', 'area': 'Giza', 'university': campus, 'monthlyRent': 2500,
+      'type': 'Private Room', 'gender': 'Any', 'availableBeds': 1, 'availability': 'Available', 'lat': at.lat, 'lng': at.lng,
+    }));
+    expect((await theirs.nearest(university: campus, limit: 50)).map((p) => p.id), contains(pid));
+
+    final account = ApiAccount(landlordApi, () async => (uid: 'x', name: 'Renamed Owner', role: 'landlord', phone: '+20 1', avatarUrl: null));
+    await mine.allByLandlord('me');
+    expect((await theirs.getById(pid))!.landlordName, 'Renamed Owner');
+
+    await theirs.incrementViews(pid, 'x');
+    final today = DateTime.now().subtract(const Duration(days: 2)).toIso8601String().substring(0, 10).replaceAll('-', '');
+    expect((await mine.dailyStats(pid, landlordId: 'me', fromDay: today)).single.views, 1);
+
+    final day = DateTime.now().add(const Duration(days: 3)).toIso8601String().substring(0, 10);
+    final bookings = ApiBookingRepository(studentApi, _NothingBookings());
+    final bid = await bookings.create(Booking.fromMap('', {'propertyId': pid, 'kind': 'visit', 'date': day, 'timeSlot': '10:00 AM'}));
+    final reports = ApiReportRepository(landlordApi, _NothingReports(), bookings: true);
+    final report = BookingReport(id: '', bookingId: bid, propertyId: pid, propertyTitle: '', studentId: 's', landlordId: 'l', reporterId: 'l', text: '', reason: 'spam', status: 'open', createdAt: 0);
+    await reports.submitBooking(report);
+    await expectLater(reports.submitBooking(report), throwsA(isA<AppFailure>().having((f) => f.code, 'code', FailureCodes.bookingAlreadyReported)));
+
+    final erase = await account.prepareErase();
+    await erase();
+    expect(await theirs.getById(pid), isNull);
+  }, skip: _url.isEmpty ? 'set UNISTAY_API_E2E_URL to run against a real API' : null);
+
 }
 
 class _Nothing implements PropertyRepository {

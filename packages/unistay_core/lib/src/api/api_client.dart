@@ -40,15 +40,21 @@ class ApiClient {
   final Duration timeout;
   final http.Client _http;
 
+  http.Client get client => _http;
+
+  /// Run before every signed-in request except those about the account itself (see [ApiAccount.ensure]).
+  Future<void> Function()? beforeRequest;
+
   Future<Object?> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
   Future<Object?> post(String path, [Object? body]) => _send('POST', path, body: body ?? const {});
   Future<Object?> patch(String path, Object body) => _send('PATCH', path, body: body);
-  Future<Object?> put(String path) => _send('PUT', path);
+  Future<Object?> put(String path, [Object? body]) => _send('PUT', path, body: body);
   Future<Object?> delete(String path) => _send('DELETE', path);
 
   Future<Object?> _send(String method, String path, {Map<String, String>? query, Object? body}) async {
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: (query == null || query.isEmpty) ? null : query);
     final request = http.Request(method, uri);
+    if (beforeRequest != null && path != '/v1/me') await beforeRequest!();
     final t = await token();
     request.headers['accept'] = 'application/json';
     if (t != null && t.isNotEmpty) request.headers['authorization'] = 'Bearer $t';
