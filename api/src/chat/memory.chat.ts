@@ -63,6 +63,21 @@ export class MemoryChatStore implements ChatStore {
     return this.all(this.db.ticketMessages).filter((m) => m.ticketId === ticketId).sort((a, b) => a.createdAt - b.createdAt).slice(0, limit);
   }
 
+  async addReport(id: string, doc: Doc) {
+    if (this.db.messageReports.has(id)) return false;
+    this.db.messageReports.set(id, clone(doc));
+    return true;
+  }
+  async reports(statuses: string[], limit: number) {
+    return this.all(this.db.messageReports).filter((x) => statuses.includes(x.status)).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
+  }
+  async setReportStatus(id: string, status: string) {
+    const r = this.db.messageReports.get(id);
+    if (!r) return false;
+    this.db.messageReports.set(id, { ...r, status });
+    return true;
+  }
+
   async addBlock(uid: string, other: string, name: string, at: number) { this.db.blocks.set(`${uid}__${other}`, { uid, other, name, at }); }
   async removeBlock(uid: string, other: string) { return this.db.blocks.delete(`${uid}__${other}`); }
   async blocksOf(uid: string) { return [...this.db.blocks.values()].filter((b) => b.uid === uid).sort((a, b) => b.at - a.at).map((b) => clone(b)); }

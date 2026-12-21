@@ -8,6 +8,8 @@ import 'package:unistay_domain/unistay_domain.dart';
 
 import '../api/api_booking_repository.dart';
 import '../api/api_chat_repository.dart';
+import '../api/api_report_repository.dart';
+import '../api/api_support_repository.dart';
 import '../api/api_user_repository.dart';
 import '../api/api_client.dart';
 import '../api/api_config.dart';
@@ -73,6 +75,7 @@ class UniStayServices {
     final firestoreReviews = FirestoreReviewRepository();
     final firestoreBookings = FirestoreBookingRepository();
     final firestoreUsers = FirestoreUserRepository();
+    final firestoreReports = FirestoreReportRepository();
     final devices = FirestoreDeviceRepository();
     return UniStayServices(
       // The code screen sends the email after sign up, the link included when there are no codes.
@@ -92,14 +95,16 @@ class UniStayServices {
           : firestoreBookings,
       chat: apiClient != null && apiConfig.uses(ApiConfig.chat) ? ApiChatRepository(apiClient) : FirestoreChatRepository(),
       notifications: FirestoreNotificationRepository(),
-      reports: FirestoreReportRepository(),
+      reports: apiClient != null && apiConfig.uses(ApiConfig.chat)
+          ? ApiReportRepository(apiClient, firestoreReports)
+          : firestoreReports,
       admin: FirestoreAdminRepository(),
       devices: devices,
       push: PushService(_firebaseMessagingOrNull(), devices),
       assistant: FunctionsAssistantRepository(),
       routes: FunctionsRouteRepository(),
       landlordContact: FunctionsLandlordContactRepository(),
-      support: FirestoreSupportRepository(),
+      support: apiClient != null && apiConfig.uses(ApiConfig.support) ? ApiSupportRepository(apiClient) : FirestoreSupportRepository(),
       home: FunctionsHomeRepository(),
       media: defaultMediaUploader(),
       billing: FirebaseBillingRepository(),

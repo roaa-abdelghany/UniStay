@@ -20,8 +20,8 @@ class ApiUserRepository implements UserRepository {
 
   Future<List<String>> _load() async {
     try {
-      final list = (await _api.get('/v1/favourites')) as List;
-      return _known = [for (final raw in list) '${(raw as Map)['id']}'];
+      final list = (await _api.get('/v1/favourites/ids')) as List;
+      return _known = [for (final id in list) '$id'];
     } on ApiException catch (e) {
       throw e.toFailure();
     }

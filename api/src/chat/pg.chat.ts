@@ -94,6 +94,19 @@ export class PgChatStore implements ChatStore {
     return (await this.rows('select * from ticket_messages where ticket_id = $1 order by created_at, id limit $2', [ticketId, limit])).map(tm);
   }
 
+  async addReport(id: string, d: Doc) {
+    const { status, createdAt, ...rest } = d;
+    return (await this.pool.query('insert into message_reports (id, status, created_at, data) values ($1,$2,$3,$4::jsonb) on conflict do nothing',
+      [id, status, createdAt, JSON.stringify(rest)])).rowCount === 1;
+  }
+  async reports(statuses: string[], limit: number) {
+    return (await this.rows('select * from message_reports where status = any($1) order by created_at desc limit $2', [statuses, limit]))
+      .map((r) => ({ id: r.id, status: r.status, createdAt: Number(r.created_at), ...r.data }));
+  }
+  async setReportStatus(id: string, status: string) {
+    return (await this.pool.query('update message_reports set status = $2 where id = $1', [id, status])).rowCount === 1;
+  }
+
   async addBlock(uid: string, other: string, name: string, at: number) {
     await this.pool.query('insert into blocks (user_id, other_id, name, at) values ($1,$2,$3,$4) on conflict (user_id, other_id) do update set name = excluded.name, at = excluded.at', [uid, other, name, at]);
   }

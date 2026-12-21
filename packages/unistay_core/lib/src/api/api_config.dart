@@ -34,4 +34,5 @@ class ApiConfig {
   static const reviews = 'reviews';
   static const chat = 'chat';
   static const favourites = 'favourites';
+  static const support = 'support';
 }

@@ -31,6 +31,12 @@ export interface ChatStore {
   allTickets(status: string | undefined, limit: number): Promise<Doc[]>;
   ticketMessages(ticketId: string, limit: number): Promise<Doc[]>;
 
+  /** False when this report already exists. */
+  addReport(id: string, doc: Doc): Promise<boolean>;
+  /** Newest first. */
+  reports(statuses: string[], limit: number): Promise<Doc[]>;
+  setReportStatus(id: string, status: string): Promise<boolean>;
+
   addBlock(uid: string, other: string, name: string, at: number): Promise<void>;
   removeBlock(uid: string, other: string): Promise<boolean>;
   blocksOf(uid: string): Promise<Doc[]>;

@@ -18,6 +18,7 @@ export class MarketController {
   @Delete('listings/:id/reviews/:userId')
   removeReview(@Uid() uid: string | undefined, @Param('id') id: string, @Param('userId') userId: string) { return this.market.removeReview(uid, id, userId); }
 
+  @Get('favourites/ids') favouriteIds(@Uid() uid?: string) { return this.market.favouriteIds(uid); }
   @Get('favourites') favourites(@Uid() uid?: string) { return this.market.favourites(uid); }
   @Put('favourites/:id') favourite(@Uid() uid: string | undefined, @Param('id') id: string) { return this.market.favourite(uid, id); }
   @Delete('favourites/:id') unfavourite(@Uid() uid: string | undefined, @Param('id') id: string) { return this.market.unfavourite(uid, id); }

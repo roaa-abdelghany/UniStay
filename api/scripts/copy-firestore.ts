@@ -1,4 +1,6 @@
-// Copies users, administrators and listings from Firestore into this API's database. It only READS Firestore.
+// Copies users, administrators, listings, requests, stays, reviews, saved places, chat, support and blocks from
+// Firestore into this API's database. It only READS Firestore. Run it for an area BEFORE turning the area's flag on:
+// afterwards it would overwrite what people did through the API.
 //
 //   Rehearsal on the emulator:  FIRESTORE_EMULATOR_HOST=127.0.0.1:18080 GCLOUD_PROJECT=demo-unistay \
 //                               npx ts-node scripts/copy-firestore.ts --memory
@@ -16,7 +18,9 @@ import { MemoryIdentityStore } from '../src/identity/memory.identity';
 import { PgIdentityStore } from '../src/identity/pg.identity';
 import { MemoryListingStore } from '../src/listings/memory.listings';
 import { PgListingStore } from '../src/listings/pg.listings';
+import { ActivitySource, copyActivity } from '../src/migrate/activity';
 import { Source, copyFirestore } from '../src/migrate/firestore';
+import { ActivityTarget, MemoryActivityTarget, PgActivityTarget } from '../src/migrate/target';
 
 const args = new Set(process.argv.slice(2));
 
@@ -56,19 +60,41 @@ async function main() {
     async *admins() { for await (const d of pages('admins')) yield d.id; },
   };
 
+  const rows = (col: string) => (async function* () {
+    for await (const d of pages(col)) yield [d.id, plain(d.data())] as [string, Record<string, any>];
+  })();
+  const activity: ActivitySource = {
+    users: () => rows('users'),
+    bookings: () => rows('bookings'),
+    stays: () => rows('stays'),
+    reviews: () => rows('reviews'),
+    messages: () => rows('messages'),
+    tickets: () => rows('supportTickets'),
+    ticketMessages: (id) => rows(`supportTickets/${id}/messages`),
+    async *blocks() {
+      for await (const u of pages('users')) {
+        for await (const d of pages(`users/${u.id}/blocked`)) yield [u.id, d.id, plain(d.data())] as [string, string, Record<string, any>];
+      }
+    },
+  };
+
   let target;
+  let activityTarget: ActivityTarget;
   let close = async () => undefined as unknown;
   if (args.has('--memory') || args.has('--dry-run') && !process.env.DATABASE_URL) {
     const db = new MemoryDb();
     target = { identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db) };
+    activityTarget = new MemoryActivityTarget(db);
   } else {
     if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL (or use --memory for a rehearsal).');
     const pg = await PgBillingStore.connect(process.env.DATABASE_URL);
     target = { identity: new PgIdentityStore(pg.pool), listings: new PgListingStore(pg.pool) };
+    activityTarget = new PgActivityTarget(pg.pool);
     close = () => pg.close();
   }
   const report = await copyFirestore(source, target, { dryRun: args.has('--dry-run') });
   console.log(JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(await copyActivity(activity, { ...target, activity: activityTarget }, { dryRun: args.has('--dry-run') }), null, 2));
   await close();
 }
 
