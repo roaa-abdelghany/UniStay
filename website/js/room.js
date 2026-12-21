@@ -4,7 +4,8 @@
 (function () {
   'use strict';
   var root = document.getElementById('room');
-  if (!root || !window.ROOM_DATA) return;
+  if (!root || !window.ROOM_DATA || !window.ROOM_GAMES) return;
+  var G = window.ROOM_GAMES;
   var D = window.ROOM_DATA;
   var $ = function (s) { return root.querySelector(s); };
   var still = document.documentElement.classList.contains('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,11 +13,11 @@
   var isAr = function () { return document.documentElement.lang === 'ar'; };
   var EXTRA = {
     en: { pts: '{points} pts', you: 'Nour', omar: 'Omar', karim: 'Karim', reset: 'Start over', close: 'Back to the room',
-      hint: 'Tap the floor to walk. Tap the fridge or the task board to open it.', idle: 'Pick something to try.',
-      milk: 'Milk', eggs: 'Eggs', juice: 'Mango juice', cheese: 'Cheese', pizza: 'Pizza', count: '{n} in the fridge' },
+      hint: 'Tap the floor to walk. Tap the fridge, the task board or the chess table to open it.', idle: 'Pick something to try.',
+      you_are: 'You: {what}', at_fridge: 'At the fridge', at_board: 'At the task board', playing: 'At the games table', doing: 'Playing {game}', hunting: 'Finding the imposter', working: 'Doing: {task}', milk: 'Milk', eggs: 'Eggs', juice: 'Mango juice', cheese: 'Cheese', pizza: 'Pizza', count: '{n} in the fridge' },
     ar: { pts: '{points} نقطة', you: 'نور', omar: 'عمر', karim: 'كريم', reset: 'ابدأ من جديد', close: 'ارجع للغرفة',
-      hint: 'اضغط على الأرضية لتمشي. اضغط على الثلاجة أو لوحة المهام لفتحها.', idle: 'اختر شيئًا لتجربه.',
-      milk: 'لبن', eggs: 'بيض', juice: 'عصير مانجو', cheese: 'جبنة', pizza: 'بيتزا', count: 'في الثلاجة: {n}' }
+      hint: 'اضغط على الأرضية لتمشي. اضغط على الثلاجة أو لوحة المهام أو طاولة الشطرنج لفتحها.', idle: 'اختر شيئًا لتجربه.',
+      you_are: 'أنت: {what}', at_fridge: 'عند الثلاجة', at_board: 'عند لوحة المهام', playing: 'عند طاولة الألعاب', doing: 'تلعب {game}', hunting: 'تبحث عن الدخيل', working: 'تعمل على: {task}', milk: 'لبن', eggs: 'بيض', juice: 'عصير مانجو', cheese: 'جبنة', pizza: 'بيتزا', count: 'في الثلاجة: {n}' }
   };
   function L(key, args) {
     var lang = isAr() ? 'ar' : 'en';
@@ -33,7 +34,7 @@
   };
   var STATUSES = ['home', 'studying', 'sleeping', 'cooking', 'cleaning', 'away'];
   var DOORS = { '0,1': [[69, 56], [91, 56]], '2,3': [[69, 117], [91, 117]], '0,2': [[36, 80], [36, 104]], '1,3': [[123, 80], [123, 104]] };
-  var ENTRANCE = [69, 170], FRIDGE = [4, 4, 28, 38], FRIDGE_FRONT = [20, 50], BOARD = [92, 97, 52, 30], BOARD_FRONT = [118, 134];
+  var ENTRANCE = [69, 170], FRIDGE = [4, 4, 28, 38], FRIDGE_FRONT = [20, 50], BOARD = [92, 97, 52, 30], BOARD_FRONT = [118, 134], TABLE = [86, 14, 66, 48], TABLE_FRONT = [117, 68];
   var roomOf = function (p) { return (p[0] < 80 ? 0 : 1) + (p[1] < 92 ? 0 : 2); };
   function clampFloor(p) {
     var x = Math.min(147, Math.max(13, p[0])), y = Math.min(168, Math.max(18, p[1]));
@@ -161,7 +162,9 @@
   function later(ms, fn) { timers.push(setTimeout(fn, still ? Math.min(ms, 400) : ms)); }
   function fresh() {
     timers.forEach(clearTimeout); timers = [];
+    G.reset();
     state = {
+      item: '',
       status: { you: 'home', omar: 'cooking', karim: 'studying' }, view: null, alarm: null, pick: null, effort: 1,
       fridge: [
         { id: 1, key: 'milk', owner: 'omar', shared: true }, { id: 2, key: 'eggs', owner: 'you', shared: true },
@@ -181,6 +184,47 @@
   var itemName = function (i) { return i.name || L(i.key); };
   var taskName = function (t) { return t.name || L(t.key); };
   var shown = function (id) { return state.alarm && state.alarm.open && state.status[id] !== 'away' ? 'cooking' : state.status[id]; };
+
+  /* ---------- what everyone is doing ---------- */
+  var SIGNS = {
+    home: ['...k...', '..krk..', '.krrrk.', 'kkkkkkk', '.kyyyk.', '.kyNyk.', '.kkkkk.'],
+    studying: ['.......', 'kkk.kkk', 'kwwkwwk', 'ksskssk', 'kwwkwwk', 'kkkkkkk', '.......'],
+    sleeping: ['bbbb...', '..b....', '.b.....', 'bbbbbbb', '....b..', '...b...', '...bbbb'],
+    cooking: ['.s..s..', '..s..s.', '.......', 'kkkkk..', 'kooookk', 'kooook.', '.kkkk..'],
+    cleaning: ['.....n.', '....n..', '...n...', '..n....', '.yyy...', 'yyyyy..', 'y.y.y..'],
+    fridge: ['.kkkkk.', '.kgggk.', '.kkkkk.', '.kggsk.', '.kggsk.', '.kgggk.', '.kkkkk.'],
+    board: ['...r...', 'kkkrkkk', 'kyyyyyk', 'kykkkyk', 'kyyyyyk', 'kykkyyk', 'kkkkkkk'],
+    game: ['...k...', '..kkk..', '...k...', '..kkk..', '...k...', '..kkk..', '.kkkkk.'],
+    hunt: ['.kkk...', 'kbbbk..', 'kbwbk..', 'kbbbk..', '.kkkk..', '....kk.', '.....kk']
+  };
+  function activity() {
+    var v = state.view;
+    if (v === 'fridge') return { sign: 'fridge', text: L('at_fridge') };
+    if (v === 'tasks') return { sign: 'board', text: L('at_board') };
+    if (v === 'games') return { sign: 'game', text: L('playing') };
+    if (v === 'alarm' || v === 'imposter') return { sign: 'hunt', text: L('hunting') };
+    if (G.has(v)) return { sign: 'game', text: L('doing', { game: G.L(v).toLowerCase() }) };
+    var status = state.status.you;
+    var task = state.tasks.filter(function (t) { return t.status === 'taken' && t.who === 'you'; })[0];
+    if (task && status === 'cleaning') return { sign: 'cleaning', text: L('working', { task: taskName(task) }) };
+    return { sign: status, text: L('roomStatus' + status.charAt(0).toUpperCase() + status.slice(1)) };
+  }
+  function paintSign(at, name) {
+    var x = Math.round(at[0]) - 5, y = Math.round(at[1]) - 26;
+    g.fillStyle = '#2B1A16'; g.fillRect(x, y, 11, 11); g.fillRect(x + 4, y + 11, 3, 1);
+    g.fillStyle = '#fff'; g.fillRect(x + 1, y + 1, 9, 9);
+    (SIGNS[name] || []).forEach(function (line, j) {
+      for (var i = 0; i < line.length; i++) if (D.colors[line[i]]) { g.fillStyle = D.colors[line[i]]; g.fillRect(x + 2 + i, y + 2 + j, 1, 1); }
+    });
+  }
+  /* go and stand where the activity happens; with nothing open, back to the chosen status */
+  function walkTo(view) {
+    var me = walkers.you;
+    if (!me) return;
+    var spot = view === 'fridge' ? FRIDGE_FRONT : view === 'tasks' ? BOARD_FRONT : view && view !== 'alarm' && view !== 'imposter' && G.has(view) ? TABLE_FRONT : null;
+    if (spot) send(me, spot);
+    else if (!view) { me.goal = null; place(); }
+  }
 
   /* ---------- walking and drawing ---------- */
   var canvas = $('#roomCanvas'), g = canvas.getContext('2d');
@@ -233,11 +277,14 @@
     var order = IDS.map(function (id, i) { return { id: id, look: LOOKS[i], w: walkers[id] }; })
       .filter(function (o) { return o.w; }).sort(function (a, b) { return a.w.at[1] - b.w.at[1]; });
     order.forEach(function (o) { paintChar(g, o.w.at, o.look, o.w.way.length ? Math.floor(o.w.walked / 5) % 2 : 0, o.w.facing); });
+    var now = activity();
+    order.forEach(function (o) { if (!o.w.way.length) paintSign(o.w.at, o.id === 'you' ? now.sign : shown(o.id)); });
     g.font = '700 6px system-ui, "Segoe UI", Tahoma, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     order.forEach(function (o) {
-      var name = L(o.id), wide = g.measureText(name).width + 5;
-      g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(o.w.at[0] - wide / 2, o.w.at[1] + 9, wide, 8);
-      g.fillStyle = '#fff'; g.fillText(name, o.w.at[0], o.w.at[1] + 13.3);
+      var name = o.id === 'you' ? L(o.id) + ' · ' + now.text : L(o.id), wide = g.measureText(name).width + 5;
+      var cx = Math.min(W - 3 - wide / 2, Math.max(3 + wide / 2, o.w.at[0]));
+      g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(cx - wide / 2, o.w.at[1] + 9, wide, 8);
+      g.fillStyle = '#fff'; g.fillText(name, cx, o.w.at[1] + 13.3);
     });
   }
   function visit(spot, view) {
@@ -249,6 +296,7 @@
     var inside = function (a) { return at[0] >= a[0] && at[0] <= a[0] + a[2] && at[1] >= a[1] && at[1] <= a[1] + a[3]; };
     if (inside(FRIDGE)) visit(FRIDGE_FRONT, 'fridge');
     else if (inside(BOARD)) visit(BOARD_FRONT, 'tasks');
+    else if (inside(TABLE)) visit(TABLE_FRONT, 'games');
     else if (walkers.you) send(walkers.you, clampFloor(at));
   });
 
@@ -262,44 +310,54 @@
   }
   function row(cls, kids) { var d = el('div', cls); kids.forEach(function (k) { if (k) d.appendChild(k); }); return d; }
   function say(key, args) { live.textContent = L(key, args); }
-  function open(view) { state.view = view; state.pick = null; render(); panel.focus({ preventScroll: true }); }
+  function open(view) { state.view = view; state.pick = null; render(); walkTo(view); draw(); panel.focus({ preventScroll: true }); }
 
   function render() {
     var focused = document.activeElement && panel.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : null;
     panel.textContent = '';
-    ({ fridge: fridgeView, tasks: tasksView, alarm: alarmView }[state.view] || homeView)();
+    var now = activity();
+    panel.appendChild(el('p', 'room-now', L('you_are', { what: now.text })));
+    if (G.has(state.view)) gameView(); else ({ fridge: fridgeView, tasks: tasksView, alarm: alarmView }[state.view] || homeView)();
     if (focused) { var f = panel.querySelector('[data-k="' + focused + '"]'); (f && !f.disabled ? f : panel).focus({ preventScroll: true }); }
     canvas.setAttribute('aria-label', L('roomPicture'));
     canvas.parentNode.classList.toggle('alarm', !!(state.alarm && state.alarm.open));
     $('#roomHint').textContent = L('hint');
     $('#roomReset').textContent = L('reset');
+    draw();
+  }
+  function gameView() {
+    if (state.view === 'games') backButton();
+    G.render(state.view, {
+      panel: panel, el: el, button: button, pix: pix, later: later, render: render, open: open,
+      status: function (text) { panel.appendChild(el('p', 'room-status', text)); if (live.textContent !== text) live.textContent = text; },
+      item: function () { return state.item || L('juice'); },
+      face: function (i) {
+        var c = document.createElement('canvas'); c.width = 52; c.height = 84; c.className = 'pix face'; c.setAttribute('aria-hidden', 'true');
+        var f = c.getContext('2d'); f.scale(4, 4); paintChar(f, [6.5, 14.5], LOOKS[[1, 2, 0][i]], 0, true);
+        return c;
+      },
+      solved: function () { state.alarm = null; place(); },
+      reopen: function () { state.alarm = { open: true }; place(); }
+    });
   }
   function title(text) { panel.appendChild(el('h3', 'room-h', text)); }
   function backButton() { panel.appendChild(button('← ' + L('close'), 'room-back', function () { open(null); }, 'back')); }
 
   function homeView() {
-    var alarm = state.alarm;
-    if (alarm) {
-      var card = button('', 'room-card alarm-card', function () { open('alarm'); }, 'case');
-      card.appendChild(pix('siren', 36));
-      card.appendChild(row('', [el('b', '', alarm.open ? L('alarmSaysMine', { item: alarm.item }) : verdict()), el('span', '', alarm.open ? L('alarmFind') : L('alarmSeeResult'))]));
-      panel.appendChild(card);
-    }
-    if (!alarm || !alarm.open) {
-      var raise = button('', 'room-alarm', function () { state.alarm = null; open('alarm'); }, 'raise');
-      raise.appendChild(pix('siren', 36));
-      raise.appendChild(row('', [el('b', '', L('alarmButton')), el('span', '', L('alarmButtonHint'))]));
-      panel.appendChild(raise);
-    }
+    var open_ = !!(state.alarm && state.alarm.open);
+    var raise = button('', 'room-alarm', function () { open(open_ ? 'imposter' : 'alarm'); }, 'raise');
+    raise.appendChild(pix('siren', 36));
+    raise.appendChild(row('', [el('b', '', open_ ? G.L('imposter') : L('alarmButton')), el('span', '', open_ ? G.L('imposter_sub') : L('alarmButtonHint'))]));
+    panel.appendChild(raise);
+    var games = button('', 'room-card', function () { open('games'); }, 'games-card');
+    games.appendChild(pix('crown', 32));
+    games.appendChild(row('', [el('b', '', G.L('games')), el('span', '', G.L('games_sub'))]));
+    panel.appendChild(games);
     [['fridge', 'f_milk', 'fridgeTitle', L('count', { n: state.fridge.length })],
       ['tasks', 'pin', 'tasksTitle', L('tasksSummary', { open: state.tasks.filter(function (t) { return t.status === 'open'; }).length,
         check: state.tasks.filter(function (t) { return t.status === 'checking' && t.who !== 'you' && !t.voted; }).length })]
     ].forEach(function (c) {
-      var card = button('', 'room-card', function () {
-        /* Open at once: the walk is decoration, and the picture may be scrolled off a phone screen. */
-        if (walkers.you) send(walkers.you, c[0] === 'fridge' ? FRIDGE_FRONT : BOARD_FRONT);
-        open(c[0]);
-      }, c[0]);
+      var card = button('', 'room-card', function () { open(c[0]); }, c[0]);
       card.appendChild(pix(c[1], 32));
       card.appendChild(row('', [el('b', '', L(c[2])), el('span', '', c[3])]));
       panel.appendChild(card);
@@ -384,17 +442,17 @@
       var says = null, actions = [];
       var act = function (key, label, fn, main) { actions.push(button(label, 'room-btn' + (main ? ' main' : ''), fn, key + t.id)); };
       if (t.status === 'open') {
-        act('take', L('tasksTake'), function () { t.status = 'taken'; t.who = 'you'; render(); }, true);
+        act('take', L('tasksTake'), function () { t.status = 'taken'; t.who = 'you'; state.status.you = 'cleaning'; render(); }, true);
         if (t.by === 'you') act('rm', L('tasksRemove'), function () { state.tasks = state.tasks.filter(function (x) { return x !== t; }); render(); });
       } else if (t.status === 'taken') {
         says = t.who === 'you' ? L('tasksYours') : L('tasksTakenBy', { name: L(t.who) });
         if (t.who === 'you') {
           act('done', L('tasksDone'), function () {
-            t.status = 'checking'; t.yes = 0; render();
+            t.status = 'checking'; t.yes = 0; state.status.you = 'home'; render();
             later(1200, function () { if (state.tasks.indexOf(t) < 0) return; t.yes = 1; render(); });
             later(2400, function () { if (state.tasks.indexOf(t) < 0) return; finish(t); });
           }, true);
-          act('drop', L('tasksDrop'), function () { t.status = 'open'; t.who = ''; render(); });
+          act('drop', L('tasksDrop'), function () { t.status = 'open'; t.who = ''; state.status.you = 'home'; render(); });
         }
       } else {
         says = t.who === 'you' ? L('tasksChecking') : (t.voted ? L('tasksVoted') : L('tasksCheck', { name: L(t.who) }));
@@ -437,65 +495,21 @@
     panel.appendChild(el('p', 'room-small', L('tasksLimit')));
   }
 
-  function verdict() {
-    var a = state.alarm;
-    if (a.confessed) return L('alarmYouConfessed');
-    if (!a.culprit) return L('alarmUnsolved');
-    return a.culprit === 'you' ? L('alarmSuspectYou') : L('alarmSuspect', { name: L(a.culprit) });
-  }
-  function closeCase(confessed) {
-    var a = state.alarm; a.open = false; a.confessed = confessed; a.answered = 3;
-    place(); render(); live.textContent = verdict();
-  }
-  function answer(vote) {
-    var a = state.alarm; a.mine = vote; a.answered = 1; render();
-    later(1100, function () { if (state.alarm !== a || !a.open) return; a.answered = 2; render(); });
-    later(2300, function () {
-      if (state.alarm !== a || !a.open) return;
-      /* The other two vote; a suspect needs two of the three votes. */
-      a.culprit = vote || null; a.votes = vote ? 2 : 0; closeCase(false);
-    });
-  }
   function alarmView() {
     backButton();
-    var a = state.alarm;
-    if (!a) {
-      title(L('alarmWhatMissing'));
-      var form = el('form', 'room-form'), input = el('input');
-      input.type = 'text'; input.maxLength = 30; input.placeholder = L('alarmItemHint'); input.setAttribute('aria-label', L('alarmItemHint'));
-      input.value = L('juice'); input.setAttribute('data-k', 'missing');
-      var go = el('button', 'room-btn danger', L('alarmRaise')); go.type = 'submit'; go.setAttribute('data-k', 'raise-go');
-      form.appendChild(input); form.appendChild(go);
-      form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var item = input.value.trim();
-        if (!item) return;
-        state.alarm = { item: item, open: true, answered: 0 }; place(); render(); say('alarmShout');
-      });
-      panel.appendChild(form);
-      return;
-    }
-    var head = row('case-head', [pix(a.open ? 'siren' : foodArt(a.item), 56), el('h3', 'room-h', a.open ? L('alarmCaseTitle', { item: a.item }) : verdict())]);
-    panel.appendChild(head);
-    if (!a.open) {
-      if (a.culprit && !a.confessed) panel.appendChild(el('p', '', L('alarmVotes', { count: a.votes, all: 3 })));
-      panel.appendChild(el('p', 'room-small', a.culprit ? L('alarmGuess') : a.confessed ? '' : L('alarmUnsolvedBody')));
-      panel.appendChild(button(L('close'), 'room-btn main', function () { state.alarm = null; open(null); }, 'end'));
-      return;
-    }
-    if (a.answered) {
-      panel.appendChild(el('p', '', L('alarmWaiting')));
-      panel.appendChild(el('p', 'room-small', L('alarmAnswered', { done: a.answered, all: 3 })));
-      return;
-    }
-    panel.appendChild(el('p', '', L('alarmPickSuspect')));
-    panel.appendChild(row('room-actions', [
-      button(L('omar'), 'room-btn main', function () { answer('omar'); }, 'v-omar'),
-      button(L('karim'), 'room-btn main', function () { answer('karim'); }, 'v-karim'),
-      button(L('alarmNoIdea'), 'room-btn', function () { answer(''); }, 'v-none')]));
-    panel.appendChild(row('room-actions', [
-      button(L('alarmConfess'), 'room-btn', function () { a.culprit = 'you'; closeCase(true); }, 'confess'),
-      button(L('alarmCallOff'), 'room-btn', function () { state.alarm = null; place(); open(null); }, 'off')]));
+    title(L('alarmWhatMissing'));
+    var form = el('form', 'room-form'), input = el('input');
+    input.type = 'text'; input.maxLength = 30; input.placeholder = L('alarmItemHint'); input.setAttribute('aria-label', L('alarmItemHint'));
+    input.value = L('juice'); input.setAttribute('data-k', 'missing');
+    var go = el('button', 'room-btn danger', L('alarmRaise')); go.type = 'submit'; go.setAttribute('data-k', 'raise-go');
+    form.appendChild(input); form.appendChild(go);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var item = input.value.trim();
+      if (!item) return;
+      state.item = item; state.alarm = { open: true }; G.newCase(); place(); open('imposter'); say('alarmShout');
+    });
+    panel.appendChild(form);
   }
 
   /* ---------- life in the flat, while it is on screen ---------- */

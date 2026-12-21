@@ -70,9 +70,13 @@ All numbers stay Latin (0-9) in Arabic too, by design.
 
 ### My Room demo
 
-`js/room.js` + `css/room.css` port the app's roommate home to the browser: tap the floor to walk, set your status, use the shared fridge, pin and finish tasks for points, and raise the "Someone took my food!" alarm. The two roommates and their votes are simulated. Everything stays in memory: nothing is saved or sent, and no backend is called.
+`js/room.js` + `css/room.css` port the app's roommate home to the browser: tap the floor to walk, set your status, use the shared fridge, pin and finish tasks for points, and raise the "Someone took my food!" alarm. The roommates are simulated. Everything stays in memory: nothing is saved or sent, and no backend is called.
 
-It is a demo, not the app: the floor plan, routes and task points follow `apps/student_mobile/lib/home_game` and `functions/lib/chore-board.js`, but the alarm vote is simplified (a picked suspect always gets two of three votes) and finished tasks are confirmed automatically.
+Your status follows what you are doing on screen (at the fridge, on the task board, playing a game, doing a task), shown on your name plate and at the top of the panel; each roommate has a small activity sign overhead.
+
+**Games** (`js/room-games.js`), opened from the chess table or the "Games table" card: chess against a simple computer opponent (castling, en passant, promotion to queen, checkmate and draws), tic-tac-toe, a food memory game, and "Find the imposter", a three-suspect logic puzzle in which only the culprit lies. These games exist only on the website; the app has no table games yet.
+
+It is a demo, not the app: the floor plan, routes and task points follow `apps/student_mobile/lib/home_game` and `functions/lib/chore-board.js`, but the food alarm opens the imposter puzzle instead of the app's roommate vote, and finished tasks are confirmed automatically.
 
 The pixel drawings and the app's wording live in `js/room-data.js`, generated from the app sources. After they change, run this in the main UniStay repo:
 
@@ -131,6 +135,7 @@ js/main.js          scroll story, dollhouse, form, config
 assets/logo.svg     the UniStay mark (from the design-system painter paths)
 assets/screens/     app screenshots shown in the phone frame
 js/room.js, js/room-data.js, css/room.css   the My Room demo
+js/room-games.js                           chess, tic-tac-toe, memory, imposter
 tools/make-room-data.py                    regenerates js/room-data.js from the app
 downloads/          drop unistay.apk here (not committed)
 privacy.html, terms.html, css/policy.css, js/policy.js   policy pages (EN/AR)
