@@ -126,6 +126,67 @@ void main() {
     );
   }, skip: _url.isEmpty ? 'set UNISTAY_API_E2E_URL to run against a real API' : null);
 
+  test('a student writes, the owner answers, saved places and blocks work against the real API', () async {
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    Future<ApiClient> person(String role) async {
+      final r = await ApiClient(baseUrl: _url, token: () async => null).post('/v1/auth/register', {
+        'email': '$role$stamp@example.test', 'password': 'a-long-enough-pass', 'name': 'Test $role', 'role': role,
+      }) as Map;
+      final token = r['accessToken'] as String;
+      return ApiClient(baseUrl: _url, token: () async => token);
+    }
+
+    final landlordApi = await person('landlord');
+    final studentApi = await person('student');
+    final listings = ApiPropertyRepository(landlordApi, _Nothing());
+    final studentChat = ApiChatRepository(studentApi);
+    final landlordChat = ApiChatRepository(landlordApi);
+    final pid = await listings.save(Property.fromMap('', {
+      'title': 'E2E chat room', 'address': '1 Nile St', 'area': 'Giza', 'university': 'Cairo University, Giza', 'monthlyRent': 2500,
+      'type': 'Private Room', 'gender': 'Any', 'availableBeds': 1, 'availability': 'Available',
+    }));
+    final me = (await studentApi.get('/v1/me') as Map)['id'] as String;
+    final owner = (await landlordApi.get('/v1/me') as Map)['id'] as String;
+    final thread = ChatMessage.threadIdFor(pid, me, owner);
+    ChatMessage msg(String from, String to, String text) => ChatMessage(
+          id: '', threadId: thread, propertyId: pid, propertyTitle: 'E2E chat room', senderId: from, senderName: '', receiverId: to,
+          receiverName: '', text: text, createdAt: 0, read: false,
+        );
+
+    expect(await landlordChat.contact(landlordId: owner, studentId: me), isNull);
+    await expectLater(landlordChat.send(msg(owner, me, 'first?')), throwsA(isA<AppFailure>()));
+    await studentChat.send(msg(me, owner, 'Is it free in January?'));
+    expect((await landlordChat.contact(landlordId: owner, studentId: me))?.studentName, 'Test student');
+
+    final unread = await landlordChat.watchUnread(owner, limit: 10).first;
+    expect(unread.single.text, 'Is it free in January?');
+    expect(unread.single.threadId, thread);
+    expect((await landlordChat.watchUnread(owner, limit: 10).first).length, 1, reason: 'looking at the list does not read it');
+
+    final list = await landlordChat.watchConversations(owner, limit: 10).first;
+    expect(list.single.id, thread);
+    expect(list.single.unreadFor(owner), 1);
+    expect(list.single.lastSenderId, me);
+    await landlordChat.send(msg(owner, me, 'Yes!'));
+    final read = await landlordChat.watchThread(owner, thread, limit: 10).first;
+    expect(read.map((m) => m.text), ['Is it free in January?', 'Yes!']);
+    expect(read.first.senderId, me);
+    expect(await landlordChat.watchUnread(owner, limit: 10).first, isEmpty);
+    expect((await studentChat.watchThread(me, thread, limit: 1).first).single.text, 'Yes!');
+
+    await studentChat.block(me, BlockedUser(id: owner, name: 'Owner', createdAt: 0));
+    expect((await studentChat.watchBlocked(me).first).map((b) => b.id), [owner]);
+    await expectLater(studentChat.send(msg(me, owner, 'blocked')), throwsA(isA<AppFailure>()));
+    await studentChat.unblock(me, owner);
+    await studentChat.send(msg(me, owner, 'back'));
+
+    final users = ApiUserRepository(studentApi, _NothingUsers(), pollEvery: const Duration(minutes: 5));
+    await users.setFavorite(me, pid, true);
+    expect(((await studentApi.get('/v1/favourites')) as List).map((p) => (p as Map)['id']), [pid]);
+    await users.setFavorite(me, pid, false);
+    expect((await studentApi.get('/v1/favourites')) as List, isEmpty);
+  }, skip: _url.isEmpty ? 'set UNISTAY_API_E2E_URL to run against a real API' : null);
+
 }
 
 class _Nothing implements PropertyRepository {
@@ -139,6 +200,11 @@ class _NothingBookings implements BookingRepository {
 }
 
 class _NothingReviews implements ReviewRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError('Firestore is not reached in this test: ${invocation.memberName}');
+}
+
+class _NothingUsers implements UserRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError('Firestore is not reached in this test: ${invocation.memberName}');
 }

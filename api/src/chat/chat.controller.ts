@@ -10,9 +10,17 @@ export class ChatController {
 
   @Post('messages') send(@Uid() uid: string | undefined, @Body() body: any) { return this.chat.send(uid, body); }
   @Get('threads') threads(@Uid() uid?: string) { return this.chat.threads(uid); }
+  @Get('messages/unread')
+  unread(@Uid() uid: string | undefined, @Query('limit') limit?: string) {
+    return this.chat.unread(uid, limit !== undefined && !Number.isNaN(Number(limit)) ? Number(limit) : undefined);
+  }
   @Get('threads/:id/messages')
   messages(@Uid() uid: string | undefined, @Param('id') id: string, @Query('after') after?: string) {
     return this.chat.messages(uid, id, after !== undefined && !Number.isNaN(Number(after)) ? Number(after) : undefined);
+  }
+  @Get('contacts')
+  contact(@Uid() uid: string | undefined, @Query('landlordId') landlordId?: string, @Query('studentId') studentId?: string) {
+    return this.chat.contact(uid, landlordId ?? '', studentId ?? '');
   }
   @Delete('admin/messages/:id') removeMessage(@Uid() uid: string | undefined, @Param('id') id: string) { return this.chat.removeMessage(uid, id); }
 
