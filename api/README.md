@@ -57,3 +57,5 @@ Phase 10 additions: `GET /v1/listings/:id/can-review` (stay begun and not yet re
 `rejectReason` (`full` | `date` | `other`) and a `rejectNote` (300 characters), and a request or review is marked
 `studentVerified` / `verifiedStudent` only when the Firebase token says the email is confirmed and it is a listed
 university address (the domain list is checked against `firestore.rules` by a test).
+
+**Phase 12.** `GET /v1/contacts` and `GET /v1/messages/unread` serve the app's chat area (`UNISTAY_API_AREAS=chat,favourites`); see `docs/plans/phase-12-report.md`.

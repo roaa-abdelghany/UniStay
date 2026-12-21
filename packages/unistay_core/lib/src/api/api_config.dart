@@ -32,4 +32,6 @@ class ApiConfig {
   static const listings = 'listings';
   static const bookings = 'bookings';
   static const reviews = 'reviews';
+  static const chat = 'chat';
+  static const favourites = 'favourites';
 }

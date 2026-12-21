@@ -71,7 +71,7 @@ export class ChatService {
     const threadId = `${listing.id}__${studentId}`;
     const id = await this.store.tx(`thread:${threadId}`, async (tx) => {
       const existing = await tx.thread(threadId);
-      if (!existing && uid !== studentId) throw denied('The student has to write first.');
+      if (!existing && uid !== studentId && (await this.market.firstRequestBetween(studentId, uid!)) === null) throw denied('The student has to write first.');
       const student = studentId === uid ? me : other;
       const landlord = studentId === uid ? other : me;
       const toLandlord = uid === studentId;
@@ -90,14 +90,45 @@ export class ChatService {
     return { id, threadId };
   }
 
+  /**
+   * Whether the student has been in touch with the landlord (a message or a request), with both names as stored.
+   * Only the two of them can ask. Null when there is none.
+   */
+  async contact(uid: string | undefined, landlordId: string, studentId: string) {
+    await this.active(uid);
+    if (uid !== landlordId && uid !== studentId) throw denied();
+    const times: number[] = [];
+    for (const t of await this.store.threadsOf(studentId, MAX_LIST)) if (t.landlordId === landlordId && t.studentId === studentId) times.push(Number(t.lastAt) || 0);
+    const asked = await this.market.firstRequestBetween(studentId, landlordId);
+    if (asked !== null) times.push(asked);
+    if (!times.length) throw new HttpsError('not-found', 'No contact yet.');
+    const [student, landlord] = [await this.identity.user(studentId), await this.identity.user(landlordId)];
+    return { landlordId, studentId, landlordName: landlord?.name ?? '', studentName: student?.name ?? '', createdAt: Math.min(...times) };
+  }
+
   /** The conversations the person is in, newest first, with how many messages are unread for them. */
   async threads(uid: string | undefined) {
     await this.active(uid);
     return (await this.store.threadsOf(uid!, MAX_LIST)).map((t) => ({
       id: t.id, propertyId: t.propertyId, propertyTitle: t.propertyTitle,
       withId: t.studentId === uid ? t.landlordId : t.studentId, withName: t.studentId === uid ? t.landlordName : t.studentName,
-      lastMessage: t.lastMessage, lastAt: t.lastAt, unread: t.studentId === uid ? t.unreadStudent : t.unreadLandlord,
+      lastMessage: t.lastMessage, lastAt: t.lastAt, lastSenderId: t.lastSenderId ?? '', unread: t.studentId === uid ? t.unreadStudent : t.unreadLandlord,
     }));
+  }
+
+  /** Messages written to the person that they have not read yet, newest first. Reading this does not mark them read. */
+  async unread(uid: string | undefined, limit = 100) {
+    await this.active(uid);
+    const out: Doc[] = [];
+    for (const t of await this.store.threadsOf(uid!, MAX_LIST)) {
+      if (!((t.studentId === uid ? t.unreadStudent : t.unreadLandlord) > 0)) continue;
+      for (const m of await this.store.messagesOf(t.id, MAX_LIST)) {
+        if (m.receiverId !== uid || m.read !== false) continue;
+        const mine = t.studentId === uid;
+        out.push({ ...m, propertyTitle: t.propertyTitle, senderName: mine ? t.landlordName : t.studentName, receiverName: mine ? t.studentName : t.landlordName });
+      }
+    }
+    return out.sort((a, b) => b.createdAt - a.createdAt || String(b.id).localeCompare(String(a.id), undefined, { numeric: true })).slice(0, Math.max(1, Math.min(limit, MAX_LIST)));
   }
 
   /** The messages of a conversation, oldest first. Reading them marks them read for the reader (not for an administrator). */

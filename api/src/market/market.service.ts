@@ -124,6 +124,12 @@ export class MarketService {
     });
   }
 
+  /** The earliest request this student made to this landlord, or null. Used by chat to know they have been in touch. */
+  async firstRequestBetween(studentId: string, landlordId: string): Promise<number | null> {
+    const times = (await this.store.bookingsOf(studentId, MAX_LIST)).filter((b) => b.studentId === studentId && b.landlordId === landlordId).map((b) => Number(b.createdAt) || 0);
+    return times.length ? Math.min(...times) : null;
+  }
+
   async mine(uid: string | undefined) {
     await this.active(uid);
     return this.store.bookingsOf(uid!, MAX_LIST);

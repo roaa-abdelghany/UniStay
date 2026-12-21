@@ -63,6 +63,39 @@ describe('beds', () => {
   });
 });
 
+describe('chat contact', () => {
+  it('a request, not only a message, opens the way for the owner to write first', async () => {
+    expect(await code(w.chat.contact('owner', 'owner', 'student'))).toBe('not-found');
+    expect(await code(w.chat.send('owner', { propertyId: pid, receiverId: 'student', text: 'Hi' }))).toBe('permission-denied');
+    await w.market.request('student', move());
+    expect(await w.chat.contact('owner', 'owner', 'student')).toMatchObject({ landlordId: 'owner', studentId: 'student', studentName: 'Sara Ali', landlordName: 'Omar Hassan' });
+    expect(await w.chat.contact('student', 'owner', 'student')).toMatchObject({ studentId: 'student' });
+    expect(await code(w.chat.send('owner', { propertyId: pid, receiverId: 'student', text: 'Hi' }))).toBe('ok');
+  });
+
+  it('a message makes contact too; a stranger cannot look', async () => {
+    await w.chat.send('student', { propertyId: pid, text: 'hello' });
+    expect(await code(w.chat.contact('owner', 'owner', 'student'))).toBe('ok');
+    expect(await code(w.chat.contact('student2', 'owner', 'student'))).toBe('permission-denied');
+    expect(await code(w.chat.contact('owner', 'owner', 'student2'))).toBe('not-found');
+  });
+});
+
+describe('chat unread', () => {
+  it('lists what is waiting for the person without marking it read', async () => {
+    const { threadId } = await w.chat.send('student', { propertyId: pid, text: 'one' });
+    await w.chat.send('student', { propertyId: pid, text: 'two' });
+    const first = await w.chat.unread('owner');
+    expect(first.map((m) => m.text)).toEqual(['two', 'one']);
+    expect(first[0]).toMatchObject({ propertyTitle: 'Sunny room', senderName: 'Sara Ali', receiverName: 'Omar Hassan' });
+    expect((await w.chat.unread('owner')).length).toBe(2);
+    expect((await w.chat.unread('student')).length).toBe(0);
+    await w.chat.messages('owner', threadId);
+    expect((await w.chat.unread('owner')).length).toBe(0);
+    expect((await w.chat.threads('owner'))[0]).toMatchObject({ lastSenderId: 'student' });
+  });
+});
+
 describe('chat', () => {
   it('a student writes to the owner; both see the conversation; unread counts follow reading', async () => {
     const { threadId } = await w.chat.send('student', { propertyId: pid, text: '  Is it free in January?  ' });
