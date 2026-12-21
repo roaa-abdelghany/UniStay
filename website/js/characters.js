@@ -47,7 +47,11 @@
           '<g class="eye eyeL"><circle cx="50" cy="60" r="6.500" fill="#fff"/><circle class="pupil" cx="50" cy="60" r="3.400" fill="#0F172A"/></g>' +
           '<g class="eye eyeR"><circle cx="70" cy="60" r="6.500" fill="#fff"/><circle class="pupil" cx="70" cy="60" r="3.400" fill="#0F172A"/></g>' +
           extras +
-          '<path class="brow" d="M43 49q7-4 13-1M64 48q6-3 13 1" fill="none" stroke="' + c.hair + '" stroke-width="2.600" stroke-linecap="round"/>' +
+          '<path class="brow b-calm" d="M43 49q7-4 13-1M64 48q6-3 13 1" fill="none" stroke="' + c.hair + '" stroke-width="2.600" stroke-linecap="round"/>' +
+          '<path class="brow b-worry" d="M43 50q7-2 13-7M64 43q6 5 13 7" fill="none" stroke="' + c.hair + '" stroke-width="2.600" stroke-linecap="round"/>' +
+          '<path class="joy" d="M43.500 61q6.500-8 13 0M63.500 61q6.500-8 13 0" fill="none" stroke="#0F172A" stroke-width="3" stroke-linecap="round"/>' +
+          '<path class="m m-worried" d="M52 79q8-8 16 0" fill="none" stroke="#7C2D12" stroke-width="2.800" stroke-linecap="round"/>' +
+          '<path class="sweat" d="M90 40q6 9 0 12q-6-3 0-12z" fill="#60A5FA"/>' +
           '<path class="m m-smile" d="M51 74q9 7 18 0" fill="none" stroke="#7C2D12" stroke-width="2.800" stroke-linecap="round"/>' +
           '<path class="m m-big" d="M49 72q11 14 22 0z" fill="#7C2D12"/><path class="m m-big" d="M53 77q7 4 14 0q-3-3-7-3t-7 3z" fill="#F43F5E"/>' +
           '<ellipse class="m m-o" cx="60" cy="76" rx="4" ry="5" fill="#7C2D12"/>' +

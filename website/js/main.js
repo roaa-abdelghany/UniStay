@@ -72,7 +72,7 @@
 
   /* ---------- language ---------- */
   function initLang() {
-    document.addEventListener('langchange', function () { $$('#phone img').forEach(function (im) { im.alt = t(im.dataset.alt); }); var h = $('[data-hello]'); if (h) h.setAttribute('aria-label', t('hello_aria')); });
+    document.addEventListener('langchange', function () { $$('img[data-alt]').forEach(function (im) { im.alt = t(im.dataset.alt); }); var h = $('[data-hello]'); if (h) h.setAttribute('aria-label', t('hello_aria')); });
     var saved = null; try { saved = localStorage.getItem('unistay-lang'); } catch (e) {}
     var l = saved || ((navigator.language || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en');
     I18N.apply(l);
@@ -119,14 +119,14 @@
         if (n.classList.contains('gone')) return;
         n.classList.add('gone'); left--;
         if (left > 0) { Characters.mood(host, 'o', 600); }
-        else { Characters.mood(host, 'flat'); Characters.play(host, 'sigh', 1300); hint.textContent = t('chaos_done'); }
+        else { Characters.mood(host, 'worried'); Characters.play(host, 'sigh', 1300); hint.textContent = t('chaos_done'); }
       });
     });
     return function () {
       var p = rm ? 1 : progress(sec);
       board.style.setProperty('--p', ease(clamp(p * 2.4, 0, 1)).toFixed(3));
       $('#bridge').classList.toggle('show', p > .8);
-      if (left > 0) { var s = host.querySelector('.char'); if (s && s.dataset.mood !== 'o') host.querySelector('.char').dataset.mood = p > .2 ? 'dizzy' : 'smile'; }
+      if (left > 0) { var s = host.querySelector('.char'); if (s && s.dataset.mood !== 'o') host.querySelector('.char').dataset.mood = p > .65 ? 'worried' : p > .2 ? 'dizzy' : 'smile'; }
     };
   }
 
@@ -168,8 +168,9 @@
         last = idx;
         var txt = idx < 0 ? t('sb0') : t('sb' + (idx + 1));
         if (!rm) { var bx = q[0]; bub.style.left = clamp(bx, 22, 78) + '%'; var mb = $('#mapbox'); bub.style.top = q[1] < 60 ? (mb.offsetTop + mb.offsetHeight * .78) + 'px' : '4%'; say(bub, txt, 2600); }
-        if (idx === 3) { Characters.play(walker, 'jump', 1200); Characters.mood(walker, 'big', 1800); }
-        if (idx === 4) { Characters.play(walker, 'cheer', 2000); Characters.mood(walker, 'big'); }
+        clearTimeout(walker._mt); ch.dataset.mood = ch.dataset.base = ['worried', 'smile', 'smile', 'smile', 'big', 'happy'][idx + 1];
+        if (idx === 3) { Characters.play(walker, 'jump', 1200); }
+        if (idx === 4) { Characters.play(walker, 'cheer', 2000); }
       }
       if (!rm) {
         ch.classList.add('walking'); clearTimeout(scrollTimer);
@@ -276,10 +277,13 @@
   /* ---------- config: APK, stores, footer links ---------- */
   function applyConfig() {
     var a = cfg.apk || {}, btn = $('#apkBtn'), label = $('#apkLabel'), meta = $('#apkMeta'), ver = $('#apkVer'), sha = $('#apkSha');
+    function words(live) {
+      [['#dlTitle', 'd_h2'], ['#dlText', 'd_p']].forEach(function (p) { var el = $(p[0]); if (live) { el.removeAttribute('data-i18n'); el.textContent = t(p[1] + '_live'); } });
+    }
     function disable() { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('href', '#download'); btn.removeAttribute('download'); label.setAttribute('data-i18n', 'apk_soon'); label.textContent = t('apk_soon'); meta.setAttribute('data-i18n', 'apk_meta_none'); meta.textContent = t('apk_meta_none'); ver.textContent = ''; }
     btn.addEventListener('click', function (e) { if (btn.getAttribute('aria-disabled') === 'true') e.preventDefault(); });
     function enable() {
-      btn.href = a.path; btn.setAttribute('download', ''); btn.setAttribute('aria-disabled', 'false');
+      words(true); btn.href = a.path; btn.setAttribute('download', ''); btn.setAttribute('aria-disabled', 'false');
       label.removeAttribute('data-i18n'); label.textContent = t('apk_ready');
       meta.removeAttribute('data-i18n'); meta.textContent = 'Android APK' + (a.sizeMb ? ' · ' + a.sizeMb + ' ' + t('mb') : '');
       ver.textContent = a.version ? 'v' + a.version : '';
@@ -289,7 +293,7 @@
       // only trust the flag if the file is really served
       fetch(a.path, { method: 'HEAD' }).then(function (r) { r.ok ? enable() : disable(); }).catch(disable);
     } else disable();
-    document.addEventListener('langchange', function () { if (btn.getAttribute('aria-disabled') === 'false') { label.textContent = t('apk_ready'); meta.textContent = 'Android APK' + (a.sizeMb ? ' · ' + a.sizeMb + ' ' + t('mb') : ''); } });
+    document.addEventListener('langchange', function () { if (btn.getAttribute('aria-disabled') === 'false') { words(true); label.textContent = t('apk_ready'); meta.textContent = 'Android APK' + (a.sizeMb ? ' · ' + a.sizeMb + ' ' + t('mb') : ''); } });
     [['#playBadge', cfg.stores && cfg.stores.googlePlayUrl], ['#appleBadge', cfg.stores && cfg.stores.appStoreUrl]].forEach(function (p) {
       var el = $(p[0]); if (p[1]) { el.href = p[1]; el.setAttribute('aria-disabled', 'false'); el.target = '_blank'; el.rel = 'noopener'; var n = el.closest('.badge-wrap').querySelector('.fine'); if (n) n.hidden = true; }
       else el.addEventListener('click', function (e) { e.preventDefault(); });
@@ -308,12 +312,13 @@
   /* ---------- chapter rail: tells people where they are in the story ---------- */
   function railInit() {
     var rail = $('#rail'), n = $('#railN'), tt = $('#railT'), bar = $('#railBar');
-    var ids = ['#top', '#hunt', '#path', '#room', '#landlord', '#join'], secs = ids.map(function (i) { return $(i); }), cur = -1;
+    var ids = ['#top', '#hunt', '#path', '#safe', '#room', '#landlord', '#join'], secs = ids.map(function (i) { return $(i); }), cur = -1, idle = 0, lastY = -1;
     function upd() {
       var idx = 0; secs.forEach(function (e, i) { if (e.getBoundingClientRect().top <= innerHeight * .45) idx = i; });
       var max = document.documentElement.scrollHeight - innerHeight;
       bar.style.transform = 'scaleX(' + (max > 0 ? clamp(scrollY / max, 0, 1) : 0).toFixed(3) + ')';
-      rail.classList.toggle('show', scrollY > innerHeight * .35);
+      rail.classList.toggle('show', scrollY > innerHeight * .35 && scrollY !== lastY);
+      lastY = scrollY; clearTimeout(idle); idle = setTimeout(function () { rail.classList.remove('show'); }, 1400);
       if (idx !== cur) { cur = idx; n.textContent = (idx + 1) + ' / ' + ids.length; tt.textContent = t('rail' + idx); }
     }
     document.addEventListener('langchange', function () { cur = -1; upd(); });

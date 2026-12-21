@@ -50,3 +50,12 @@ div.char-btn { cursor: default; }
 
 .char.spin .bob { animation: spin 1.1s ease-in-out 1; }
 @keyframes spin { 0% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
+
+/* faces that tell how the hunt is going */
+.char .b-worry, .char .joy, .char .sweat { display: none; }
+.char[data-mood="worried"] .m-worried, .char[data-mood="happy"] .m-big { display: inline; }
+.char[data-mood="worried"] .b-worry, .char[data-mood="worried"] .sweat, .char[data-mood="dizzy"] .b-worry { display: inline; }
+.char[data-mood="worried"] .b-calm, .char[data-mood="dizzy"] .b-calm { display: none; }
+.char[data-mood="happy"] .joy { display: inline; }
+.char[data-mood="happy"] .eye { display: none; }
+.char[data-mood="happy"] .blush { opacity: .45; }

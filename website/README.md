@@ -60,11 +60,16 @@ The page serves one message: **find a safe room near campus, fast.**
 1. **Arrive**: the student reaches Cairo (tap him; tap him six times for a surprise).
 2. **The hunt**: sticky-note chaos of groups and brokers, ending with "There has to be a better way."
 3. **The path**: five steps (search near campus, ask for a visit, chat, request move-in, leave a review) with the student walking the route and ending on "Near campus. Visited. Reviewed. Yours." On screens 1180px wide and up, real app screens in a phone frame change with each step.
-4. **My Room**: a playable demo of the app's roommate home (see below).
-5. **Landlords**: an interactive dollhouse (open/close rooms, boost the listing).
-6. **Join**: the wishlist, then the APK and the store mockups.
+4. **Safety**: who is renting (national ID and proof of right to rent, reviewed by an admin), a price guide you can drag (rent against the typical rent of similar listings, with example figures), the chat cash warning with block and report, and reviews only from real visits.
+5. **My Room**: a playable demo of the app's roommate home (see below).
+6. **Landlords**: an interactive dollhouse (open/close rooms, boost the listing).
+7. **Join**: the wishlist, then the APK and the store mockups.
 
-A small pill at the bottom ("3 / 6 · The path") shows the chapter. The trust beat uses real app rules: landlords can carry a Verified badge, listings can show an inspection note, and reviews are only possible after an accepted visit or stay.
+Between the path and Safety, **Find it faster** shows the app's recommendations, campus map and saved/compare screens.
+
+A small pill at the bottom ("3 / 7 · The path") shows the chapter while you scroll, then fades so it does not cover content. Nour's face follows the story: dizzy and worried in the hunt, relieved and happy at the end of the path.
+
+**Before launch:** the safety copy describes verification as required. In the app it is a switch (`config/verification`, `enforced`) that is off until an administrator turns it on. Turn it on, or soften the copy. The download heading changes to "Try it before the stores" by itself once the APK is being served.
 
 All numbers stay Latin (0-9) in Arabic too, by design.
 
@@ -86,11 +91,11 @@ python website/tools/make-room-data.py
 
 ### Real app screens (`assets/screens/`)
 
-`search.webp`, `details.webp`, `chat.webp` and `profile.webp` are resized copies of `docs/screenshots/05, 06, 09, 10` from the main UniStay repo, and show **demo data** (demo names, stock room photos). Before launch, confirm you may publish the stock photos in them, or retake the screenshots with your own images. To regenerate after the app changes:
+`search.webp`, `details.webp`, `chat.webp`, `profile.webp`, `recommend.webp`, `map.webp` and `saved.webp` are resized copies of `docs/screenshots/05, 06, 09, 10, 04, 07, 08` from the main UniStay repo, and show **demo data** (demo names, stock room photos). Before launch, confirm you may publish the stock photos in them, or retake the screenshots with your own images. To regenerate after the app changes:
 
 ```powershell
 pip install pillow
-python -c "from PIL import Image; [Image.open(f'docs/screenshots/{n}.png').convert('RGB').resize((390,844)).save(f'website/assets/screens/{o}.webp','WEBP',quality=78) for o,n in [('search','05-search'),('details','06-property-details'),('chat','09-chat'),('profile','10-profile')]]"
+python -c "from PIL import Image; [Image.open(f'docs/screenshots/{n}.png').convert('RGB').resize((390,844)).save(f'website/assets/screens/{o}.webp','WEBP',quality=78) for o,n in [('search','05-search'),('details','06-property-details'),('chat','09-chat'),('profile','10-profile'),('recommend','04-home-recommendations'),('map','07-campus-map'),('saved','08-saved')]]"
 ```
 
 ## Going live checklist
@@ -136,6 +141,7 @@ assets/logo.svg     the UniStay mark (from the design-system painter paths)
 assets/screens/     app screenshots shown in the phone frame
 js/room.js, js/room-data.js, css/room.css   the My Room demo
 js/room-games.js                           chess, tic-tac-toe, memory, imposter
+js/safety.js, css/safety.css               Find it faster and Safety sections
 tools/make-room-data.py                    regenerates js/room-data.js from the app
 downloads/          drop unistay.apk here (not committed)
 privacy.html, terms.html, css/policy.css, js/policy.js   policy pages (EN/AR)

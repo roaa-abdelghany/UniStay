@@ -13,10 +13,11 @@
 <meta name="twitter:card" content="summary">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<script src="js/lang-boot.js?v=25"></script>
-<link rel="stylesheet" href="css/style.css?v=25">
-<link rel="stylesheet" href="css/characters.css?v=25">
-<link rel="stylesheet" href="css/room.css?v=25">
+<script src="js/lang-boot.js?v=26"></script>
+<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/characters.css?v=26">
+<link rel="stylesheet" href="css/room.css?v=26">
+<link rel="stylesheet" href="css/safety.css?v=26">
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
@@ -41,7 +42,7 @@
     <p class="lead" data-i18n="hero_lead">Find a safe room near campus, fast. Ask for a visit, chat with the landlord, move in. Landlords meet the right student.</p>
     <div class="cta-row">
       <a class="btn" href="#join" data-i18n="cta_join">Join the wishlist</a>
-      <a class="btn btn-ghost" href="#download" data-i18n="cta_apk">Get the APK</a>
+      <a class="btn btn-ghost" href="#download" data-i18n="cta_apk">Android app</a>
     </div>
   </div>
   <div class="hero-scene" aria-hidden="false">
@@ -92,7 +93,7 @@
       <h2 data-i18n="c2_h2">It becomes a path.</h2>
       <p data-i18n="c2_p">Search by your university, see the rent in EGP, and walk five steps that all live in one place.</p>
       <ol class="steps" id="steps">
-        <li style="--n:1"><b data-i18n="s1_t">Search near campus</b><span data-i18n="s1_d">Pick your university. Rooms close to it come first, landlords can be verified.</span></li>
+        <li style="--n:1"><b data-i18n="s1_t">Search near campus</b><span data-i18n="s1_d">Pick your university. Rooms close to it come first, verified landlords carry a badge.</span></li>
         <li style="--n:2"><b data-i18n="s2_t">Ask for a visit</b><span data-i18n="s2_d">Choose a time. The landlord agrees or suggests another.</span></li>
         <li style="--n:3"><b data-i18n="s3_t">Chat in the app</b><span data-i18n="s3_d">Questions and answers stay with the listing.</span></li>
         <li style="--n:4"><b data-i18n="s4_t">Request your move-in</b><span data-i18n="s4_d">Send it once you are sure.</span></li>
@@ -125,7 +126,62 @@
   </div>
 </section>
 
-<!-- 4. LANDLORD -->
+<!-- MORE TOOLS -->
+<section class="tools" id="tools" aria-labelledby="toolsTitle">
+  <div class="sec-head">
+    <p class="kicker" data-i18n="t_kicker">Find it faster</p>
+    <h2 id="toolsTitle" data-i18n="t_h2">Less scrolling, more choosing.</h2>
+  </div>
+  <div class="tool-row">
+    <figure class="tool"><div class="shot"><img src="assets/screens/recommend.webp" width="390" height="844" loading="lazy" data-alt="t1_alt" alt="UniStay home: a recommended room with a 68% match and the reasons for it: recent search, budget, near Cairo University."></div>
+      <figcaption><b data-i18n="t1_t">Picked for you</b><span data-i18n="t1_d">Suggestions learn from what you view, save and search, and say why.</span></figcaption></figure>
+    <figure class="tool"><div class="shot"><img src="assets/screens/map.webp" width="390" height="844" loading="lazy" data-alt="t2_alt" alt="UniStay campus map with rents pinned around the university and a listing card offering the walking route."></div>
+      <figcaption><b data-i18n="t2_t">Campus map</b><span data-i18n="t2_d">See rents around your university and open the walking route.</span></figcaption></figure>
+    <figure class="tool"><div class="shot"><img src="assets/screens/saved.webp" width="390" height="844" loading="lazy" data-alt="t3_alt" alt="UniStay saved properties, each with rent, verified badge and a compare button."></div>
+      <figcaption><b data-i18n="t3_t">Save and compare</b><span data-i18n="t3_d">Keep the ones you like and put them side by side.</span></figcaption></figure>
+  </div>
+  <p class="fine" data-i18n="phone_cap">Real app screens, with demo data.</p>
+</section>
+
+<!-- SAFETY -->
+<section class="safe" id="safe" aria-labelledby="safeTitle">
+  <div class="sec-head">
+    <div class="safe-nour" data-char="student" data-mood="happy" aria-hidden="true"></div>
+    <p class="kicker" data-i18n="sf_kicker">Before you trust anyone</p>
+    <h2 id="safeTitle" data-i18n="sf_h2">Is it safe? Check, don’t guess.</h2>
+  </div>
+  <div class="safe-grid">
+    <article class="card id-card" id="idCheck">
+      <h3 data-i18n="v_t">Who is renting, and may they?</h3>
+      <p data-i18n="v_d">To publish a listing, a landlord sends their national ID and proof of right to rent: a title deed, or a lease that allows subletting. A UniStay admin reviews them.</p>
+      <ul class="checks">
+        <li data-i18n="v1">National ID</li>
+        <li data-i18n="v2">Proof of right to rent</li>
+        <li data-i18n="v3">Reviewed by an admin</li>
+      </ul>
+      <p class="verified" data-i18n="v_badge">Verified landlord</p>
+      <p class="fine" data-i18n="v_fine">Only UniStay admins can open the documents. They are deleted 30 days after the decision.</p>
+    </article>
+    <article class="card price-card">
+      <h3 data-i18n="p_t">Is the rent fair for this area?</h3>
+      <p data-i18n="p_d">Each listing is compared with similar ones in the same area or for your university. Drag to try it.</p>
+      <label class="rent" for="rentRange"><span data-i18n="p_label">Asking rent</span> <output id="rentOut" for="rentRange">3,200 EGP</output></label>
+      <input type="range" id="rentRange" min="2000" max="5600" step="100" value="3200">
+      <div class="gauge" aria-hidden="true"><i class="mid"></i><u id="rentDot"></u></div>
+      <p class="verdict" id="rentVerdict" aria-live="polite">16% below the typical rent of 3,800 EGP</p>
+      <p class="fine" data-i18n="p_fine">Example figures. The app shows a price guide only when there are at least 5 similar listings. Typical means the middle rent.</p>
+    </article>
+    <article class="card">
+      <h3 data-i18n="c_t">Chat with your guard up</h3>
+      <p data-i18n="c_d">Chat reminds you not to hand over cash before seeing the place. You can block or report anyone.</p>
+    </article>
+    <article class="card">
+      <h3 data-i18n="rv_t">Reviews from real visits</h3>
+      <p data-i18n="rv_d">Only a student with an accepted visit or stay can leave a review.</p>
+    </article>
+  </div>
+</section>
+
 <section class="myroom" id="room" aria-labelledby="roomTitle">
     <div class="room-head">
       <p class="eyebrow" data-i18n="room_eyebrow">Play</p>
@@ -150,7 +206,7 @@
     <div class="ll-copy">
       <p class="kicker" data-i18n="c3_kicker">Your side of the door</p>
       <h2 data-i18n="c3_h2">Landlords: list it, then let students come to you.</h2>
-      <p data-i18n="c3_p">Add a room, set the rent in EGP, answer the students who ask. Want to be seen first? Boost a listing. Growing past a few rooms? There are bigger plans.</p>
+      <p data-i18n="c3_p">Verify your ID and your right to rent, add a room, set the rent in EGP, and answer the students who ask. Want to be seen first? Boost a listing. Growing past a few rooms? There are bigger plans.</p>
       <p class="hint" data-i18n="c3_hint">Try it: tap a room to open or close it, then boost the house.</p>
       <button type="button" class="boost" id="boost" aria-pressed="false">
         <span class="boost-dot" aria-hidden="true"></span><span data-i18n="boost_off" id="boostLabel">Boost this listing</span>
@@ -219,8 +275,8 @@
   <div class="dl-wrap">
     <div class="apk">
       <p class="kicker" data-i18n="d_kicker">Android, today</p>
-      <h2 data-i18n="d_h2">Try it before the stores.</h2>
-      <p data-i18n="d_p">Android phones can install UniStay straight from this page.</p>
+      <h2 id="dlTitle" data-i18n="d_h2">Android comes first.</h2>
+      <p id="dlText" data-i18n="d_p">The APK isn’t published yet. When it is, you can download it right here. Join the wishlist to hear about it.</p>
       <div class="apk-card">
         <div class="apk-ico" aria-hidden="true"><img src="assets/logo.svg" alt="" width="34" height="36"></div>
         <div class="apk-meta">
@@ -280,11 +336,12 @@
   </div>
 </footer>
 
-<script src="js/characters.js?v=25"></script>
-<script src="js/i18n.js?v=25"></script>
-<script src="js/main.js?v=25"></script>
-<script src="js/room-data.js?v=25"></script>
-<script src="js/room-games.js?v=25"></script>
-<script src="js/room.js?v=25"></script>
+<script src="js/characters.js?v=26"></script>
+<script src="js/i18n.js?v=26"></script>
+<script src="js/main.js?v=26"></script>
+<script src="js/room-data.js?v=26"></script>
+<script src="js/room-games.js?v=26"></script>
+<script src="js/room.js?v=26"></script>
+<script src="js/safety.js?v=26"></script>
 </body>
 </html>
