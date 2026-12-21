@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
 import '../api/api_account.dart';
+import '../api/api_billing_repository.dart';
 import '../api/api_booking_repository.dart';
 import '../api/api_chat_repository.dart';
 import '../api/api_report_repository.dart';
@@ -78,6 +79,7 @@ class UniStayServices {
     final firestoreUsers = FirestoreUserRepository();
     final firestoreReports = FirestoreReportRepository();
     final devices = FirestoreDeviceRepository();
+    final firebaseBilling = FirebaseBillingRepository();
     // With any area on, the API must know who is signed in.
     final account = apiClient == null || apiConfig.areas.isEmpty
         ? null
@@ -122,7 +124,9 @@ class UniStayServices {
       support: apiClient != null && apiConfig.uses(ApiConfig.support) ? ApiSupportRepository(apiClient) : FirestoreSupportRepository(),
       home: FunctionsHomeRepository(),
       media: defaultMediaUploader(),
-      billing: FirebaseBillingRepository(),
+      billing: apiClient != null && apiConfig.uses(ApiConfig.billing)
+          ? ApiBillingRepository(apiClient, upload: firebaseBilling.uploadReceipt, urlOf: firebaseBilling.receiptUrl)
+          : firebaseBilling,
       verifications: FirestoreVerificationRepository(),
     );
   }

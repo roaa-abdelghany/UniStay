@@ -19,8 +19,10 @@ import { PgIdentityStore } from '../src/identity/pg.identity';
 import { MemoryListingStore } from '../src/listings/memory.listings';
 import { PgListingStore } from '../src/listings/pg.listings';
 import { ActivitySource, copyActivity } from '../src/migrate/activity';
+import { BillingSource, copyBilling } from '../src/migrate/billing';
+import { MemoryBillingStore } from '../src/billing/memory.store';
 import { Source, copyFirestore } from '../src/migrate/firestore';
-import { ActivityTarget, MemoryActivityTarget, PgActivityTarget } from '../src/migrate/target';
+import { ActivityTarget, MemoryActivityTarget, PgActivityTarget, PgBillingTarget, BillingTarget } from '../src/migrate/target';
 
 const args = new Set(process.argv.slice(2));
 
@@ -32,6 +34,19 @@ function plain(v: any): any {
     if (v.constructor === Object) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
   }
   return v;
+}
+
+/** For rehearsals: writes into the memory store. */
+function memoryBillingTarget(store: MemoryBillingStore): BillingTarget {
+  let receipts = 0;
+  return {
+    putCatalog: (d) => store.saveCatalog(d),
+    putOrder: async (id, d) => void store.orders.set(id, d),
+    putBilling: async (id, d) => void store.billings.set(id, d),
+    putPromotion: async (id, d) => void store.promotions.set(id, d),
+    putPayment: async (id, d) => void store.payments.set(id, d),
+    raiseReceiptCounter: async (n) => void (receipts = Math.max(receipts, n)),
+  };
 }
 
 async function main() {
@@ -78,23 +93,41 @@ async function main() {
     },
   };
 
+  const one = async (path: string) => {
+    const d = await fs.doc(path).get();
+    return d.exists ? (plain(d.data()) as Record<string, any>) : null;
+  };
+  const billingSource: BillingSource = {
+    catalog: () => one('billingCatalog/config'),
+    counter: async () => Number((await one('counters/orders'))?.n) || 0,
+    orders: () => rows('orders'),
+    billings: () => rows('landlordBilling'),
+    promotions: () => rows('promotions'),
+    payments: () => rows('payments'),
+  };
+
   let target;
+  let billingTarget: BillingTarget;
   let activityTarget: ActivityTarget;
   let close = async () => undefined as unknown;
   if (args.has('--memory') || args.has('--dry-run') && !process.env.DATABASE_URL) {
     const db = new MemoryDb();
     target = { identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db) };
     activityTarget = new MemoryActivityTarget(db);
+    billingTarget = memoryBillingTarget(new MemoryBillingStore(db));
   } else {
     if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL (or use --memory for a rehearsal).');
     const pg = await PgBillingStore.connect(process.env.DATABASE_URL);
     target = { identity: new PgIdentityStore(pg.pool), listings: new PgListingStore(pg.pool) };
     activityTarget = new PgActivityTarget(pg.pool);
+    billingTarget = new PgBillingTarget(pg.pool);
     close = () => pg.close();
   }
   const report = await copyFirestore(source, target, { dryRun: args.has('--dry-run') });
   console.log(JSON.stringify(report, null, 2));
   console.log(JSON.stringify(await copyActivity(activity, { ...target, activity: activityTarget }, { dryRun: args.has('--dry-run') }), null, 2));
+  // Billing is separate: run it (--billing) only when you move payments, with online payment switched off.
+  if (args.has('--billing')) console.log(JSON.stringify(await copyBilling(billingSource, billingTarget, { dryRun: args.has('--dry-run') }), null, 2));
   await close();
 }
 

@@ -10,6 +10,7 @@ import { MemoryIdentityStore } from './identity/memory.identity';
 import { PgIdentityStore } from './identity/pg.identity';
 import { MemoryChatStore } from './chat/memory.chat';
 import { PgEraser } from './account/eraser';
+import { storageReceiptRemover } from './billing/receipts';
 import { PgChatStore } from './chat/pg.chat';
 import { MemoryMarketStore } from './market/memory.market';
 import { PgMarketStore } from './market/pg.market';
@@ -39,7 +40,9 @@ async function main() {
   // Ends boosts, warns of ending plans, pauses listings over the plan and removes old receipts. Every step is safe to
   // repeat, so a restart or a second process does no harm.
   const billing = app.get(BillingService);
-  const upkeep = () => billing.runUpkeep().then((r) => console.log('upkeep', r), (e) => console.error('upkeep failed', e));
+  // Receipt pictures are removed 90 days after a decision when FIREBASE_STORAGE_BUCKET (and Google credentials) are set.
+  const removeReceipt = process.env.FIREBASE_STORAGE_BUCKET ? storageReceiptRemover(process.env.FIREBASE_STORAGE_BUCKET) : undefined;
+  const upkeep = () => billing.runUpkeep(removeReceipt).then((r) => console.log('upkeep', r), (e) => console.error('upkeep failed', e));
   setTimeout(upkeep, 60_000).unref();
   setInterval(upkeep, UPKEEP_EVERY_MS).unref();
   await app.listen(Number(process.env.PORT) || 3000);

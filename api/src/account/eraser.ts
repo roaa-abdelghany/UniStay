@@ -19,7 +19,7 @@ const rated = (l: Record<string, any>, stars: number) => {
 };
 
 export class MemoryEraser implements Eraser {
-  constructor(private readonly db: MemoryDb) {}
+  constructor(private readonly db: MemoryDb, private readonly billings?: Map<string, unknown>) {}
 
   async erase(uid: string) {
     const db = this.db;
@@ -54,6 +54,7 @@ export class MemoryEraser implements Eraser {
       else if (t.landlordId === uid) db.threads.set(id, { ...t, landlordName: '' });
     }
     drop(db.refresh, (v) => v.userId === uid);
+    this.billings?.delete(uid);
     db.admins.delete(uid);
     db.users.delete(uid);
   }
@@ -85,6 +86,8 @@ export class PgEraser implements Eraser {
       await q('delete from ticket_messages where ticket_id in (select id from tickets where user_id = $1)');
       await q('delete from tickets where user_id = $1');
       await q('delete from blocks where user_id = $1 or other_id = $1');
+      // The plan goes; orders and payments stay (books).
+      await q('delete from landlord_billing where landlord_id = $1');
       await q(`delete from message_reports where data->>'reporterId' = $1`);
       await q(`update threads set data = data || '{"studentName":""}'::jsonb where student_id = $1`);
       await q(`update threads set data = data || '{"landlordName":""}'::jsonb where landlord_id = $1`);

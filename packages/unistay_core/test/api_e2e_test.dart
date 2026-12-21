@@ -255,6 +255,23 @@ void main() {
     expect(await theirs.getById(pid), isNull);
   }, skip: _url.isEmpty ? 'set UNISTAY_API_E2E_URL to run against a real API' : null);
 
+  test('a landlord orders a plan and sends a receipt against the real API', () async {
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final r = await ApiClient(baseUrl: _url, token: () async => null).post('/v1/auth/register', {
+      'email': 'payer$stamp@example.test', 'password': 'a-long-enough-pass', 'name': 'Test payer', 'role': 'landlord',
+    }) as Map;
+    final api = ApiClient(baseUrl: _url, token: () async => r['accessToken'] as String);
+    final me = (await api.get('/v1/me') as Map)['id'] as String;
+    final repo = ApiBillingRepository(api,
+        upload: ({required landlordId, required bytes, required fileName}) async => 'receipts/$landlordId/$fileName',
+        urlOf: (p) async => p);
+    expect((await repo.watchCatalog().first).items, isEmpty);
+    expect((await repo.watchBilling(me).first).planId, isEmpty);
+    expect(await repo.watchOrders(me).first, isEmpty);
+    await expectLater(repo.createOrder(itemId: 'nothing'), throwsA(isA<AppFailure>()));
+    await expectLater(repo.approveOrder('x'), throwsA(isA<AppFailure>()));
+  }, skip: _url.isEmpty ? 'set UNISTAY_API_E2E_URL to run against a real API' : null);
+
 }
 
 class _Nothing implements PropertyRepository {
