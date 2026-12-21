@@ -15,6 +15,9 @@ services:
       PAYMOB_INTEGRATION_ID: ${PAYMOB_INTEGRATION_ID:-}
       PAYMOB_IFRAME_ID: ${PAYMOB_IFRAME_ID:-}
       PORT: "3000"
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}   # /run/secrets/google/key.json once the key is there
+    volumes:
+      - ./secrets:/run/secrets/google:ro   # the Google service account key; never in the repo
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
