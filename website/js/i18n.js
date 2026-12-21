@@ -3,7 +3,7 @@
 (function () {
   var en = {
     ph1: 'UniStay search results: a listing with Verified landlord and Inspected badges, 0.72 km and about 12 min walk from campus, rent in EGP.', ph2: 'UniStay listing page: distance to the university, inspection note, price guide, and Book / Visit and Message buttons.', ph3: 'UniStay chat with a landlord about a visit, with a safety reminder not to hand over cash before seeing the place.', ph4: 'UniStay profile with My Bookings and Visits, saved properties and notifications.',
-    rail0: 'Arrive', rail1: 'The hunt', rail2: 'The path', rail3: 'Landlords', rail4: 'Join',
+    rail0: 'Arrive', rail1: 'The hunt', rail2: 'The path', rail3: 'My Room', rail4: 'Landlords', rail5: 'Join',
     hello_aria: 'Say hi to Nour, the student',
     hb1: 'Cairo. Day one.', hb2: 'Dokki? Giza? Where even is Dokki?', hb3: 'I just need a room.', hb4: 'Ahlan! Scroll, I’ll show you.', hb5: 'Okay okay, I’m dizzy! Scroll instead.',
     chaos_done: 'All gone. You still have no room, though.', chaos_more: 'Notes left:',
@@ -22,7 +22,8 @@
 
   var ar = {
     phone_cap: 'شاشات حقيقية من التطبيق، ببيانات تجريبية.', ph1: 'نتائج البحث في يونيستاي: إعلان عليه شارتا «مالك موثّق» و«تمت المعاينة»، على بعد 0.72 كم، حوالي 12 دقيقة مشي من الجامعة، والإيجار بالجنيه.', ph2: 'صفحة إعلان في يونيستاي: المسافة للجامعة، ملاحظة المعاينة، دليل السعر، وزرّا «احجز / عاين» و«راسل».', ph3: 'محادثة مع مالك عن معاينة، وتنبيه أمان بعدم دفع أي مبلغ قبل رؤية المكان.', ph4: 'الملف الشخصي في يونيستاي: حجوزاتي ومعايناتي، والعقارات المحفوظة، والإشعارات.',
-    rail0: 'الوصول', rail1: 'رحلة البحث', rail2: 'الطريق', rail3: 'الملّاك', rail4: 'انضم',
+    rail0: 'الوصول', rail1: 'رحلة البحث', rail2: 'الطريق', rail3: 'غرفتي', rail4: 'الملّاك', rail5: 'انضم',
+    room_eyebrow: 'العب', room_h: 'سكنت؟ جرّب «غرفتي».', room_p: 'التطبيق يعطي سكنك بيتًا صغيرًا خاصًا به. تمشّى فيه، وافتح الثلاجة المشتركة، ووزّع المهام، وأطلق الإنذار لو اختفى أكلك. هذه نسخة تجريبية: لا يُحفظ ولا يُرسل أي شيء.',
     bridge: 'لازم يكون فيه طريقة أحسن.', payoff: 'قريبة من جامعتك. عاينتها. قيّمتها. وبقت بتاعتك.',
     hello_aria: 'سلّم على نور، الطالب',
     skip: 'تخطَّ إلى المحتوى', nav_join: 'انضم لقائمة الانتظار', cue: 'مرّر',

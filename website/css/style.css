@@ -389,3 +389,6 @@ html.rm .bridge, html.rm .payoff, .rm .rail { opacity: 1; transform: none; }
   .phone figcaption { margin-top: .8rem; }
 }
 html.rm .phone-frame img { transition: none; }
+/* The route student shares .walker with the hero one: never inherit the hero's side offset or height.
+   With both `left` (set by the script) and `right` set, RTL ignores `left` and he stays put. */
+.mapbox .map-walker { right: auto; height: auto; }

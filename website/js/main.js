@@ -167,7 +167,7 @@
       if (idx !== last || force) {
         last = idx;
         var txt = idx < 0 ? t('sb0') : t('sb' + (idx + 1));
-        if (!rm) { var bx = q[0]; bub.style.left = clamp(bx, 22, 78) + '%'; bub.style.top = q[1] < 60 ? '80%' : '4%'; say(bub, txt, 2600); }
+        if (!rm) { var bx = q[0]; bub.style.left = clamp(bx, 22, 78) + '%'; var mb = $('#mapbox'); bub.style.top = q[1] < 60 ? (mb.offsetTop + mb.offsetHeight * .78) + 'px' : '4%'; say(bub, txt, 2600); }
         if (idx === 3) { Characters.play(walker, 'jump', 1200); Characters.mood(walker, 'big', 1800); }
         if (idx === 4) { Characters.play(walker, 'cheer', 2000); Characters.mood(walker, 'big'); }
       }
@@ -308,13 +308,13 @@
   /* ---------- chapter rail: tells people where they are in the story ---------- */
   function railInit() {
     var rail = $('#rail'), n = $('#railN'), tt = $('#railT'), bar = $('#railBar');
-    var ids = ['#top', '#hunt', '#path', '#landlord', '#join'], secs = ids.map(function (i) { return $(i); }), cur = -1;
+    var ids = ['#top', '#hunt', '#path', '#room', '#landlord', '#join'], secs = ids.map(function (i) { return $(i); }), cur = -1;
     function upd() {
       var idx = 0; secs.forEach(function (e, i) { if (e.getBoundingClientRect().top <= innerHeight * .45) idx = i; });
       var max = document.documentElement.scrollHeight - innerHeight;
       bar.style.transform = 'scaleX(' + (max > 0 ? clamp(scrollY / max, 0, 1) : 0).toFixed(3) + ')';
       rail.classList.toggle('show', scrollY > innerHeight * .35);
-      if (idx !== cur) { cur = idx; n.textContent = (idx + 1) + ' / 5'; tt.textContent = t('rail' + idx); }
+      if (idx !== cur) { cur = idx; n.textContent = (idx + 1) + ' / ' + ids.length; tt.textContent = t('rail' + idx); }
     }
     document.addEventListener('langchange', function () { cur = -1; upd(); });
     return upd;

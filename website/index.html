@@ -13,9 +13,10 @@
 <meta name="twitter:card" content="summary">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<script src="js/lang-boot.js?v=17"></script>
-<link rel="stylesheet" href="css/style.css?v=17">
-<link rel="stylesheet" href="css/characters.css?v=17">
+<script src="js/lang-boot.js?v=21"></script>
+<link rel="stylesheet" href="css/style.css?v=21">
+<link rel="stylesheet" href="css/characters.css?v=21">
+<link rel="stylesheet" href="css/room.css?v=21">
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
@@ -125,7 +126,26 @@
 </section>
 
 <!-- 4. LANDLORD -->
-<section class="landlord" id="landlord">
+<section class="myroom" id="room" aria-labelledby="roomTitle">
+    <div class="room-head">
+      <p class="eyebrow" data-i18n="room_eyebrow">Play</p>
+      <h2 id="roomTitle" data-i18n="room_h">Moved in? Try My Room.</h2>
+      <p data-i18n="room_p">The app gives your flat its own little home. Walk around, check the shared fridge, split the chores, and sound the alarm when your food goes missing. This is a demo: nothing is saved or sent.</p>
+    </div>
+    <div class="room-grid">
+      <div class="room-view">
+        <div class="room-screen"><canvas id="roomCanvas" role="img"></canvas></div>
+        <div class="room-under">
+          <p id="roomHint"></p>
+          <button type="button" class="room-reset" id="roomReset"></button>
+        </div>
+      </div>
+      <div class="room-panel" id="roomPanel" tabindex="-1"></div>
+    </div>
+    <p class="sr-only" id="roomLive" aria-live="polite"></p>
+  </section>
+
+  <section class="landlord" id="landlord">
   <div class="ll-wrap">
     <div class="ll-copy">
       <p class="kicker" data-i18n="c3_kicker">Your side of the door</p>
@@ -260,8 +280,10 @@
   </div>
 </footer>
 
-<script src="js/characters.js?v=17"></script>
-<script src="js/i18n.js?v=17"></script>
-<script src="js/main.js?v=17"></script>
+<script src="js/characters.js?v=21"></script>
+<script src="js/i18n.js?v=21"></script>
+<script src="js/main.js?v=21"></script>
+<script src="js/room-data.js?v=21"></script>
+<script src="js/room.js?v=21"></script>
 </body>
 </html>

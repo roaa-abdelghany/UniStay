@@ -60,12 +60,25 @@ The page serves one message: **find a safe room near campus, fast.**
 1. **Arrive**: the student reaches Cairo (tap him; tap him six times for a surprise).
 2. **The hunt**: sticky-note chaos of groups and brokers, ending with "There has to be a better way."
 3. **The path**: five steps (search near campus, ask for a visit, chat, request move-in, leave a review) with the student walking the route and ending on "Near campus. Visited. Reviewed. Yours." On screens 1180px wide and up, real app screens in a phone frame change with each step.
-4. **Landlords**: an interactive dollhouse (open/close rooms, boost the listing).
-5. **Join**: the wishlist, then the APK and the store mockups.
+4. **My Room**: a playable demo of the app's roommate home (see below).
+5. **Landlords**: an interactive dollhouse (open/close rooms, boost the listing).
+6. **Join**: the wishlist, then the APK and the store mockups.
 
-A small pill at the bottom ("3 / 5 · The path") shows the chapter. The trust beat uses real app rules: landlords can carry a Verified badge, listings can show an inspection note, and reviews are only possible after an accepted visit or stay.
+A small pill at the bottom ("3 / 6 · The path") shows the chapter. The trust beat uses real app rules: landlords can carry a Verified badge, listings can show an inspection note, and reviews are only possible after an accepted visit or stay.
 
 All numbers stay Latin (0-9) in Arabic too, by design.
+
+### My Room demo
+
+`js/room.js` + `css/room.css` port the app's roommate home to the browser: tap the floor to walk, set your status, use the shared fridge, pin and finish tasks for points, and raise the "Someone took my food!" alarm. The two roommates and their votes are simulated. Everything stays in memory: nothing is saved or sent, and no backend is called.
+
+It is a demo, not the app: the floor plan, routes and task points follow `apps/student_mobile/lib/home_game` and `functions/lib/chore-board.js`, but the alarm vote is simplified (a picked suspect always gets two of three votes) and finished tasks are confirmed automatically.
+
+The pixel drawings and the app's wording live in `js/room-data.js`, generated from the app sources. After they change, run this in the main UniStay repo:
+
+```powershell
+python website/tools/make-room-data.py
+```
 
 ### Real app screens (`assets/screens/`)
 
@@ -117,6 +130,8 @@ js/i18n.js          Arabic copy and runtime strings, language switch
 js/main.js          scroll story, dollhouse, form, config
 assets/logo.svg     the UniStay mark (from the design-system painter paths)
 assets/screens/     app screenshots shown in the phone frame
+js/room.js, js/room-data.js, css/room.css   the My Room demo
+tools/make-room-data.py                    regenerates js/room-data.js from the app
 downloads/          drop unistay.apk here (not committed)
 privacy.html, terms.html, css/policy.css, js/policy.js   policy pages (EN/AR)
 _headers, robots.txt                      host config (CSP, APK headers)
