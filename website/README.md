@@ -74,7 +74,7 @@ All numbers stay Latin (0-9) in Arabic too, by design.
 
 Your status follows what you are doing on screen (at the fridge, on the task board, playing a game, doing a task), shown on your name plate and at the top of the panel; each roommate has a small activity sign overhead.
 
-**Games** (`js/room-games.js`), opened from the chess table or the "Games table" card: chess against a simple computer opponent (castling, en passant, promotion to queen, checkmate and draws), tic-tac-toe, a food memory game, and "Find the imposter", a three-suspect logic puzzle in which only the culprit lies. These games exist only on the website; the app has no table games yet.
+**Games** (`js/room-games.js`), opened from the chess table or the "Games table" card: chess against a simple computer opponent (castling, en passant, promotion to queen, checkmate and draws), tic-tac-toe, a food memory game, and "Find the imposter", a three-suspect logic puzzle in which only the culprit lies. These games exist only on the website; the app has no table games yet. On phones the room section uses narrower side padding so chess squares stay large enough to tap (39px at 360px wide).
 
 It is a demo, not the app: the floor plan, routes and task points follow `apps/student_mobile/lib/home_game` and `functions/lib/chore-board.js`, but the food alarm opens the imposter puzzle instead of the app's roommate vote, and finished tasks are confirmed automatically.
 

@@ -341,7 +341,7 @@
     });
   }
   function title(text) { panel.appendChild(el('h3', 'room-h', text)); }
-  function backButton() { panel.appendChild(button('← ' + L('close'), 'room-back', function () { open(null); }, 'back')); }
+  function backButton() { panel.appendChild(button((isAr() ? '→ ' : '← ') + L('close'), 'room-back', function () { open(null); }, 'back')); }
 
   function homeView() {
     var open_ = !!(state.alarm && state.alarm.open);

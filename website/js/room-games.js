@@ -336,7 +336,7 @@
         });
         return;
       }
-      api.panel.appendChild(api.button('← ' + L('all'), 'room-back', function () { api.open('games'); }, 'games'));
+      api.panel.appendChild(api.button((document.documentElement.lang === 'ar' ? '→ ' : '← ') + L('all'), 'room-back', function () { api.open('games'); }, 'games'));
       api.panel.appendChild(api.el('h3', 'room-h', L(view)));
       VIEWS[view](api);
     }
