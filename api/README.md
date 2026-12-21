@@ -63,3 +63,5 @@ university address (the domain list is checked against `firestore.rules` by a te
 **Phase 13.** Support tickets for the app (`UNISTAY_API_AREAS=support`), message reports, and the copy of activity data: see `docs/plans/phase-13-report.md`.
 
 **Phase 14.** `PUT`/`DELETE /v1/me`, review and request reports, search around a point, daily numbers and admin listing actions: see `docs/plans/phase-14-report.md`.
+
+**Phase 15.** `GET /v1/billing/me`, receipt clean-up and the billing copy: see `docs/plans/phase-15-report.md`.

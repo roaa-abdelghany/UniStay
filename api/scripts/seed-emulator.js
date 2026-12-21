@@ -35,5 +35,13 @@ const db = getFirestore(initializeApp({ projectId: process.env.GCLOUD_PROJECT ||
     db.doc('supportTickets/t1/messages/a').set({ senderId: 'student1', fromSupport: false, text: 'Help me', createdAt: now - 1000 }),
     db.doc('supportTickets/t1/messages/b').set({ senderId: 'boss', fromSupport: true, text: 'Done', createdAt: now }),
   ]);
+  await Promise.all([
+    db.doc('billingCatalog/config').set({ items: [], offers: [], freeTier: { enabled: false, listings: 0 }, payment: { onlineEnabled: false } }),
+    db.doc('counters/orders').set({ n: 3 }),
+    db.doc('orders/o1').set({ landlordId: 'landlord1', status: 'paid', receiptNo: 'UNI-2026-000004', finalPrice: 100, createdAt: now }),
+    db.doc('landlordBilling/landlord1').set({ planId: 'pro', planEndsAt: now + 86400000 }),
+    db.doc('promotions/o1').set({ propertyId: 'p1', landlordId: 'landlord1', status: 'active', endsAt: now + 86400000 }),
+    db.doc('payments/paymob-1').set({ orderId: 'o1', success: true, receivedAt: now, amountCents: 10000 }),
+  ]);
   console.log('seeded');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -60,6 +60,7 @@ export function buildModule(parts: {
   firebase?: FirebaseVerifier | null; notifier?: Notifier; now?: () => number; providers?: any; secret?: string;
 } = {}) {
   const db = parts.db ?? new MemoryDb();
+  const billingStore = parts.store ?? new MemoryBillingStore(db);
   @Module({
     controllers: [HealthController, BillingController, AuthController, ListingsController, MarketController, ChatController, AdminController, AccountController],
     providers: [
@@ -70,7 +71,7 @@ export function buildModule(parts: {
       ChatService,
       AdminService,
       AccountService,
-      { provide: ERASER, useValue: parts.eraser ?? new MemoryEraser(db) },
+      { provide: ERASER, useValue: parts.eraser ?? new MemoryEraser(db, (billingStore as Partial<MemoryBillingStore>).billings) },
       SupportService,
       { provide: CHAT_STORE, useValue: parts.chat ?? new MemoryChatStore(db) },
       { provide: MARKET_STORE, useValue: parts.market ?? new MemoryMarketStore(db) },
@@ -79,7 +80,7 @@ export function buildModule(parts: {
       { provide: IDENTITY, useValue: parts.identity ?? new MemoryIdentityStore(db) },
       { provide: LIMITER, useValue: parts.limiter ?? new MemoryLimiter() },
       { provide: LISTING_STORE, useValue: parts.listings ?? new MemoryListingStore(db) },
-      { provide: BILLING_STORE, useValue: parts.store ?? new MemoryBillingStore(db) },
+      { provide: BILLING_STORE, useValue: billingStore },
       { provide: NOTIFIER, useValue: parts.notifier ?? logNotifier },
       { provide: CLOCK, useValue: parts.now ?? (() => Date.now()) },
       { provide: PROVIDERS, useValue: parts.providers ?? providersFromEnv(process.env) },

@@ -26,7 +26,11 @@ class ApiConfig {
   final Set<String> areas;
 
   /// Whether [area] is served by the API in this build.
-  bool uses(String area) => baseUrl.isNotEmpty && areas.contains(area);
+  bool uses(String area) =>
+      baseUrl.isNotEmpty &&
+      areas.contains(area) &&
+      // A boost and a plan's allowance act on listings, so billing moves only together with them.
+      (area != billing || areas.contains(listings));
 
   /// The areas the API can serve today.
   static const listings = 'listings';
@@ -35,4 +39,5 @@ class ApiConfig {
   static const chat = 'chat';
   static const favourites = 'favourites';
   static const support = 'support';
+  static const billing = 'billing';
 }

@@ -15,6 +15,45 @@ export interface ActivityTarget {
   putBlock(uid: string, other: string, name: string, at: number): Promise<void>;
 }
 
+export interface BillingTarget {
+  putCatalog(doc: Doc): Promise<void>;
+  putOrder(id: string, doc: Doc): Promise<void>;
+  putBilling(landlordId: string, doc: Doc): Promise<void>;
+  putPromotion(orderId: string, doc: Doc): Promise<void>;
+  putPayment(id: string, doc: Doc): Promise<void>;
+  /** The next receipt comes after `n` at least. */
+  raiseReceiptCounter(n: number): Promise<void>;
+}
+
+export class PgBillingTarget implements BillingTarget {
+  constructor(private readonly pool: Pool) {}
+
+  private async run(sql: string, args: unknown[]) { await this.pool.query(sql, args); }
+
+  putCatalog(d: Doc) {
+    return this.run(`insert into billing_catalog (id, data) values ('config', $1::jsonb) on conflict (id) do update set data = excluded.data`, [JSON.stringify(d)]);
+  }
+  putOrder(id: string, d: Doc) {
+    return this.run(
+      `insert into orders (id, landlord_id, status, created_at, data) values ($1,$2,$3,$4,$5::jsonb)
+       on conflict (id) do update set status = excluded.status, data = excluded.data`,
+      [id, d.landlordId, d.status, Number(d.createdAt) || 0, JSON.stringify(d)]);
+  }
+  putBilling(landlordId: string, d: Doc) {
+    return this.run('insert into landlord_billing (landlord_id, data) values ($1,$2::jsonb) on conflict (landlord_id) do update set data = excluded.data', [landlordId, JSON.stringify(d)]);
+  }
+  putPromotion(orderId: string, d: Doc) {
+    return this.run('insert into promotions (order_id, data) values ($1,$2::jsonb) on conflict (order_id) do update set data = excluded.data', [orderId, JSON.stringify(d)]);
+  }
+  putPayment(id: string, d: Doc) {
+    return this.run('insert into payments (id, order_id, received_at, data) values ($1,$2,$3,$4::jsonb) on conflict (id) do update set data = excluded.data',
+      [id, d.orderId ?? null, Number(d.receivedAt) || 0, JSON.stringify(d)]);
+  }
+  raiseReceiptCounter(n: number) {
+    return this.run(`insert into counters (name, n) values ('orders', $1) on conflict (name) do update set n = greatest(counters.n, excluded.n)`, [n]);
+  }
+}
+
 export class MemoryActivityTarget implements ActivityTarget {
   constructor(private readonly db: MemoryDb) {}
   async putBooking(id: string, doc: Doc) { this.db.bookings.set(id, clone(doc)); }

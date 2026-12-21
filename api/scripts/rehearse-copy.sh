@@ -14,4 +14,4 @@ node -e '
 '
 cd rules-tests
 npx firebase emulators:exec --config ../firebase.rehearse.json --project demo-unistay --only firestore \
-  "cd ../api && node scripts/seed-emulator.js && npx ts-node scripts/copy-firestore.ts --memory"
+  "cd ../api && node scripts/seed-emulator.js && npx ts-node scripts/copy-firestore.ts --memory --billing"

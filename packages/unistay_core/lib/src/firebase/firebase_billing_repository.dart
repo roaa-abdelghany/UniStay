@@ -91,6 +91,12 @@ class FirebaseBillingRepository implements BillingRepository {
     required List<int> bytes,
     required String fileName,
   }) async {
+    final path = await uploadReceipt(landlordId: landlordId, bytes: bytes, fileName: fileName);
+    await _call('attachReceipt', {'orderId': orderId, 'receiptPath': path});
+  }
+
+  /// Checks a receipt picture and stores it; returns its path. Pictures stay in Storage whichever server keeps the orders.
+  Future<String> uploadReceipt({required String landlordId, required List<int> bytes, required String fileName}) async {
     final type = imageContentType(fileName);
     if (type == null || type == 'image/gif') {
       throw const AppFailure('Please choose a JPG, PNG or WebP image.', code: FailureCodes.photoType);
@@ -107,7 +113,7 @@ class FirebaseBillingRepository implements BillingRepository {
     } on FirebaseException {
       throw const AppFailure('The upload failed. Please try again.', code: FailureCodes.uploadFailed);
     }
-    await _call('attachReceipt', {'orderId': orderId, 'receiptPath': path});
+    return path;
   }
 
   @override

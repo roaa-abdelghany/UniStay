@@ -40,6 +40,16 @@ Phase 8 is built: the API accepts Firebase sign-in tokens (set `FIREBASE_PROJECT
 2. Run it on production data in a quiet hour; turn the area's app flag on for 10% of users, then 50%, then 100%.
 3. Keep the Firestore copy read-only for a week. *Done when* the Firebase console shows zero reads for that area for a week.
 
+**Moving billing (last).** In a quiet hour, in this order:
+- [ ] a. In admin Pricing, switch **online payment off** and save. Tell no one to pay for the hour.
+- [ ] b. Run the copy with `--billing` (`api/scripts/copy-firestore.ts --production --billing`); check the counts and the `receiptCounter`.
+- [ ] c. Put the Paymob keys and `FIREBASE_STORAGE_BUCKET` in server A's `.env`; restart. In Paymob, change the callback URL to `https://api.<yourdomain>/v1/webhooks/paymob`.
+- [ ] d. Ship the apps with `listings,billing` in `UNISTAY_API_AREAS` (billing only works together with listings). The admin dashboard too.
+- [ ] e. Switch online payment on again (now saved in the API), make one small real payment and one refund.
+- [ ] f. Remove the Firebase functions for billing only when every user runs the new build: an old build still writes orders to Firestore, which the API never sees.
+
+**Deploy the Firestore rules and the `relayApiNotice` function before turning `NOTIFY_VIA_FIRESTORE` on.**
+
 Order: **2.1 listings and search → 2.2 bookings, beds, reviews, favourites → 2.3 chat and support → 2.4 billing and Paymob** (change the Paymob webhook URL in a quiet hour; leave the old function answering for 48 hours).
 
 ## STAGE 3: Retire what is no longer used

@@ -2,6 +2,7 @@
 library;
 
 export 'src/api/api_account.dart';
+export 'src/api/api_billing_repository.dart';
 export 'src/api/api_booking_repository.dart';
 export 'src/api/api_chat_repository.dart';
 export 'src/api/api_client.dart';

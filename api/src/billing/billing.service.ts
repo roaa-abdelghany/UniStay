@@ -208,6 +208,12 @@ export class BillingService {
     return this.store.ordersOf(uid!);
   }
 
+  /** The landlord's own plan record (empty when they never bought). */
+  async myBilling(uid: string | undefined) {
+    await this.requireUser(uid);
+    return this.store.tx(async (tx) => (await tx.billing(uid!)) ?? {});
+  }
+
   async allOrders(uid: string | undefined, status?: string) {
     await this.requireAdmin(uid);
     return this.store.ordersByStatus(status || null, 200);

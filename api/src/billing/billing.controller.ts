@@ -26,6 +26,11 @@ export class BillingController {
     return this.billing.createOrder(uid, body ?? {});
   }
 
+  @Get('billing/me')
+  myBilling(@Uid() uid?: string) {
+    return this.billing.myBilling(uid);
+  }
+
   @Get('billing/orders')
   myOrders(@Uid() uid?: string) {
     return this.billing.myOrders(uid);
