@@ -47,6 +47,8 @@ export class ChatService {
     const me = await this.active(uid);
     if (typeof data?.propertyId !== 'string' || !data.propertyId) throw bad('Choose a place.');
     const text = cleanText(data.text, 2000);
+    // The app's own id for this message: sending it again (a reply that got lost) must not store it twice.
+    const clientId = typeof data.clientId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(data.clientId) ? (data.clientId as string) : undefined;
     const listing = await this.listings.get(data.propertyId);
     if (!listing) throw new HttpsError('not-found', 'No such listing.');
     const t = this.now();
@@ -69,7 +71,9 @@ export class ChatService {
     if ((await this.store.sentSince(uid!, t - 60_000)) >= MAX_MESSAGES_PER_MINUTE) throw new HttpsError('resource-exhausted', 'Slow down a little.');
 
     const threadId = `${listing.id}__${studentId}`;
-    const id = await this.store.tx(`thread:${threadId}`, async (tx) => {
+    const { id, repeated } = await this.store.tx(`thread:${threadId}`, async (tx) => {
+      const sent = clientId ? (await this.store.messagesOf(threadId, MAX_LIST)).find((m) => m.senderId === uid && m.clientId === clientId) : undefined;
+      if (sent) return { id: sent.id as string, repeated: true };
       const existing = await tx.thread(threadId);
       if (!existing && uid !== studentId && (await this.market.firstRequestBetween(studentId, uid!)) === null) throw denied('The student has to write first.');
       const student = studentId === uid ? me : other;
@@ -84,9 +88,10 @@ export class ChatService {
       };
       thread[toLandlord ? 'unreadLandlord' : 'unreadStudent'] += 1;
       await tx.putThread(threadId, thread);
-      return tx.insertMessage({ threadId, propertyId: listing.id, senderId: uid, receiverId, text, createdAt: t, read: false });
+      const mid = await tx.insertMessage({ threadId, propertyId: listing.id, senderId: uid, receiverId, text, createdAt: t, read: false, ...(clientId ? { clientId } : {}) });
+      return { id: mid, repeated: false };
     });
-    await this.notifier.tell({ uid: receiverId, eventId: `chat-${id}`, code: 'chat_message', args: { from: me.name, property: listing.title } });
+    if (!repeated) await this.notifier.tell({ uid: receiverId, eventId: `chat-${id}`, code: 'chat_message', args: { from: me.name, property: listing.title } });
     return { id, threadId };
   }
 
@@ -144,7 +149,40 @@ export class ChatService {
         if (n > 0 && fresh) await tx.putThread(threadId, { ...fresh, [fresh.studentId === uid ? 'unreadStudent' : 'unreadLandlord']: 0 });
       });
     }
-    return this.store.messagesOf(threadId, MAX_LIST, after);
+    return (await this.store.messagesOf(threadId, MAX_LIST, after)).map((m) => this.named(m, thread));
+  }
+
+  private named(m: Doc, t: Doc): Doc {
+    const name = (id: string) => (id === t.studentId ? t.studentName : t.landlordName);
+    return { ...m, propertyTitle: t.propertyTitle, senderName: name(m.senderId), receiverName: name(m.receiverId) };
+  }
+
+  // ---- reports about messages ----
+
+  /** The person a message was written to reports it, once. The text is copied, so it stays if the message goes. */
+  async report(uid: string | undefined, messageId: string, data: any) {
+    await this.active(uid);
+    const reason = cleanText(data?.reason, 200, 'Reason');
+    const m = await this.store.message(messageId);
+    if (!m || m.receiverId !== uid) throw new HttpsError('not-found', 'No such message.');
+    const id = `${messageId}__${uid}`;
+    const fresh = await this.store.addReport(id, { messageId, reporterId: uid, senderId: m.senderId, text: m.text, reason, status: 'open', createdAt: this.now() });
+    if (!fresh) throw new HttpsError('already-exists', 'You already reported this message.');
+    return { id };
+  }
+
+  async reports(uid: string | undefined, closed: boolean, limit = 100) {
+    await this.active(uid);
+    if (!(await this.identity.isAdmin(uid!))) throw denied('Only administrators can do this.');
+    return this.store.reports(closed ? ['resolved', 'dismissed'] : ['open'], Math.max(1, Math.min(limit, MAX_LIST)));
+  }
+
+  async closeReport(uid: string | undefined, id: string, status: unknown) {
+    await this.active(uid);
+    if (!(await this.identity.isAdmin(uid!))) throw denied('Only administrators can do this.');
+    if (status !== 'resolved' && status !== 'dismissed') throw bad('Status is resolved or dismissed.');
+    if (!(await this.store.setReportStatus(id, status))) throw new HttpsError('not-found', 'No such report.');
+    return { id, status };
   }
 
   /** An administrator removes an abusive message. */

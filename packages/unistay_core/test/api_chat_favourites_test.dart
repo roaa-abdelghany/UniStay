@@ -69,7 +69,7 @@ void main() {
       expect(seen.map((r) => r.url.path), ['/v1/threads']);
     });
 
-    test('send posts only the place, the person and the text', () async {
+    test('send posts the place, the person, the text and the app\'s own message id', () async {
       answer = (_) => _ok({'id': 'm1', 'threadId': 'p1__s1'}, 201);
       await repo.send(ChatMessage(
         id: 'x', threadId: ChatMessage.threadIdFor('p1', 's1', 'l1'), propertyId: 'p1', propertyTitle: 'Room', senderId: 's1',
@@ -77,13 +77,13 @@ void main() {
       ));
       expect(seen.single.method, 'POST');
       expect(seen.single.url.path, '/v1/messages');
-      expect(jsonDecode(seen.single.body), {'propertyId': 'p1', 'receiverId': 'l1', 'text': 'Is it free?'});
+      expect(jsonDecode(seen.single.body), {'propertyId': 'p1', 'receiverId': 'l1', 'text': 'Is it free?', 'clientId': 'x'});
     });
 
     test('a refusal becomes the failure the screen shows', () async {
       answer = (_) => _err(403, 'permission-denied', 'You cannot write to this person.');
       await expectLater(
-        repo.send(ChatMessage(id: '', threadId: 't', propertyId: 'p1', propertyTitle: '', senderId: 's1', senderName: '', receiverId: 'l1', receiverName: '', text: 'x', createdAt: 1, read: false)),
+        repo.send(const ChatMessage(id: '', threadId: 't', propertyId: 'p1', propertyTitle: '', senderId: 's1', senderName: '', receiverId: 'l1', receiverName: '', text: 'x', createdAt: 1, read: false)),
         throwsA(isA<AppFailure>()),
       );
     });
@@ -139,7 +139,7 @@ void main() {
         );
 
     test('the profile carries the API\'s saved places in place of its own', () async {
-      answer = (_) => _ok([{'id': 'p2'}, {'id': 'p1'}]);
+      answer = (_) => _ok(['p2', 'p1']);
       final repo = ApiUserRepository(api, FakeUserRepository(profile: profile(['old'])), pollEvery: fast);
       final p = await repo.watchProfile('u1').firstWhere((p) => p?.favorites.contains('p2') ?? false);
       expect(p!.favorites, ['p2', 'p1']);
@@ -154,7 +154,7 @@ void main() {
     });
 
     test('saving and removing go to the API and show at once', () async {
-      var saved = <Map<String, String>>[];
+      var saved = <String>[];
       answer = (r) {
         if (r.method == 'GET') return _ok([for (final s in saved) s]);
         return _ok({'saved': r.method == 'PUT'});
@@ -178,6 +178,53 @@ void main() {
       answer = (_) => _err(404, 'not-found', 'That place is not available.');
       final repo = ApiUserRepository(api, FakeUserRepository(profile: profile([])), pollEvery: fast);
       await expectLater(repo.setFavorite('u1', 'gone', true), throwsA(isA<AppFailure>()));
+    });
+  });
+
+  group('message reports and support through the API', () {
+    test('a report names only the message and the reason; a second one is the known failure', () async {
+      final repo = ApiReportRepository(api, FakeReportRepository(), pollEvery: fast);
+      answer = (_) => _ok({'id': 'm1__u1'}, 201);
+      const report = MessageReport(id: '', messageId: 'm1', reporterId: 'u1', senderId: 'u2', text: 't', reason: 'abuse', status: 'open', createdAt: 1);
+      await repo.submitMessage(report);
+      expect('${seen.single.method} ${seen.single.url.path}', 'POST /v1/messages/m1/report');
+      expect(jsonDecode(seen.single.body), {'reason': 'abuse'});
+      answer = (_) => _err(409, 'already-exists', 'You already reported this message.');
+      await expectLater(repo.submitMessage(report), throwsA(isA<AppFailure>().having((f) => f.code, 'code', FailureCodes.messageAlreadyReported)));
+    });
+
+    test('the administrator lists and closes reports', () async {
+      final repo = ApiReportRepository(api, FakeReportRepository(), pollEvery: fast);
+      answer = (_) => _ok([{'id': 'm1__u1', 'messageId': 'm1', 'reporterId': 'u1', 'senderId': 'u2', 'text': 'rude', 'reason': 'abuse', 'status': 'open', 'createdAt': 3}]);
+      expect((await repo.watchOpenMessages().first).single.text, 'rude');
+      expect(seen.single.url.queryParameters['closed'], 'false');
+      seen.clear();
+      await repo.dismissMessage('m1__u1');
+      expect('${seen.single.method} ${seen.single.url.path}', 'PATCH /v1/admin/message-reports/m1__u1');
+      expect(jsonDecode(seen.single.body), {'status': 'dismissed'});
+    });
+
+    test('tickets: open, list, read with messages, answer, close', () async {
+      final repo = ApiSupportRepository(api, listEvery: fast, threadEvery: fast);
+      final ticket = {'id': 't1', 'userId': 'u1', 'userName': 'Sara', 'role': 'student', 'subject': 'Help', 'category': 'account', 'status': 'answered', 'createdAt': 1, 'updatedAt': 2, 'lastMessage': 'Done', 'fromSupport': true, 'unread': false};
+      answer = (r) => r.method == 'POST' ? _ok({'id': 't1'}, 201) : r.url.path == '/v1/support/tickets' ? _ok([ticket])
+          : _ok({'ticket': ticket, 'messages': [{'id': 'a', 'ticketId': 't1', 'senderId': 'u1', 'fromSupport': false, 'text': 'Help me', 'createdAt': 1}]});
+      const me = UserProfile(id: 'u1', name: 'Sara', email: 's@x.test', role: UserRole.student);
+      expect(await repo.open(me: me, category: SupportCategory.account, subject: 'Help', text: 'Help me'), 't1');
+      expect(jsonDecode(seen.single.body), {'category': 'account', 'subject': 'Help', 'text': 'Help me'});
+      expect((await repo.watchMine('u1').first).single.status, SupportStatus.answered);
+      expect((await repo.watch('t1').first)!.subject, 'Help');
+      expect((await repo.watchMessages('t1').first).single.text, 'Help me');
+      seen.clear();
+      await repo.send('t1', senderId: 'u1', text: 'More', fromSupport: false);
+      await repo.setClosed('t1', true);
+      expect(seen.map((r) => '${r.method} ${r.url.path}'), ['POST /v1/support/tickets/t1/messages', 'PATCH /v1/support/tickets/t1']);
+    });
+
+    test('a ticket that is not there reads as none', () async {
+      answer = (_) => _err(404, 'not-found', 'No such ticket.');
+      final repo = ApiSupportRepository(api, threadEvery: fast);
+      expect(await repo.watch('x').first, isNull);
     });
   });
 

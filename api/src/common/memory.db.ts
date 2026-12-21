@@ -20,6 +20,7 @@ export class MemoryDb {
   readonly ticketMessages = new Map<string, Record<string, any>>();
   readonly views = new Set<string>();
   readonly reports = new Map<string, Record<string, any>>();
+  readonly messageReports = new Map<string, Record<string, any>>();
   readonly blocks = new Map<string, Record<string, any>>();
 }
 

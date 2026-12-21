@@ -133,6 +133,7 @@ class ApiChatRepository implements ChatRepository {
           'propertyId': message.propertyId,
           'receiverId': message.receiverId,
           'text': message.text,
+          if (message.id.isNotEmpty) 'clientId': message.id,
         }) as Map;
         _apiIds[_clientId(message.propertyId, message.senderId, message.receiverId)] = '${r['threadId']}';
       });

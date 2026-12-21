@@ -96,6 +96,37 @@ describe('chat unread', () => {
   });
 });
 
+describe('chat safety', () => {
+  it('sending the same message again stores and notifies once', async () => {
+    const send = () => w.chat.send('student', { propertyId: pid, text: 'hello', clientId: 'abc12345' });
+    const a = await send();
+    w.notices.length = 0;
+    const b = await send();
+    expect(b).toEqual(a);
+    expect(w.notices).toEqual([]);
+    expect((await w.chat.messages('owner', a.threadId)).length).toBe(1);
+    expect((await w.chat.threads('owner'))[0].unread).toBe(0);
+  });
+
+  it('messages carry both names and the place, also your own', async () => {
+    const { threadId } = await w.chat.send('student', { propertyId: pid, text: 'hello' });
+    expect((await w.chat.messages('student', threadId))[0]).toMatchObject({ senderName: 'Sara Ali', receiverName: 'Omar Hassan', propertyTitle: 'Sunny room' });
+  });
+
+  it('only the receiver reports, once; an administrator closes it', async () => {
+    const { id } = await w.chat.send('student', { propertyId: pid, text: 'rude' });
+    expect(await code(w.chat.report('student', id, { reason: 'abuse' }))).toBe('not-found');
+    await w.chat.report('owner', id, { reason: 'abuse' });
+    expect(await code(w.chat.report('owner', id, { reason: 'again' }))).toBe('already-exists');
+    expect(await code(w.chat.reports('owner', false))).toBe('permission-denied');
+    const [r] = await w.chat.reports('admin', false);
+    expect(r).toMatchObject({ messageId: id, reporterId: 'owner', senderId: 'student', text: 'rude', status: 'open' });
+    await w.chat.closeReport('admin', r.id, 'resolved');
+    expect(await w.chat.reports('admin', false)).toEqual([]);
+    expect((await w.chat.reports('admin', true))[0]).toMatchObject({ status: 'resolved' });
+  });
+});
+
 describe('chat', () => {
   it('a student writes to the owner; both see the conversation; unread counts follow reading', async () => {
     const { threadId } = await w.chat.send('student', { propertyId: pid, text: '  Is it free in January?  ' });

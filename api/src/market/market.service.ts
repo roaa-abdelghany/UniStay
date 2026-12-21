@@ -210,6 +210,12 @@ export class MarketService {
     return { saved: false };
   }
 
+  /** Every saved place's id, including ones students no longer see, so the list the person keeps does not shrink. */
+  async favouriteIds(uid: string | undefined) {
+    await this.active(uid);
+    return this.store.favouritesOf(uid!, MAX_LIST);
+  }
+
   /** Saved places that are still shown to students, without the owner's private fields. */
   async favourites(uid: string | undefined) {
     await this.active(uid);

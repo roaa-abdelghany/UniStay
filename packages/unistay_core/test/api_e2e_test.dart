@@ -180,6 +180,31 @@ void main() {
     await studentChat.unblock(me, owner);
     await studentChat.send(msg(me, owner, 'back'));
 
+    // The same message sent twice is stored once.
+    final again = ChatMessage(
+      id: ChatMessage.newId(), threadId: thread, propertyId: pid, propertyTitle: '', senderId: me, senderName: '', receiverId: owner,
+      receiverName: '', text: 'only once', createdAt: 0, read: false,
+    );
+    await studentChat.send(again);
+    await studentChat.send(again);
+    final mine = await studentChat.watchThread(me, thread, limit: 50).first;
+    expect(mine.where((m) => m.text == 'only once').length, 1);
+    expect(mine.last.senderName, 'Test student');
+
+    final reports = ApiReportRepository(landlordApi, _NothingReports());
+    final target = mine.last;
+    await reports.submitMessage(MessageReport(id: '', messageId: target.id, reporterId: owner, senderId: me, text: target.text, reason: 'spam', status: 'open', createdAt: 0));
+
+    final support = ApiSupportRepository(studentApi);
+    final ticketId = await support.open(
+        me: UserProfile(id: me, name: 'Test student', email: 's@x.test', role: UserRole.student),
+        category: SupportCategory.account, subject: 'Help', text: 'Please help');
+    expect((await support.watchMine(me).first).single.id, ticketId);
+    await support.send(ticketId, senderId: me, text: 'More detail', fromSupport: false);
+    expect((await support.watchMessages(ticketId).first).map((m) => m.text), ['Please help', 'More detail']);
+    await support.setClosed(ticketId, true);
+    expect((await support.watch(ticketId).first)!.status, SupportStatus.closed);
+
     final users = ApiUserRepository(studentApi, _NothingUsers(), pollEvery: const Duration(minutes: 5));
     await users.setFavorite(me, pid, true);
     expect(((await studentApi.get('/v1/favourites')) as List).map((p) => (p as Map)['id']), [pid]);
@@ -205,6 +230,11 @@ class _NothingReviews implements ReviewRepository {
 }
 
 class _NothingUsers implements UserRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError('Firestore is not reached in this test: ${invocation.memberName}');
+}
+
+class _NothingReports implements ReportRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError('Firestore is not reached in this test: ${invocation.memberName}');
 }

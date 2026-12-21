@@ -9,6 +9,14 @@ export class ChatController {
   constructor(private readonly chat: ChatService, private readonly support: SupportService) {}
 
   @Post('messages') send(@Uid() uid: string | undefined, @Body() body: any) { return this.chat.send(uid, body); }
+  @Post('messages/:id/report')
+  report(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.chat.report(uid, id, body); }
+  @Get('admin/message-reports')
+  reports(@Uid() uid: string | undefined, @Query('closed') closed?: string, @Query('limit') limit?: string) {
+    return this.chat.reports(uid, closed === 'true', limit !== undefined && !Number.isNaN(Number(limit)) ? Number(limit) : undefined);
+  }
+  @Patch('admin/message-reports/:id')
+  closeReport(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.chat.closeReport(uid, id, body?.status); }
   @Get('threads') threads(@Uid() uid?: string) { return this.chat.threads(uid); }
   @Get('messages/unread')
   unread(@Uid() uid: string | undefined, @Query('limit') limit?: string) {
