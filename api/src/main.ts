@@ -12,6 +12,7 @@ import { MemoryChatStore } from './chat/memory.chat';
 import { PgChatStore } from './chat/pg.chat';
 import { MemoryMarketStore } from './market/memory.market';
 import { PgMarketStore } from './market/pg.market';
+import { FirestoreNotifier, firestoreSink } from './notify/firestore.notifier';
 import { MemoryListingStore } from './listings/memory.listings';
 import { PgListingStore } from './listings/pg.listings';
 
@@ -30,7 +31,9 @@ async function main() {
     const db = new MemoryDb();
     parts = { db, store: new MemoryBillingStore(db), identity: new MemoryIdentityStore(db), listings: new MemoryListingStore(db), market: new MemoryMarketStore(db), chat: new MemoryChatStore(db) };
   }
-  const app = await NestFactory.create(buildModule({ ...parts, firebase: process.env.FIREBASE_PROJECT_ID ? new FirebaseVerifier(process.env.FIREBASE_PROJECT_ID) : null }));
+  // NOTIFY_VIA_FIRESTORE=1 (with FIREBASE_PROJECT_ID and Google credentials): notices go to people through Firestore and FCM.
+  const notifier = process.env.NOTIFY_VIA_FIRESTORE === '1' && process.env.FIREBASE_PROJECT_ID ? new FirestoreNotifier(firestoreSink(process.env.FIREBASE_PROJECT_ID)) : undefined;
+  const app = await NestFactory.create(buildModule({ ...parts, notifier, firebase: process.env.FIREBASE_PROJECT_ID ? new FirebaseVerifier(process.env.FIREBASE_PROJECT_ID) : null }));
   app.enableShutdownHooks();
   // Ends boosts, warns of ending plans, pauses listings over the plan and removes old receipts. Every step is safe to
   // repeat, so a restart or a second process does no harm.

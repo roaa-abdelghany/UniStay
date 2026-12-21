@@ -140,6 +140,12 @@ service cloud.firestore {
         && (!c.hasAny(['recentlyViewed']) || textList(d.get('recentlyViewed', []), 50, 6500));
     }
 
+    // The UniStay API's outbox: it writes with the Admin SDK and a Cloud Function relays each one to a person's
+    // inbox. No app, signed in or not, may read or write it (a writer could send notices to anyone).
+    match /apiNotices/{id} {
+      allow read, write: if false;
+    }
+
     // Admins: a hand-maintained allow-list (created in the Firebase console, never by the app).
     match /admins/{uid} {
       allow read: if isMe(uid);

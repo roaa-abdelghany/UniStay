@@ -673,3 +673,12 @@ describe('security review: rule limits', () => {
     await assertSucceeds(updateDoc(doc(db('ll1'), 'bookings', 'b1'), { status: 'Rejected', updatedBy: 'll1' }));
   });
 });
+
+describe('the API\'s notice outbox', () => {
+  it('is closed to every app, signed in or not', async () => {
+    for (const d of [db('s1'), db('l1'), db(null)]) {
+      await assertFails(setDoc(doc(d, 'apiNotices', 'x1'), { uid: 's1', code: 'order_paid', args: {} }));
+      await assertFails(getDoc(doc(d, 'apiNotices', 'x1')));
+    }
+  });
+});

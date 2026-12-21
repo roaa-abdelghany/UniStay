@@ -58,7 +58,10 @@ export class MarketService {
       });
     });
     const b = (await this.store.booking(id))!;
-    await this.notifier.tell({ uid: b.landlordId, eventId: `booking-new-${id}`, code: 'booking_request', args: { property: b.propertyTitle, date: b.date, time: b.timeSlot } });
+    const kind = String(b.kind);
+    // The student is told it was sent, then the landlord that it arrived (as the Firestore triggers do).
+    await this.notifier.tell({ uid: b.studentId, eventId: `booking-asked-${id}`, code: 'booking_asked', args: { kind, property: b.propertyTitle, date: b.date, bookingId: id } });
+    await this.notifier.tell({ uid: b.landlordId, eventId: `booking-new-${id}`, code: 'booking_request', args: { kind, student: me.name, property: b.propertyTitle, date: b.date, time: b.timeSlot, bookingId: id } });
     return { id };
   }
 
@@ -106,7 +109,7 @@ export class MarketService {
     });
     await this.notifier.tell({
       uid: result.other, eventId: `booking-${id}-${t}`, code: 'booking_status',
-      args: { property: result.booking.propertyTitle, status: result.patch.status, date: result.patch.date ?? result.booking.date, time: result.patch.timeSlot ?? result.booking.timeSlot },
+      args: { property: result.booking.propertyTitle, status: result.patch.status, date: result.patch.date ?? result.booking.date, time: result.patch.timeSlot ?? result.booking.timeSlot, bookingId: id },
     });
     return { id, ...result.patch };
   }

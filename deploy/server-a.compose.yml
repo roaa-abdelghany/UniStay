@@ -8,6 +8,7 @@ services:
       DATABASE_URL: postgres://unistay:${DB_PASSWORD}@${DB_HOST}:5432/unistay
       JWT_SECRET: ${JWT_SECRET}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}   # set to accept Firebase sign-in tokens (the apps' own)
+      NOTIFY_VIA_FIRESTORE: ${NOTIFY_VIA_FIRESTORE:-0}   # 1: notices reach people via Firestore + push (see deploy/.env.example)
       PORT: "3000"
   caddy:
     image: caddy:2-alpine

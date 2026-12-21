@@ -48,6 +48,7 @@ state machine, plan and boost dates, refunds, allowances, reconciliation). `test
 signature against the original. Change a rule in the functions first, then port it; the tests fail if they differ.
 
 Phase 8: set `FIREBASE_PROJECT_ID` and the API also accepts the apps' Firebase sign-in tokens (the person must have been copied over first). Admin routes under `/v1/admin/` (users, suspend, stats, reports); `POST /v1/listings/:id/report`.
+Phase 11: set `NOTIFY_VIA_FIRESTORE=1` (with `FIREBASE_PROJECT_ID` and Google credentials) and the API's notices go to people: it writes `apiNotices/{id}` in Firestore and the `relayApiNotice` Cloud Function turns each into the usual inbox entry and push. Off, they are only logged.
 Copy from Firestore: `bash scripts/rehearse-copy.sh` (emulator rehearsal), `scripts/copy-firestore.ts` (the real one; refuses production without `--production`).
 
 Phase 6 routes: `POST/GET /v1/bookings`, `GET/PATCH /v1/bookings/:id`, `GET/POST /v1/listings/:id/reviews`,
