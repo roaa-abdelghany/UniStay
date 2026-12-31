@@ -21,9 +21,7 @@ import { PgListingStore } from './listings/pg.listings';
 const UPKEEP_EVERY_MS = 6 * 60 * 60 * 1000;
 
 async function main() {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    throw new Error('Set JWT_SECRET to a random string of at least 32 characters.');
-  }
+  if (!process.env.FIREBASE_PROJECT_ID) throw new Error('Set FIREBASE_PROJECT_ID to enable Firebase Authentication.');
   let parts;
   if (process.env.DATABASE_URL) {
     const store = await PgBillingStore.connect(process.env.DATABASE_URL);
@@ -35,7 +33,7 @@ async function main() {
   }
   // NOTIFY_VIA_FIRESTORE=1 (with FIREBASE_PROJECT_ID and Google credentials): notices go to people through Firestore and FCM.
   const notifier = process.env.NOTIFY_VIA_FIRESTORE === '1' && process.env.FIREBASE_PROJECT_ID ? new FirestoreNotifier(firestoreSink(process.env.FIREBASE_PROJECT_ID)) : undefined;
-  const app = await NestFactory.create(buildModule({ ...parts, notifier, firebase: process.env.FIREBASE_PROJECT_ID ? new FirebaseVerifier(process.env.FIREBASE_PROJECT_ID) : null }));
+  const app = await NestFactory.create(buildModule({ ...parts, notifier, firebase: new FirebaseVerifier(process.env.FIREBASE_PROJECT_ID) }));
   app.enableShutdownHooks();
   // Ends boosts, warns of ending plans, pauses listings over the plan and removes old receipts. Every step is safe to
   // repeat, so a restart or a second process does no harm.

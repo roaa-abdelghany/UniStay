@@ -14,6 +14,7 @@ import 'package:unistay_domain/unistay_domain.dart';
 class _Db implements FirebaseFirestore {
   final docs = <String, Map<String, dynamic>>{};
   final writes = <String>[];
+  final reads = <String>[];
 
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) => _Collection(this, path);
@@ -49,7 +50,10 @@ class _Doc implements DocumentReference<Map<String, dynamic>> {
   final String path;
 
   @override
-  Future<DocumentSnapshot<Map<String, dynamic>>> get([GetOptions? options]) async => _Snapshot(db.docs[path]);
+  Future<DocumentSnapshot<Map<String, dynamic>>> get([GetOptions? options]) async {
+    db.reads.add(path);
+    return _Snapshot(db.docs[path]);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -151,6 +155,10 @@ class _Auth implements FirebaseAuth {
   @override
   Future<UserCredential> createUserWithEmailAndPassword({required String email, required String password}) async =>
       _Credential(user, true);
+
+  @override
+  Future<UserCredential> signInWithEmailAndPassword({required String email, required String password}) async =>
+      _Credential(user, false);
 
   @override
   Future<void> signOut() async => signOutCalls++;
@@ -377,6 +385,63 @@ void main() {
       budget: 3500,
     );
     expect(db.docs['users/g1']!['budget'], 3500);
+  });
+
+  test('API-backed sign-up writes the profile without reading or writing Firestore', () async {
+    UserProfile? saved;
+    final profile = await FirebaseAuthRepository(
+      auth: auth,
+      db: db,
+      google: _Google(),
+      cache: SessionCache(clear: () async {}, sendPending: () async {}, persistent: false),
+      profileWriter: (value) async => saved = value,
+    ).signUp(
+      name: 'Nour Ali',
+      email: 'nour@example.com',
+      password: 'secret123',
+      role: UserRole.student,
+      university: 'Cairo University',
+    );
+
+    expect(saved, profile);
+    expect(db.reads, isEmpty);
+    expect(db.writes, isEmpty);
+    expect(auth.user.verificationEmails, 1);
+  });
+
+  test('API-backed sign-in loads the PostgreSQL profile without reading Firestore', () async {
+    final expected = UserProfile(
+      id: 'g1', name: 'Nour Ali', email: 'nour@example.com', role: UserRole.landlord,
+    );
+    final profile = await FirebaseAuthRepository(
+      auth: auth,
+      db: db,
+      google: _Google(),
+      cache: SessionCache(clear: () async {}, sendPending: () async {}, persistent: false),
+      profileReader: (uid) async => uid == expected.id ? expected : null,
+    ).signIn(email: 'nour@example.com', password: 'secret123', role: UserRole.landlord);
+
+    expect(profile, expected);
+    expect(db.reads, isEmpty);
+    expect(db.writes, isEmpty);
+  });
+
+  test('API-backed sign-in rejects an account without a PostgreSQL profile and signs out', () async {
+    final repository = FirebaseAuthRepository(
+      auth: auth,
+      db: db,
+      google: _Google(),
+      cache: SessionCache(clear: () async {}, sendPending: () async {}, persistent: false),
+      profileReader: (_) async => null,
+    );
+
+    await expectLater(
+      repository.signIn(email: 'nour@example.com', password: 'secret123'),
+      throwsA(isA<AppFailure>()),
+    );
+    expect(auth.signOutCalls, 1);
+    expect(db.reads, isEmpty);
+    expect(db.writes, isEmpty);
   });
 
   for (final link in [true, false]) {

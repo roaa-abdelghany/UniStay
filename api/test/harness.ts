@@ -1,6 +1,6 @@
 import { MemoryBillingStore } from '../src/billing/memory.store';
 import { MemoryDb } from '../src/common/memory.db';
-import { MemoryIdentityStore, MemoryLimiter } from '../src/identity/memory.identity';
+import { MemoryIdentityStore } from '../src/identity/memory.identity';
 import { AuthService } from '../src/identity/auth.service';
 import { AdminService } from '../src/admin/admin.service';
 import { ChatService } from '../src/chat/chat.service';
@@ -55,7 +55,7 @@ export async function makeWorld({ withGateway = true, saveCatalog = true } = {})
   if (saveCatalog) await service.setCatalog('admin', CATALOG);
   const listingStore = new MemoryListingStore(db);
   const listings = new ListingsService(listingStore, identity, () => clock.now, service, new MemoryMarketStore(db));
-  const auth = new AuthService(identity, new MemoryLimiter(), () => clock.now, 'x'.repeat(40));
+  const auth = new AuthService(identity);
   const marketStore = new MemoryMarketStore(db);
   const chatStore = new MemoryChatStore(db);
   const admin = new AdminService(identity, listingStore, marketStore, chatStore, () => clock.now);

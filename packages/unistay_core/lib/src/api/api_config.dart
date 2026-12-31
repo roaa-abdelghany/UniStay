@@ -1,11 +1,12 @@
 /// Which parts of the app talk to the new UniStay API instead of Firebase.
 ///
-/// Off by default: with no `UNISTAY_API_URL` nothing changes. Set at build time, for example
+/// Other data areas are off by default. Firebase account sign-in and the admin-access check still require the API URL.
+/// Set it at build time, for example
 ///
 ///     flutter run --dart-define=UNISTAY_API_URL=https://api.example.com --dart-define=UNISTAY_API_AREAS=listings
 ///
 /// An area is moved by listing its name in `UNISTAY_API_AREAS` (comma separated). Going back is one build without it.
-/// Sign-in stays with Firebase: the API accepts the same Firebase sign-in token.
+/// Sign-in stays with Firebase: the API accepts the same Firebase sign-in token and stores the profile in PostgreSQL.
 class ApiConfig {
   const ApiConfig({this.baseUrl = '', this.areas = const {}});
 

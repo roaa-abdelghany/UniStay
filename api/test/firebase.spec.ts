@@ -83,13 +83,13 @@ describe('Firebase sign-in tokens', () => {
 });
 
 describe('the API with Firebase tokens', () => {
-  it('a Firebase token opens "me"; our own token still works; a bad one is anonymous', async () => {
+  it('Firebase tokens open "me"; API-issued tokens are no longer accepted', async () => {
     const w = await makeWorld({ withGateway: false });
     const k = pair();
     const mod = await Test.createTestingModule({
       imports: [buildModule({
         identity: w.identity, listings: w.listingStore, market: w.marketStore, chat: w.chatStore, store: w.store, db: w.db,
-        now: () => NOW, secret: 'x'.repeat(40),
+        now: () => NOW,
         firebase: new FirebaseVerifier(PROJECT, () => NOW, async () => ({ keys: { k1: pem(k.publicKey) }, maxAgeMs: 3600_000 })),
       })],
     }).compile();
@@ -99,11 +99,15 @@ describe('the API with Firebase tokens', () => {
       const http = request(app.getHttpServer());
       const me = await http.get('/v1/me').set('Authorization', `Bearer ${token(k.privateKey, { sub: 'owner' })}`).expect(200);
       expect(me.body).toMatchObject({ id: 'owner', role: 'landlord' });
-      await http.get('/v1/me').set('Authorization', `Bearer ${signToken({ sub: 'student' }, 'x'.repeat(40), 3600, NOW)}`).expect(200);
+      await http.get('/v1/me').set('Authorization', `Bearer ${signToken({ sub: 'student' }, 'x'.repeat(40), 3600, NOW)}`).expect(401);
       await http.get('/v1/me').set('Authorization', `Bearer ${token(pair().privateKey, { sub: 'owner' })}`).expect(401);
       await http.get('/v1/me').expect(401);
-      // A Firebase user not yet copied over is not an account here.
-      await http.get('/v1/me').set('Authorization', `Bearer ${token(k.privateKey, { sub: 'newcomer' })}`).expect(401);
+      const newcomerToken = token(k.privateKey, { sub: 'newcomer', email: 'new@example.test' });
+      await http.get('/v1/me').set('Authorization', `Bearer ${newcomerToken}`).expect(401);
+      await http.put('/v1/me').set('Authorization', `Bearer ${newcomerToken}`)
+        .send({ name: 'New Person', role: 'student' }).expect(200, { id: 'newcomer', role: 'student', name: 'New Person' });
+      const created = await http.get('/v1/me').set('Authorization', `Bearer ${newcomerToken}`).expect(200);
+      expect(created.body).toMatchObject({ id: 'newcomer', role: 'student', admin: false });
     } finally {
       await app.close();
     }

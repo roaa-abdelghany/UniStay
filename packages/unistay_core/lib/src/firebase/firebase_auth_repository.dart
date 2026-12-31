@@ -17,18 +17,31 @@ class FirebaseAuthRepository implements AuthRepository {
     SessionCache? cache,
     bool linkOnSignUp = true,
     Future<Future<void> Function()> Function()? beforeDelete,
-  }) : this._(auth ?? FirebaseAuth.instance, db ?? FirebaseFirestore.instance, google, cache, linkOnSignUp, beforeDelete);
+    Future<UserProfile?> Function(String uid)? profileReader,
+    Future<void> Function(UserProfile profile)? profileWriter,
+  }) : this._(auth ?? FirebaseAuth.instance, db ?? FirebaseFirestore.instance, google, cache, linkOnSignUp,
+            beforeDelete, profileReader, profileWriter);
 
   FirebaseAuthRepository._(
-      this._auth, this._db, this._googleOverride, SessionCache? cache, this.linkOnSignUp, this.beforeDelete)
+      this._auth,
+      this._db,
+      this._googleOverride,
+      SessionCache? cache,
+      this.linkOnSignUp,
+      this.beforeDelete,
+      this.profileReader,
+      this.profileWriter)
       : _cache = cache ?? SessionCache.firestore(_db);
 
-  /// Whether sign up emails the verification link itself. Off in apps that go on to the code screen,
-  /// which sends the code, or the link when there are no codes.
+  /// Whether sign up emails Firebase's built-in verification link.
   final bool linkOnSignUp;
 
   /// Run before an account is deleted; what it returns is run once it is gone (the API's copy of the data).
   final Future<Future<void> Function()> Function()? beforeDelete;
+
+  /// Optional account backend. When provided, sign-up/sign-in do not read or write Firestore profiles.
+  final Future<UserProfile?> Function(String uid)? profileReader;
+  final Future<void> Function(UserProfile profile)? profileWriter;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
@@ -133,13 +146,20 @@ class FirebaseAuthRepository implements AuthRepository {
         );
         try {
           await user.updateDisplayName(cleanName);
-          await _createProfile(profile);
+          if (profileWriter == null) await _createProfile(profile);
         } catch (_) {
           // Do not leave an account without a profile, or the email can never sign up again.
           _cache.release(user.uid);
           try {
             await user.delete();
           } catch (_) {}
+          rethrow;
+        }
+        try {
+          await profileWriter?.call(profile);
+        } catch (_) {
+          _cache.release(user.uid);
+          await signOut();
           rethrow;
         }
         // Best-effort: the account works without the email, and the banner offers a resend.
@@ -165,6 +185,24 @@ class FirebaseAuthRepository implements AuthRepository {
         );
         final user = cred.user!;
         await _syncCache();
+        if (profileReader != null) {
+          final UserProfile? profile;
+          try {
+            profile = await profileReader!(user.uid);
+          } catch (_) {
+            _cache.release(user.uid);
+            await signOut();
+            rethrow;
+          }
+          if (profile == null) {
+            _cache.release(user.uid);
+            await signOut();
+            throw const AppFailure('This account has not been registered with UniStay yet.',
+                code: FailureCodes.somethingWrong);
+          }
+          if (role != null) await _ensureRole(profile, role);
+          return profile;
+        }
         final snap = await _db.users.doc(user.uid).get();
         if (!snap.exists) {
           // Account exists in Auth but has no profile yet (e.g. created in the console).
@@ -209,15 +247,26 @@ class FirebaseAuthRepository implements AuthRepository {
         }
         final user = cred.user!;
         await _syncCache();
-        final ref = _db.users.doc(user.uid);
-        final snap = await ref.get();
-        if (snap.exists) {
-          final profile = UserProfile.fromMap(user.uid, snap.data()!);
+        final UserProfile? storedProfile;
+        if (profileReader == null) {
+          final snap = await _db.users.doc(user.uid).get();
+          storedProfile = snap.exists ? UserProfile.fromMap(user.uid, snap.data()!) : null;
+        } else {
+          try {
+            storedProfile = await profileReader!(user.uid);
+          } catch (_) {
+            _cache.release(user.uid);
+            await signOut();
+            rethrow;
+          }
+        }
+        if (storedProfile != null) {
+          final profile = storedProfile;
           if (enforceRole) await _ensureRole(profile, role);
           return profile;
         }
         // As in signIn: a stored role wins, since the rules refuse a profile whose role differs.
-        var newRole = await _storedRole(user.uid) ?? (enforceRole ? role : null);
+        var newRole = profileReader == null ? await _storedRole(user.uid) ?? (enforceRole ? role : null) : (enforceRole ? role : null);
         // An account of the other role is refused before it is asked anything.
         if (enforceRole && newRole != role) await _refuseRole(user.uid, newRole!);
         if (confirmNewAccount != null) {
@@ -239,7 +288,11 @@ class FirebaseAuthRepository implements AuthRepository {
           budget: budget?.call() ?? UserProfile.noBudget,
           language: language,
         );
-        await _createProfile(profile);
+        if (profileWriter == null) {
+          await _createProfile(profile);
+        } else {
+          await profileWriter!(profile);
+        }
         return profile;
       });
 

@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
 import '../api/api_account.dart';
+import '../api/api_admin_repository.dart';
 import '../api/api_billing_repository.dart';
 import '../api/api_booking_repository.dart';
 import '../api/api_chat_repository.dart';
@@ -23,7 +24,6 @@ import '../firebase/firestore_repositories.dart';
 import '../firebase/firestore_support_repository.dart';
 import '../firebase/functions_assistant_repository.dart';
 import '../firebase/functions_contact_repository.dart';
-import '../firebase/functions_email_code_repository.dart';
 import '../firebase/functions_home_repository.dart';
 import '../firebase/functions_route_repository.dart';
 import '../firebase/media_upload.dart';
@@ -31,6 +31,7 @@ import '../utils/format.dart';
 import 'local_store.dart';
 import 'push_service.dart';
 import 'resend_cooldown.dart';
+import 'session_cache.dart';
 
 /// Holds every repository. Provided once at the app root with
 /// `RepositoryProvider.value(value: services)` and read with
@@ -66,8 +67,9 @@ class UniStayServices {
 
   /// Production wiring backed by Firebase. Call after `Firebase.initializeApp`.
   ///
-  /// [api] says which areas the UniStay API serves instead (default: the build's `--dart-define`s, which
-  /// are off unless set). Sign-in always stays with Firebase: the API accepts its token.
+  /// [api] says which areas the UniStay API serves instead (default: the build's `--dart-define`s, which are off unless
+  /// set). Authentication and admin-access checks always use the API configuration; without its URL those actions
+  /// fail explicitly rather than using Firestore.
   factory UniStayServices.firebase({ApiConfig? api}) {
     final apiConfig = api ?? ApiConfig.fromEnvironment();
     final apiClient = apiConfig.baseUrl.isEmpty
@@ -80,8 +82,7 @@ class UniStayServices {
     final firestoreReports = FirestoreReportRepository();
     final devices = FirestoreDeviceRepository();
     final firebaseBilling = FirebaseBillingRepository();
-    // With any area on, the API must know who is signed in.
-    final account = apiClient == null || apiConfig.areas.isEmpty
+    final account = apiClient == null
         ? null
         : ApiAccount(apiClient, () async {
             final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -91,9 +92,38 @@ class UniStayServices {
             return (uid: uid, name: p.name, role: p.role.value, phone: p.phone, avatarUrl: p.avatarUrl);
           });
     return UniStayServices(
-      // The code screen sends the email after sign up, the link included when there are no codes.
-      auth: FirebaseAuthRepository(linkOnSignUp: false, beforeDelete: account?.prepareErase),
-      emailCodes: FunctionsEmailCodeRepository(),
+      auth: FirebaseAuthRepository(
+        linkOnSignUp: true,
+        beforeDelete: account?.prepareErase,
+        profileReader: (uid) async {
+          if (apiClient == null) {
+            throw const AppFailure('UNISTAY_API_URL is required for account sign-in.',
+                code: FailureCodes.networkFailed);
+          }
+          try {
+            final result = await apiClient.get('/v1/me');
+            if (result is! Map) {
+              throw const AppFailure('The server returned an invalid account response.',
+                  code: FailureCodes.somethingWrong);
+            }
+            final data = Map<String, dynamic>.from(result);
+            if (data['id'] != uid) return null;
+            return UserProfile.fromMap(uid, data);
+          } on ApiException catch (e) {
+            if (e.status == 401) return null;
+            throw e.toFailure();
+          }
+        },
+        profileWriter: (profile) async {
+          final sync = account?.syncProfile;
+          if (sync == null) {
+            throw const AppFailure('UNISTAY_API_URL is required to create an account.',
+                code: FailureCodes.networkFailed);
+          }
+          await sync(profile);
+        },
+        cache: SessionCache(clear: () async {}, sendPending: () async {}, persistent: false),
+      ),
       users: apiClient != null && account != null
           ? ApiUserRepository(apiClient, firestoreUsers, favourites: apiConfig.uses(ApiConfig.favourites), account: account)
           : firestoreUsers,
@@ -115,7 +145,7 @@ class UniStayServices {
               bookings: apiConfig.uses(ApiConfig.bookings),
               listings: apiConfig.uses(ApiConfig.listings))
           : firestoreReports,
-      admin: FirestoreAdminRepository(),
+      admin: ApiAdminRepository(apiClient, fallback: FirestoreAdminRepository()),
       devices: devices,
       push: PushService(_firebaseMessagingOrNull(), devices),
       assistant: FunctionsAssistantRepository(),

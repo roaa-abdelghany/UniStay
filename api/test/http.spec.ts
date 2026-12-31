@@ -1,21 +1,48 @@
 // The HTTP surface: sign-in by token, the status codes, and the Paymob callback, through a real Nest app.
+import * as crypto from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { buildModule } from '../src/app.module';
+import { FirebaseVerifier } from '../src/auth/firebase';
 import { signToken, verifyToken } from '../src/auth/jwt';
 import { CATALOG, NOW, callback, flat, makeWorld } from './harness';
 
 const SECRET = 'x'.repeat(40);
+const PROJECT = 'demo-unistay';
+const firebaseKeys = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const pem = firebaseKeys.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 type World = Awaited<ReturnType<typeof makeWorld>>;
 let w: World;
 let app: INestApplication;
-const token = (sub: string) => `Bearer ${signToken({ sub }, SECRET, 3600, NOW)}`;
+const token = (sub: string, email = `${sub}@example.test`) => {
+  const iat = Math.floor(w.clock.now / 1000);
+  const h = b64({ alg: 'RS256', kid: 'k1', typ: 'JWT' });
+  const p = b64({
+    aud: PROJECT, iss: `https://securetoken.google.com/${PROJECT}`, sub, email, email_verified: true,
+    iat, exp: iat + 3600, auth_time: iat,
+  });
+  const signature = crypto.sign('RSA-SHA256', Buffer.from(`${h}.${p}`), firebaseKeys.privateKey).toString('base64url');
+  return `Bearer ${h}.${p}.${signature}`;
+};
+
+const provision = async (http: any, email: string, role: string, name = 'Some Person') => {
+  const uid = `test-${email.split('@')[0]}`;
+  const authorization = token(uid, email);
+  await http.put('/v1/me').set('Authorization', authorization).send({ name, role }).expect(200);
+  return { uid, authorization };
+};
 
 beforeEach(async () => {
   w = await makeWorld();
   const mod = await Test.createTestingModule({
-    imports: [buildModule({ identity: w.identity, listings: w.listingStore, market: w.marketStore, chat: w.chatStore, db: w.db, notifier: { tell: async (n) => void w.notices.push(n) }, store: w.store, now: () => w.clock.now, providers: w.providers, secret: SECRET })],
+    imports: [buildModule({
+      identity: w.identity, listings: w.listingStore, market: w.marketStore, chat: w.chatStore, db: w.db,
+      notifier: { tell: async (n) => void w.notices.push(n) }, store: w.store, now: () => w.clock.now,
+      providers: w.providers,
+      firebase: new FirebaseVerifier(PROJECT, () => w.clock.now, async () => ({ keys: { k1: pem }, maxAgeMs: 3600_000 })),
+    })],
   }).compile();
   app = mod.createNestApplication();
   await app.init();
@@ -42,7 +69,7 @@ describe('the API', () => {
     await request(app.getHttpServer()).get('/health').expect(200, { status: 'ok' });
   });
 
-  it('refuses calls with no token or a bad one, with the same error codes as the functions', async () => {
+  it('refuses calls with no Firebase token or a bad one, with the same error codes as the functions', async () => {
     const r = await request(app.getHttpServer()).post('/v1/billing/orders').send({ itemId: 'pro' }).expect(401);
     expect(r.body.error.code).toBe('unauthenticated');
     await request(app.getHttpServer()).post('/v1/billing/orders').set('Authorization', 'Bearer nope').send({ itemId: 'pro' }).expect(401);
@@ -102,31 +129,32 @@ describe('the API', () => {
 
 void flat;
 
-describe('sign-in and listings over HTTP', () => {
-  const body = { email: 'sara@example.test', password: 'a-long-enough-pass', name: 'Sara Ali' };
+describe('Firebase accounts and listings over HTTP', () => {
   const mk = (over: object = {}) => ({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any', ...over });
 
-  it('registers, signs in, refreshes once, and the token opens "me"', async () => {
+  it('creates a PostgreSQL profile from a Firebase identity and exposes its admin status', async () => {
     const http = request(app.getHttpServer());
-    const reg = await http.post('/v1/auth/register').send({ ...body, role: 'landlord' }).expect(201);
-    expect(reg.body.accessToken).toBeTruthy();
-    const me = await http.get('/v1/me').set('Authorization', `Bearer ${reg.body.accessToken}`).expect(200);
-    expect(me.body).toMatchObject({ role: 'landlord', email: body.email, admin: false });
-    await http.post('/v1/auth/register').send({ ...body, role: 'student' }).expect(409);
-    await http.post('/v1/auth/login').send({ email: body.email, password: 'nope-nope-nope' }).expect(401);
-    const login = await http.post('/v1/auth/login').send({ email: body.email, password: body.password }).expect(201);
-    const next = await http.post('/v1/auth/refresh').send({ refreshToken: login.body.refreshToken }).expect(201);
-    expect(next.body.refreshToken).not.toBe(login.body.refreshToken);
-    await http.post('/v1/auth/refresh').send({ refreshToken: login.body.refreshToken }).expect(401);
-    await http.get('/v1/me').expect(401);
+    const user = await provision(http, 'sara@example.test', 'landlord', 'Sara Ali');
+    const me = await http.get('/v1/me').set('Authorization', user.authorization).expect(200);
+    expect(me.body).toMatchObject({ id: user.uid, role: 'landlord', email: 'sara@example.test', admin: false });
+    await http.put('/v1/me').set('Authorization', user.authorization).send({ name: 'Sara Updated', role: 'student' }).expect(200);
+    expect((await http.get('/v1/me').set('Authorization', user.authorization).expect(200)).body.role).toBe('landlord');
+    w.db.admins.add(user.uid);
+    expect((await http.get('/v1/me').set('Authorization', user.authorization).expect(200)).body.admin).toBe(true);
+
+    await http.post('/v1/auth/register').send({ email: 'nope@example.test', password: 'long-password', role: 'student' }).expect(404);
+    await http.post('/v1/auth/login').send({ email: 'sara@example.test', password: 'long-password' }).expect(404);
+    await http.post('/v1/auth/refresh').send({ refreshToken: 'unused-token' }).expect(404);
+    await http.post('/v1/auth/logout').send({ refreshToken: 'unused-token' }).expect(404);
+    await http.get('/v1/me').set('Authorization', `Bearer ${signToken({ sub: user.uid }, SECRET, 3600, w.clock.now)}`).expect(401);
   });
 
   it('a landlord lists a place, students search it without the phone, and a student cannot list', async () => {
     const http = request(app.getHttpServer());
-    const landlord = (await http.post('/v1/auth/register').send({ ...body, role: 'landlord' }).expect(201)).body;
-    const student = (await http.post('/v1/auth/register').send({ ...body, email: 'pupil@example.test', role: 'student' }).expect(201)).body;
-    const L = `Bearer ${landlord.accessToken}`;
-    const S = `Bearer ${student.accessToken}`;
+    const landlord = await provision(http, 'landlord@example.test', 'landlord');
+    const student = await provision(http, 'pupil@example.test', 'student');
+    const L = landlord.authorization;
+    const S = student.authorization;
     await http.post('/v1/listings').set('Authorization', S).send(mk()).expect(403);
     await http.post('/v1/listings').send(mk()).expect(401);
     await http.post('/v1/listings').set('Authorization', L).send(mk({ monthlyRent: -5 })).expect(400);
@@ -148,9 +176,8 @@ describe('sign-in and listings over HTTP', () => {
 describe('bookings, reviews and favourites over HTTP', () => {
   it('a student asks to visit, the landlord accepts, and favourites work', async () => {
     const http = request(app.getHttpServer());
-    const reg = async (email: string, role: string) => (await http.post('/v1/auth/register').send({ email, password: 'a-long-enough-pass', name: 'Some Person', role }).expect(201)).body.accessToken;
-    const L = `Bearer ${await reg('newlandlord@example.test', 'landlord')}`;
-    const S = `Bearer ${await reg('newstudent@example.test', 'student')}`;
+    const L = (await provision(http, 'newlandlord@example.test', 'landlord')).authorization;
+    const S = (await provision(http, 'newstudent@example.test', 'student')).authorization;
     const place = (await http.post('/v1/listings').set('Authorization', L).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' }).expect(201)).body.id;
     const ask = { propertyId: place, kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM' };
     await http.post('/v1/bookings').send(ask).expect(401);
@@ -172,9 +199,8 @@ describe('bookings, reviews and favourites over HTTP', () => {
 describe('chat, blocking and support over HTTP', () => {
   it('writes, reads, blocks and asks support', async () => {
     const http = request(app.getHttpServer());
-    const reg = async (email: string, role: string) => (await http.post('/v1/auth/register').send({ email, password: 'a-long-enough-pass', name: 'Some Person', role }).expect(201)).body.accessToken;
-    const L = `Bearer ${await reg('chatlandlord@example.test', 'landlord')}`;
-    const S = `Bearer ${await reg('chatstudent@example.test', 'student')}`;
+    const L = (await provision(http, 'chatlandlord@example.test', 'landlord')).authorization;
+    const S = (await provision(http, 'chatstudent@example.test', 'student')).authorization;
     const place = (await http.post('/v1/listings').set('Authorization', L).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' }).expect(201)).body.id;
     await http.post('/v1/messages').send({ propertyId: place, text: 'hi' }).expect(401);
     const sent = await http.post('/v1/messages').set('Authorization', S).send({ propertyId: place, text: 'Is it free?' }).expect(201);
@@ -182,7 +208,7 @@ describe('chat, blocking and support over HTTP', () => {
     expect(threads[0]).toMatchObject({ unread: 1, lastMessage: 'Is it free?' });
     const msgs = (await http.get(`/v1/threads/${sent.body.threadId}/messages`).set('Authorization', L).expect(200)).body;
     expect(msgs.length).toBe(1);
-    await http.get(`/v1/threads/${sent.body.threadId}/messages`).set('Authorization', `Bearer ${await reg('nosy@example.test', 'student')}`).expect(404);
+    await http.get(`/v1/threads/${sent.body.threadId}/messages`).set('Authorization', (await provision(http, 'nosy@example.test', 'student')).authorization).expect(404);
     const studentId = threads[0].withId;
     await http.put(`/v1/blocks/${studentId}`).set('Authorization', L).expect(200);
     await http.post('/v1/messages').set('Authorization', S).send({ propertyId: place, text: 'again' }).expect(403);
@@ -197,12 +223,11 @@ describe('chat, blocking and support over HTTP', () => {
 describe('admin over HTTP', () => {
   it('reports, people and numbers are for administrators only', async () => {
     const http = request(app.getHttpServer());
-    const reg = async (email: string, role: string) => (await http.post('/v1/auth/register').send({ email, password: 'a-long-enough-pass', name: 'Some Person', role }).expect(201)).body;
-    const owner = await reg('adminlandlord@example.test', 'landlord');
-    const boss = await reg('boss@example.test', 'student');
-    const kid = await reg('kid@example.test', 'student');
-    w.db.admins.add(boss.user.id);
-    const [O, B, K] = [owner, boss, kid].map((x) => `Bearer ${x.accessToken}`);
+    const owner = await provision(http, 'adminlandlord@example.test', 'landlord');
+    const boss = await provision(http, 'boss@example.test', 'student');
+    const kid = await provision(http, 'kid@example.test', 'student');
+    w.db.admins.add(boss.uid);
+    const [O, B, K] = [owner.authorization, boss.authorization, kid.authorization];
     const place = (await http.post('/v1/listings').set('Authorization', O).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' }).expect(201)).body.id;
     await http.post(`/v1/listings/${place}/report`).set('Authorization', K).send({ reason: 'Fake' }).expect(201);
     await http.post(`/v1/listings/${place}/report`).set('Authorization', K).send({ reason: 'Fake' }).expect(409);
@@ -213,7 +238,7 @@ describe('admin over HTTP', () => {
     expect(stats.listings.total).toBeGreaterThanOrEqual(1);
     expect((await http.get('/v1/admin/reports?status=open').set('Authorization', B).expect(200)).body.length).toBe(1);
     expect((await http.get('/v1/admin/users?q=kid').set('Authorization', B).expect(200)).body[0].email).toBe('kid@example.test');
-    await http.post(`/v1/admin/users/${kid.user.id}/suspended`).set('Authorization', B).send({ suspended: true }).expect(201);
+    await http.post(`/v1/admin/users/${kid.uid}/suspended`).set('Authorization', B).send({ suspended: true }).expect(201);
     await http.post('/v1/messages').set('Authorization', K).send({ propertyId: place, text: 'hi' }).expect(403);
   });
 });

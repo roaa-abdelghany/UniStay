@@ -1,3 +1,5 @@
+import 'package:unistay_domain/unistay_domain.dart';
+
 import 'api_client.dart';
 
 /// Who the app says is signed in.
@@ -22,6 +24,21 @@ class ApiAccount {
   void changed() => _sent = null;
 
   Future<void> ensure() => _running ??= _send().whenComplete(() => _running = null);
+
+  /// Creates or updates the API account as part of Firebase sign-up without reading a Firestore profile.
+  Future<void> syncProfile(UserProfile profile) async {
+    try {
+      await _api.put('/v1/me', {
+        'name': profile.name,
+        'role': profile.role.value,
+        'phone': profile.phone,
+        if (profile.avatarUrl != null) 'avatarUrl': profile.avatarUrl,
+      });
+      _sent = '${profile.id}|${profile.name}|${profile.phone}|${profile.avatarUrl}';
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
 
   Future<void> _send() async {
     try {

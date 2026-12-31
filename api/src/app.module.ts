@@ -1,5 +1,5 @@
 import { Controller, Get, Module } from '@nestjs/common';
-import { AuthGuard, JWT_SECRET } from './auth/auth';
+import { AuthGuard } from './auth/auth';
 import { FIREBASE_VERIFIER, FirebaseVerifier } from './auth/firebase';
 import { MemoryDb } from './common/memory.db';
 import { AuthController } from './identity/auth.controller';
@@ -57,7 +57,7 @@ const logNotifier: Notifier = { tell: async (n) => void console.log('notice', n.
 /** The module, with its parts overridable: tests pass their own store, clock and providers. */
 export function buildModule(parts: {
   store?: BillingStore; market?: MarketStore; chat?: ChatStore; identity?: IdentityStore; listings?: ListingStore; limiter?: Limiter; db?: MemoryDb; eraser?: Eraser;
-  firebase?: FirebaseVerifier | null; notifier?: Notifier; now?: () => number; providers?: any; secret?: string;
+  firebase?: FirebaseVerifier | null; notifier?: Notifier; now?: () => number; providers?: any;
 } = {}) {
   const db = parts.db ?? new MemoryDb();
   const billingStore = parts.store ?? new MemoryBillingStore(db);
@@ -84,7 +84,6 @@ export function buildModule(parts: {
       { provide: NOTIFIER, useValue: parts.notifier ?? logNotifier },
       { provide: CLOCK, useValue: parts.now ?? (() => Date.now()) },
       { provide: PROVIDERS, useValue: parts.providers ?? providersFromEnv(process.env) },
-      { provide: JWT_SECRET, useValue: parts.secret ?? process.env.JWT_SECRET ?? '' },
     ],
   })
   class AppModule {}
