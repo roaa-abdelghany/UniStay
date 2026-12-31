@@ -9,12 +9,12 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyAEqnUu95HrfYRDelfMJC98v51LajrMz1M',
-    appId: '1:638495022398:web:9a6ef3638415bebe82206f',
-    messagingSenderId: '638495022398',
-    projectId: 'unistay-3a88c',
-    authDomain: 'unistay-3a88c.firebaseapp.com',
-    storageBucket: 'unistay-3a88c.firebasestorage.app',
-    measurementId: 'G-8XW9XNM1ZE',
+    apiKey: 'AIzaSyCfLVkHqvB9G1TCiXTWjypWgO68ROZxU8Y',
+    appId: '1:361501606842:web:4a171d8ffe192636e25383',
+    messagingSenderId: '361501606842',
+    projectId: 'unistay-live',
+    authDomain: 'unistay-live.firebaseapp.com',
+    storageBucket: 'unistay-live.firebasestorage.app',
+    measurementId: 'G-5L4VQBPQDT',
   );
 }
