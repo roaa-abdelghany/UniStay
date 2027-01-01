@@ -22,6 +22,7 @@ export class MemoryMarketStore implements MarketStore {
         booking: async (id) => withId(b, id),
         insertBooking: async (doc) => { const id = `bk_${++db.seq}`; b.set(id, clone(doc)); return id; },
         patchBooking: async (id, patch) => { b.set(id, { ...b.get(id)!, ...clone(patch) }); },
+        deleteBooking: async (id) => { b.delete(id); },
         activeBookingsOf: async (sid) => [...b.keys()].map((id) => withId(b, id)!).filter((x) => x.studentId === sid && ['Pending', 'Accepted'].includes(x.status)),
         acceptedAt: async (pid, date, slot, except) => [...b.keys()].filter((id) => id !== except).map((id) => withId(b, id)!)
           .filter((x) => x.propertyId === pid && x.date === date && x.timeSlot === slot && x.status === 'Accepted'),

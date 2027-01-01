@@ -253,6 +253,45 @@ describe('admin over HTTP', () => {
     expect((await http.get(detailUrl).set('Authorization', B).expect(200)).body).toMatchObject({ suspended: false });
   });
 
+  it('closes every report kind and deletes reported bookings through admin routes', async () => {
+    const http = request(app.getHttpServer());
+    const owner = await provision(http, 'reports-owner@example.test', 'landlord');
+    const boss = await provision(http, 'reports-admin@example.test', 'student');
+    const student = await provision(http, 'reports-student@example.test', 'student');
+    w.db.admins.add(boss.uid);
+    const place = (await http.post('/v1/listings').set('Authorization', owner.authorization).send({
+      title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki',
+      university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any',
+    }).expect(201)).body.id;
+    const booking = (await http.post('/v1/bookings').set('Authorization', student.authorization).send({
+      propertyId: place, kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM',
+    }).expect(201)).body.id;
+
+    await http.delete(`/v1/admin/bookings/${booking}`).set('Authorization', student.authorization).expect(403);
+    await http.get(`/v1/bookings/${booking}`).set('Authorization', boss.authorization).expect(200);
+    await http.delete(`/v1/admin/bookings/${booking}`).set('Authorization', boss.authorization).expect(200);
+    await http.get(`/v1/bookings/${booking}`).set('Authorization', boss.authorization).expect(404);
+
+    const reportKinds = [
+      { kind: 'message', route: 'message-reports', status: 'resolved' },
+      { kind: 'review', route: 'review-reports', status: 'resolved' },
+      { kind: 'booking', route: 'booking-reports', status: 'dismissed' },
+    ];
+    for (const [index, report] of reportKinds.entries()) {
+      const id = `${report.kind}-${index}__${student.uid}`;
+      w.db.messageReports.set(id, {
+        kind: report.kind, status: 'open', createdAt: index,
+        reporterId: student.uid, reason: 'Test report',
+      });
+      const path = `/v1/admin/${report.route}/${id}`;
+      const listed = await http.get(`/v1/admin/${report.route}`).set('Authorization', boss.authorization).expect(200);
+      expect(listed.body).toEqual([expect.objectContaining({ id, status: 'open' })]);
+      await http.patch(path).set('Authorization', student.authorization).send({ status: report.status }).expect(403);
+      await http.patch(path).set('Authorization', boss.authorization).send({ status: report.status }).expect(200);
+      expect(w.db.messageReports.get(id)?.status).toBe(report.status);
+    }
+  });
+
   it('moderates listings and rejects inspection marks for stale listing details', async () => {
     const http = request(app.getHttpServer());
     const owner = await provision(http, 'inspect-owner@example.test', 'landlord');

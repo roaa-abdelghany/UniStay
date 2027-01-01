@@ -21,7 +21,7 @@ class Report {
   final String reporterId;
   final String reason;
 
-  /// `open` or `resolved`.
+  /// `open`, `resolved` or `dismissed`.
   final String status;
   final int createdAt;
 

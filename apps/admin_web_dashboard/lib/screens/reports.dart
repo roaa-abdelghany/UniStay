@@ -49,9 +49,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _lookUpName(String userId) => _once('user $userId', () async {
-        final profile = await widget.services.users.watchProfile(userId).first;
+        final user = await widget.services.admin.user(userId);
         // No profile: the account was deleted, shown as an empty name.
-        _names[userId] = profile?.name ?? '';
+        _names[userId] = user?.profile.name ?? '';
       });
 
   Future<void> _lookUp(ReviewReport report) async {

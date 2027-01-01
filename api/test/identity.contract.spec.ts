@@ -113,6 +113,14 @@ describe.each(kits)('accounts and listings storage: %s', (_n, make) => {
     expect(await k.market.booking('missing')).toBeNull();
   });
 
+  it('deletes a booking inside its unit of work', async () => {
+    const id = await k.market.tx('booking', (tx) => tx.insertBooking({
+      studentId: 's1', landlordId: 'l1', propertyId: 'p1', status: 'Pending', createdAt: 1,
+    }));
+    await k.market.tx(`booking:${id}`, (tx) => tx.deleteBooking(id));
+    expect(await k.market.booking(id)).toBeNull();
+  });
+
   it('stays, reviews and favourites', async () => {
     const l = await k.listings.create({ landlordId: 'l1', title: 'A', monthlyRent: 1, createdAt: 1, rating: 0, reviewCount: 0 });
     await k.market.tx('t', async (t) => {

@@ -53,6 +53,17 @@ export class AdminService {
     return { id, status };
   }
 
+  async deleteBooking(uid: string | undefined, id: string) {
+    await this.admin(uid);
+    const deleted = await this.market.tx(`booking:${id}`, async (tx) => {
+      if (!(await tx.booking(id))) return false;
+      await tx.deleteBooking(id);
+      return true;
+    });
+    if (!deleted) throw new HttpsError('not-found', 'No such request.');
+    return { id, status: 'deleted' };
+  }
+
   async users(uid: string | undefined, q = '', limit = 50) {
     await this.admin(uid);
     const n = Math.min(Math.max(Math.trunc(limit) || 50, 1), 200);

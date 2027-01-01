@@ -228,4 +228,43 @@ void main() {
     });
     api.close();
   });
+
+  test('deleting a reported booking uses the admin API route', () async {
+    late http.Request seen;
+    final client = MockClient((request) async {
+      seen = request;
+      return http.Response('{}', 200);
+    });
+    final api = ApiClient(
+      baseUrl: 'https://api.example.test',
+      token: () async => 'firebase-id-token',
+      client: client,
+    );
+    final booking = Booking(
+      id: 'booking-1',
+      propertyId: 'listing-1',
+      propertyTitle: 'Sunny room',
+      propertyPhoto: '',
+      propertyRent: 3000,
+      studentId: 'student-1',
+      studentName: 'Sara Ali',
+      studentPhone: '',
+      landlordId: 'landlord-1',
+      kind: BookingKind.visit,
+      date: '2027-01-02',
+      timeSlot: '10:00 AM',
+      roomOption: '',
+      notes: '',
+      status: BookingStatus.pending,
+      createdAt: 1,
+    );
+
+    await ApiAdminRepository(api)
+        .deleteBooking(booking, adminId: 'admin-1');
+
+    expect(seen.method, 'DELETE');
+    expect(seen.url.path, '/v1/admin/bookings/booking-1');
+    expect(seen.headers['authorization'], 'Bearer firebase-id-token');
+    api.close();
+  });
 }

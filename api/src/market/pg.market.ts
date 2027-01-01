@@ -32,6 +32,7 @@ class PgTx implements MarketTx {
     const { status, ...rest } = without(patch, 'studentId', 'landlordId', 'propertyId', 'id') as Doc;
     await this.q('update bookings set data = data || $2::jsonb, status = coalesce($3, status) where id = $1', [id, JSON.stringify(rest), status ?? null]);
   }
+  async deleteBooking(id: string) { await this.q('delete from bookings where id = $1', [id]); }
   async activeBookingsOf(studentId: string) {
     return (await this.q(`select * from bookings where student_id = $1 and status in ('Pending','Accepted')`, [studentId])).rows.map(bk);
   }

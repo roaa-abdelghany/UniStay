@@ -87,11 +87,35 @@ void main() {
       await r.watchOpenReviews().first;
       await r.watchClosedBookings().first;
       await r.watchOpen().first;
-      expect(seen.map((x) => x.url.path), ['/v1/admin/review-reports', '/v1/admin/booking-reports', '/v1/admin/reports']);
+      await r.watchOpenMessages().first;
+      await r.watchOpenBookings().first;
+      expect(seen.map((x) => x.url.path), [
+        '/v1/admin/review-reports',
+        '/v1/admin/booking-reports',
+        '/v1/admin/reports',
+        '/v1/admin/message-reports',
+        '/v1/admin/booking-reports',
+      ]);
       seen.clear();
-      await r.dismissBooking('b1__u1');
+      await r.dismissMessage('message-1__u1');
+      await r.resolveReview('review-1__u1');
+      await r.dismissBooking('booking-1__u1');
+      await r.resolveBooking('booking-2__u1');
       await r.resolve('p1__u1');
-      expect(seen.map(line), ['PATCH /v1/admin/message-reports/b1__u1', 'POST /v1/admin/reports/p1__u1']);
+      expect(seen.map(line), [
+        'PATCH /v1/admin/message-reports/message-1__u1',
+        'PATCH /v1/admin/review-reports/review-1__u1',
+        'PATCH /v1/admin/booking-reports/booking-1__u1',
+        'PATCH /v1/admin/booking-reports/booking-2__u1',
+        'POST /v1/admin/reports/p1__u1',
+      ]);
+      expect(seen.map((r) => jsonDecode(r.body)['status']), [
+        'dismissed',
+        'resolved',
+        'dismissed',
+        'resolved',
+        'resolved',
+      ]);
     });
   });
 }

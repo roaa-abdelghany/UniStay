@@ -226,8 +226,14 @@ class ApiAdminRepository implements AdminRepository {
 
   @override
   Future<void> deleteBooking(Booking booking,
-          {required String adminId}) async =>
-      throw _unavailable('Booking moderation');
+      {required String adminId}) async {
+    try {
+      await _requiredApi.delete(
+          '/v1/admin/bookings/${Uri.encodeComponent(booking.id)}');
+    } on ApiException catch (e) {
+      if (!e.notFound) throw e.toFailure();
+    }
+  }
 
   @override
   Stream<List<AdminLogEntry>> watchLog({int limit = 100}) =>

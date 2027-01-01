@@ -2469,6 +2469,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adminNavOverview => 'نظرة عامة';
 
   @override
+  String get adminComingSoon => 'قريباً';
+
+  @override
   String get adminNavReports => 'البلاغات';
 
   @override

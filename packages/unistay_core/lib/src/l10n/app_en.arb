@@ -792,6 +792,7 @@
   "adminSendVerification": "Send verification email",
   "adminSignOutFailed": "Could not sign out. Please try again.",
   "adminNavOverview": "Overview",
+  "adminComingSoon": "Coming soon",
   "adminNavReports": "Reports",
   "adminNavListings": "Listings",
   "adminNavReviews": "Reviews",

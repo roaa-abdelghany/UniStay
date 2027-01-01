@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, Uid } from '../auth/auth';
 import { AdminService } from './admin.service';
 
@@ -13,5 +13,6 @@ export class AdminController {
   @Get('admin/users') users(@Uid() uid: string | undefined, @Query('q') q?: string, @Query('limit') limit?: string) { return this.admin.users(uid, q, limit ? Number(limit) : undefined); }
   @Get('admin/users/:id') user(@Uid() uid: string | undefined, @Param('id') id: string) { return this.admin.user(uid, id); }
   @Post('admin/users/:id/suspended') suspend(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.admin.setSuspended(uid, id, body?.suspended, body?.reason); }
+  @Delete('admin/bookings/:id') deleteBooking(@Uid() uid: string | undefined, @Param('id') id: string) { return this.admin.deleteBooking(uid, id); }
   @Get('admin/stats') stats(@Uid() uid?: string) { return this.admin.stats(uid); }
 }

@@ -483,10 +483,11 @@ class _AdminShellState extends State<AdminShell> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final section in AdminSection.available)
+              for (final section in AdminSection.values)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2),
                   child: ListTile(
+                    enabled: AdminSection.available.contains(section),
                     selected: section == _section,
                     selectedTileColor: p.primarySoft,
                     selectedColor: p.primaryText,
@@ -494,10 +495,15 @@ class _AdminShellState extends State<AdminShell> {
                         borderRadius: BorderRadius.circular(12)),
                     leading: Icon(section.icon, size: 20),
                     title: Text(_title(l, section)),
-                    onTap: () {
-                      if (inDrawer) Navigator.of(context).pop();
-                      _open(section);
-                    },
+                    subtitle: AdminSection.available.contains(section)
+                        ? null
+                        : Text(l.adminComingSoon),
+                    onTap: AdminSection.available.contains(section)
+                        ? () {
+                            if (inDrawer) Navigator.of(context).pop();
+                            _open(section);
+                          }
+                        : null,
                   ),
                 ),
             ],

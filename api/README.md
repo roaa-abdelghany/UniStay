@@ -53,7 +53,13 @@ signature against the original. Change a rule in the functions first, then port 
 Admin routes require administrator membership: `GET /v1/admin/users?q=...&limit=...` searches profiles,
 `GET /v1/admin/users/:id` reads one profile, and `POST /v1/admin/users/:id/suspended` suspends with
 `{ "suspended": true, "reason": "..." }` or restores with `{ "suspended": false }`. Suspension reasons and
-the deciding administrator are persisted. Reports and stats are under `/v1/admin/`; listing moderation uses
+the deciding administrator are persisted. `GET /v1/admin/reports?status=open|resolved|dismissed` and
+`POST /v1/admin/reports/:id` manage listing reports. Message, review, and booking reports use
+`GET /v1/admin/{message|review|booking}-reports?closed=false&limit=50` and
+`PATCH /v1/admin/{message|review|booking}-reports/:id` with a `resolved` or `dismissed` status.
+`DELETE /v1/admin/bookings/:id` removes a reported booking. These routes and their records use the API stores
+(PostgreSQL in production), not Firestore or Storage. `GET /v1/admin/stats` returns the dashboard totals.
+Listing moderation uses
 `GET /v1/admin/listings`, `POST /v1/admin/listings/:id/featured`, `POST /v1/admin/listings/:id/hidden`, and
 `POST /v1/admin/listings/:id/inspection`. Inspection writes include the listing details reviewed by the admin so
 the API can refuse a stale mark. People can report a listing with `POST /v1/listings/:id/report`.

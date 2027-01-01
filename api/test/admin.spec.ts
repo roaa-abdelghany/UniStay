@@ -37,6 +37,16 @@ describe('reports', () => {
     expect((await w.admin.reports('admin', 'open')).length).toBe(0);
     expect((await w.admin.reports('admin', 'resolved'))[0]).toMatchObject({ resolvedBy: 'admin' });
   });
+
+  it('only administrators can delete a reported booking', async () => {
+    const id = (await w.market.request('student', {
+      propertyId: pid, kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM',
+    })).id;
+    expect(await code(w.admin.deleteBooking('student', id))).toBe('permission-denied');
+    expect(await code(w.admin.deleteBooking('admin', 'missing'))).toBe('not-found');
+    expect(await w.admin.deleteBooking('admin', id)).toEqual({ id, status: 'deleted' });
+    expect(await w.market.findBooking(id)).toBeNull();
+  });
 });
 
 describe('people', () => {

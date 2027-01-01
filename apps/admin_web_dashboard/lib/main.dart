@@ -16,7 +16,15 @@ Future<void> main() async {
     throw StateError('An emulator build needs the $emulatorProjectId project.');
   }
   await bootstrapPlatform();
-  final adminApi = ApiConfig(baseUrl: configuredApi.baseUrl, areas: {ApiConfig.listings});
+  final adminApi = ApiConfig(
+    baseUrl: configuredApi.baseUrl,
+    areas: {
+      ApiConfig.listings,
+      ApiConfig.chat,
+      ApiConfig.reviews,
+      ApiConfig.bookings,
+    },
+  );
   runApp(AdminApp(
     services: UniStayServices.firebase(api: adminApi, syncApiAccount: false),
     splash: true,

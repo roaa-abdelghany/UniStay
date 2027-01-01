@@ -34,9 +34,9 @@ class ApiReportRepository implements ReportRepository {
   Stream<List<T>> _of<T>(String kind, bool closed, int limit, T Function(String, Map<String, dynamic>) parse) =>
       _read('/v1/admin/$kind-reports', {'closed': '$closed', 'limit': '$limit'}, parse, limit);
 
-  Future<void> _close(String reportId, String status) async {
+  Future<void> _close(String kind, String reportId, String status) async {
     try {
-      await _api.patch('/v1/admin/message-reports/${Uri.encodeComponent(reportId)}', {'status': status});
+      await _api.patch('/v1/admin/$kind-reports/${Uri.encodeComponent(reportId)}', {'status': status});
     } on ApiException catch (e) {
       // A report the server has removed with its subject needs nothing.
       if (!e.notFound) throw e.toFailure();
@@ -98,10 +98,10 @@ class ApiReportRepository implements ReportRepository {
       !messages ? fallback.watchClosedMessages(limit: limit) : _of('message', true, limit, MessageReport.fromMap);
 
   @override
-  Future<void> resolveMessage(String reportId) => !messages ? fallback.resolveMessage(reportId) : _close(reportId, 'resolved');
+  Future<void> resolveMessage(String reportId) => !messages ? fallback.resolveMessage(reportId) : _close('message', reportId, 'resolved');
 
   @override
-  Future<void> dismissMessage(String reportId) => !messages ? fallback.dismissMessage(reportId) : _close(reportId, 'dismissed');
+  Future<void> dismissMessage(String reportId) => !messages ? fallback.dismissMessage(reportId) : _close('message', reportId, 'dismissed');
 
   // ---- reviews ----
 
@@ -120,7 +120,7 @@ class ApiReportRepository implements ReportRepository {
       !reviews ? fallback.watchResolvedReviews(limit: limit) : _of('review', true, limit, ReviewReport.fromMap);
 
   @override
-  Future<void> resolveReview(String reportId) => !reviews ? fallback.resolveReview(reportId) : _close(reportId, 'resolved');
+  Future<void> resolveReview(String reportId) => !reviews ? fallback.resolveReview(reportId) : _close('review', reportId, 'resolved');
 
   // ---- requests ----
 
@@ -139,8 +139,8 @@ class ApiReportRepository implements ReportRepository {
       !bookings ? fallback.watchClosedBookings(limit: limit) : _of('booking', true, limit, BookingReport.fromMap);
 
   @override
-  Future<void> resolveBooking(String reportId) => !bookings ? fallback.resolveBooking(reportId) : _close(reportId, 'resolved');
+  Future<void> resolveBooking(String reportId) => !bookings ? fallback.resolveBooking(reportId) : _close('booking', reportId, 'resolved');
 
   @override
-  Future<void> dismissBooking(String reportId) => !bookings ? fallback.dismissBooking(reportId) : _close(reportId, 'dismissed');
+  Future<void> dismissBooking(String reportId) => !bookings ? fallback.dismissBooking(reportId) : _close('booking', reportId, 'dismissed');
 }

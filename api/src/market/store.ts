@@ -9,6 +9,7 @@ export interface MarketTx {
   booking(id: string): Promise<Doc | null>;
   insertBooking(doc: Doc): Promise<string>;
   patchBooking(id: string, patch: Doc): Promise<void>;
+  deleteBooking(id: string): Promise<void>;
   /** A student's requests that are Pending or Accepted. */
   activeBookingsOf(studentId: string): Promise<Doc[]>;
   /** Accepted requests holding one day and time slot of a listing (other than `exceptId`). */

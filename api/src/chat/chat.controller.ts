@@ -25,6 +25,10 @@ export class ChatController {
   }
   @Patch('admin/message-reports/:id')
   closeReport(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.chat.closeReport(uid, id, body?.status); }
+  @Patch('admin/review-reports/:id')
+  closeReviewReport(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.chat.closeReport(uid, id, body?.status); }
+  @Patch('admin/booking-reports/:id')
+  closeBookingReport(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.chat.closeReport(uid, id, body?.status); }
   @Get('threads') threads(@Uid() uid?: string) { return this.chat.threads(uid); }
   @Get('messages/unread')
   unread(@Uid() uid: string | undefined, @Query('limit') limit?: string) {

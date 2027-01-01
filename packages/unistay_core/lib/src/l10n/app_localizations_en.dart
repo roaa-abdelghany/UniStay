@@ -2433,6 +2433,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminNavOverview => 'Overview';
 
   @override
+  String get adminComingSoon => 'Coming soon';
+
+  @override
   String get adminNavReports => 'Reports';
 
   @override

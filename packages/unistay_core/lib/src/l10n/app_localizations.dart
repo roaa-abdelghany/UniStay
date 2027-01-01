@@ -4270,6 +4270,12 @@ abstract class AppLocalizations {
   /// **'Overview'**
   String get adminNavOverview;
 
+  /// No description provided for @adminComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get adminComingSoon;
+
   /// No description provided for @adminNavReports.
   ///
   /// In en, this message translates to:

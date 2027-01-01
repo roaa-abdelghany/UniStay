@@ -739,6 +739,14 @@ const _student = AdminUser(
       role: UserRole.student),
 );
 
+const _landlord = AdminUser(
+  profile: UserProfile(
+      id: 'landlord-1',
+      name: 'Hana Adel Abdelrahman',
+      email: 'hana.abdelrahman@example.test',
+      role: UserRole.landlord),
+);
+
 const _request = Booking(
   id: 'booking-1',
   propertyId: 'listing-1',
@@ -760,15 +768,8 @@ const _request = Booking(
 
 /// A dashboard with something on every page.
 UniStayServices _full() {
-  const landlord = AdminUser(
-    profile: UserProfile(
-        id: 'landlord-1',
-        name: 'Hana Adel Abdelrahman',
-        email: 'hana.abdelrahman@example.test',
-        role: UserRole.landlord),
-  );
   final admin = _FakeAdmin()
-    ..accounts = const [_student, landlord]
+    ..accounts = const [_student, _landlord]
     ..records = const [
       _withFiles,
       Verification(
@@ -917,18 +918,21 @@ void main() {
     expect(find.text('12'), findsOneWidget);
   });
 
-  testWidgets('the dashboard navigation exposes only API-backed sections',
+  testWidgets('the navigation marks unfinished sections as coming soon',
       (tester) async {
     await _openDashboard(tester, _full(), size: const Size(1200, 900));
 
-    expect(
-        find.widgetWithIcon(ListTile, AdminSection.users.icon), findsOneWidget);
-    expect(find.widgetWithIcon(ListTile, AdminSection.listings.icon),
-        findsOneWidget);
-    for (final section in AdminSection.values
-        .where((s) => !AdminSection.available.contains(s))) {
-      expect(find.widgetWithIcon(ListTile, section.icon), findsNothing,
-          reason: '${section.name} is unfinished');
+    for (final section in AdminSection.values) {
+      final item = find.widgetWithIcon(ListTile, section.icon);
+      expect(item, findsOneWidget, reason: '${section.name} remains visible');
+      final tile = tester.widget<ListTile>(item);
+      if (AdminSection.available.contains(section)) {
+        expect(tile.enabled, isTrue);
+      } else {
+        expect(tile.enabled, isFalse);
+        expect(find.descendant(of: item, matching: find.text('Coming soon')),
+            findsOneWidget);
+      }
     }
   });
 
@@ -1880,7 +1884,7 @@ void main() {
     expect(find.text('Hana Adel'), findsNothing);
   });
 
-  testWidgets('the narrow drawer exposes only API-backed sections',
+  testWidgets('the narrow drawer marks unfinished sections as coming soon',
       (tester) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
@@ -1891,14 +1895,17 @@ void main() {
 
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
-    expect(
-        find.widgetWithIcon(ListTile, AdminSection.users.icon), findsOneWidget);
-    expect(find.widgetWithIcon(ListTile, AdminSection.listings.icon),
-        findsOneWidget);
-    for (final section in AdminSection.values
-        .where((s) => !AdminSection.available.contains(s))) {
-      expect(find.widgetWithIcon(ListTile, section.icon), findsNothing,
-          reason: '${section.name} is unfinished');
+    for (final section in AdminSection.values) {
+      final item = find.widgetWithIcon(ListTile, section.icon);
+      expect(item, findsOneWidget, reason: '${section.name} remains visible');
+      final tile = tester.widget<ListTile>(item);
+      if (AdminSection.available.contains(section)) {
+        expect(tile.enabled, isTrue);
+      } else {
+        expect(tile.enabled, isFalse);
+        expect(find.descendant(of: item, matching: find.text('Coming soon')),
+            findsOneWidget);
+      }
     }
     await tester.tap(find.widgetWithText(ListTile, 'Listings'));
     await tester.pumpAndSettle();
@@ -2110,7 +2117,7 @@ void main() {
         WidgetTester tester,
         {Review? live = _review,
         ReviewReport? filed}) async {
-      final admin = _FakeAdmin();
+      final admin = _FakeAdmin()..accounts = const [_student, _landlord];
       final reports = _FakeReports(reviews: [filed ?? _reviewReport()]);
       final reviews = _FakeReviews(0, live);
       await _openSection(
@@ -2142,7 +2149,7 @@ void main() {
 
       expect(find.text('"Awful people."'), findsOneWidget);
       expect(find.text('Sunrise Residence'), findsOneWidget);
-      expect(find.text('Reported by Hana Adel'), findsOneWidget);
+      expect(find.text('Reported by Hana Adel Abdelrahman'), findsOneWidget);
       expect(find.textContaining('Reason: Abusive or offensive review'),
           findsOneWidget);
       expect(find.text('Delete review'), findsOneWidget);
@@ -2600,7 +2607,7 @@ void main() {
   group('request reports', () {
     Future<(_FakeAdmin, _FakeReports)> open(WidgetTester tester,
         {Booking? stored = _reportedBooking}) async {
-      final admin = _FakeAdmin();
+      final admin = _FakeAdmin()..accounts = const [_student, _landlord];
       final reports = _FakeReports(requests: [_requestReport]);
       await _openSection(
           tester,
@@ -2631,7 +2638,7 @@ void main() {
       expect(find.text('Did not show up'), findsOneWidget);
       expect(find.text('Sunrise Residence'), findsOneWidget);
       expect(find.text('"Rude notes."'), findsOneWidget);
-      expect(find.text('Reported by Hana Adel'), findsOneWidget);
+      expect(find.text('Reported by Hana Adel Abdelrahman'), findsOneWidget);
       expect(find.textContaining('Reported account:'), findsOneWidget);
     });
 
