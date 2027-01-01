@@ -1027,6 +1027,7 @@
   "adminListingType": "النوع",
   "adminListingAvailability": "التوفر",
   "adminListingDeposit": "التأمين",
+  "adminListingPhotosUnavailable": "مراجعة الصور غير متاحة عبر واجهة API حتى الآن.",
   "adminSearchReviews": "ابحث بالطالب أو العقار أو التعليق",
   "adminNoReviewsMatch": "لا يوجد تقييم مطابق.",
   "adminViewListing": "عرض العقار",

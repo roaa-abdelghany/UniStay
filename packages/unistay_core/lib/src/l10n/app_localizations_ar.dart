@@ -3375,6 +3375,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adminListingDeposit => 'التأمين';
 
   @override
+  String get adminListingPhotosUnavailable =>
+      'مراجعة الصور غير متاحة عبر واجهة API حتى الآن.';
+
+  @override
   String get adminSearchReviews => 'ابحث بالطالب أو العقار أو التعليق';
 
   @override

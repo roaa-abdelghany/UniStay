@@ -25,6 +25,37 @@ export class PgListingStore implements ListingStore {
     const r = await this.pool.query('update listings set data = data || $2::jsonb where id = $1', [id, JSON.stringify(rest)]);
     return r.rowCount === 1;
   }
+  async setInspection(
+    id: string,
+    expected: { title: string; address: string; university: string; lat: number | null; lng: number | null },
+    inspection: Doc | null,
+  ) {
+    const c = await this.pool.connect();
+    try {
+      await c.query('begin');
+      const current = await c.query('select data from listings where id = $1 for update', [id]);
+      if (!current.rows[0]) {
+        await c.query('rollback');
+        return 'missing' as const;
+      }
+      const data = current.rows[0].data as Doc;
+      if (['title', 'address', 'university'].some((key) => data[key] !== expected[key as keyof typeof expected]) ||
+        (data.lat ?? null) !== expected.lat || (data.lng ?? null) !== expected.lng) {
+        await c.query('rollback');
+        return 'changed' as const;
+      }
+      const updated = inspection
+        ? await c.query('update listings set data = data || $2::jsonb where id = $1', [id, JSON.stringify({ inspection })])
+        : await c.query("update listings set data = data - 'inspection' where id = $1", [id]);
+      await c.query('commit');
+      return updated.rowCount === 1 ? 'updated' as const : 'missing' as const;
+    } catch (e) {
+      await c.query('rollback').catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
 
   async put(id: string, doc: Doc) {
     const { landlordId, id: _id, ...rest } = doc;

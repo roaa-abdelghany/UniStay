@@ -70,11 +70,14 @@ class UniStayServices {
   /// [api] says which areas the UniStay API serves instead (default: the build's `--dart-define`s, which are off unless
   /// set). Authentication and admin-access checks always use the API configuration; without its URL those actions
   /// fail explicitly rather than using Firestore.
-  factory UniStayServices.firebase({ApiConfig? api}) {
+  factory UniStayServices.firebase(
+      {ApiConfig? api, bool syncApiAccount = true}) {
     final apiConfig = api ?? ApiConfig.fromEnvironment();
     final apiClient = apiConfig.baseUrl.isEmpty
         ? null
-        : ApiClient(baseUrl: apiConfig.baseUrl, token: () async => FirebaseAuth.instance.currentUser?.getIdToken());
+        : ApiClient(
+            baseUrl: apiConfig.baseUrl,
+            token: () async => FirebaseAuth.instance.currentUser?.getIdToken());
     final firestoreProperties = FirestorePropertyRepository();
     final firestoreReviews = FirestoreReviewRepository();
     final firestoreBookings = FirestoreBookingRepository();
@@ -82,14 +85,20 @@ class UniStayServices {
     final firestoreReports = FirestoreReportRepository();
     final devices = FirestoreDeviceRepository();
     final firebaseBilling = FirebaseBillingRepository();
-    final account = apiClient == null
+    final account = apiClient == null || !syncApiAccount
         ? null
         : ApiAccount(apiClient, () async {
             final uid = FirebaseAuth.instance.currentUser?.uid;
             if (uid == null) return null;
             final p = await firestoreUsers.watchProfile(uid).first;
             if (p == null) return null;
-            return (uid: uid, name: p.name, role: p.role.value, phone: p.phone, avatarUrl: p.avatarUrl);
+            return (
+              uid: uid,
+              name: p.name,
+              role: p.role.value,
+              phone: p.phone,
+              avatarUrl: p.avatarUrl
+            );
           });
     return UniStayServices(
       auth: FirebaseAuthRepository(
@@ -97,13 +106,15 @@ class UniStayServices {
         beforeDelete: account?.prepareErase,
         profileReader: (uid) async {
           if (apiClient == null) {
-            throw const AppFailure('UNISTAY_API_URL is required for account sign-in.',
+            throw const AppFailure(
+                'UNISTAY_API_URL is required for account sign-in.',
                 code: FailureCodes.networkFailed);
           }
           try {
             final result = await apiClient.get('/v1/me');
             if (result is! Map) {
-              throw const AppFailure('The server returned an invalid account response.',
+              throw const AppFailure(
+                  'The server returned an invalid account response.',
                   code: FailureCodes.somethingWrong);
             }
             final data = Map<String, dynamic>.from(result);
@@ -117,15 +128,19 @@ class UniStayServices {
         profileWriter: (profile) async {
           final sync = account?.syncProfile;
           if (sync == null) {
-            throw const AppFailure('UNISTAY_API_URL is required to create an account.',
+            throw const AppFailure(
+                'UNISTAY_API_URL is required to create an account.',
                 code: FailureCodes.networkFailed);
           }
           await sync(profile);
         },
-        cache: SessionCache(clear: () async {}, sendPending: () async {}, persistent: false),
+        cache: SessionCache(
+            clear: () async {}, sendPending: () async {}, persistent: false),
       ),
       users: apiClient != null && account != null
-          ? ApiUserRepository(apiClient, firestoreUsers, favourites: apiConfig.uses(ApiConfig.favourites), account: account)
+          ? ApiUserRepository(apiClient, firestoreUsers,
+              favourites: apiConfig.uses(ApiConfig.favourites),
+              account: account)
           : firestoreUsers,
       properties: apiClient != null && apiConfig.uses(ApiConfig.listings)
           ? ApiPropertyRepository(apiClient, firestoreProperties)
@@ -136,7 +151,9 @@ class UniStayServices {
       bookings: apiClient != null && apiConfig.uses(ApiConfig.bookings)
           ? ApiBookingRepository(apiClient, firestoreBookings)
           : firestoreBookings,
-      chat: apiClient != null && apiConfig.uses(ApiConfig.chat) ? ApiChatRepository(apiClient) : FirestoreChatRepository(),
+      chat: apiClient != null && apiConfig.uses(ApiConfig.chat)
+          ? ApiChatRepository(apiClient)
+          : FirestoreChatRepository(),
       notifications: FirestoreNotificationRepository(),
       reports: apiClient != null && account != null
           ? ApiReportRepository(apiClient, firestoreReports,
@@ -145,17 +162,21 @@ class UniStayServices {
               bookings: apiConfig.uses(ApiConfig.bookings),
               listings: apiConfig.uses(ApiConfig.listings))
           : firestoreReports,
-      admin: ApiAdminRepository(apiClient, fallback: FirestoreAdminRepository()),
+      admin: ApiAdminRepository(apiClient),
       devices: devices,
       push: PushService(_firebaseMessagingOrNull(), devices),
       assistant: FunctionsAssistantRepository(),
       routes: FunctionsRouteRepository(),
       landlordContact: FunctionsLandlordContactRepository(),
-      support: apiClient != null && apiConfig.uses(ApiConfig.support) ? ApiSupportRepository(apiClient) : FirestoreSupportRepository(),
+      support: apiClient != null && apiConfig.uses(ApiConfig.support)
+          ? ApiSupportRepository(apiClient)
+          : FirestoreSupportRepository(),
       home: FunctionsHomeRepository(),
       media: defaultMediaUploader(),
       billing: apiClient != null && apiConfig.uses(ApiConfig.billing)
-          ? ApiBillingRepository(apiClient, upload: firebaseBilling.uploadReceipt, urlOf: firebaseBilling.receiptUrl)
+          ? ApiBillingRepository(apiClient,
+              upload: firebaseBilling.uploadReceipt,
+              urlOf: firebaseBilling.receiptUrl)
           : firebaseBilling,
       verifications: FirestoreVerificationRepository(),
     );
@@ -227,7 +248,8 @@ class UniStayServices {
 
 /// One image chosen for a verification submission.
 class VerificationAttachment {
-  VerificationAttachment({required this.kind, required this.fileName, required this.bytes});
+  VerificationAttachment(
+      {required this.kind, required this.fileName, required this.bytes});
 
   final VerificationDocumentKind kind;
 
@@ -248,7 +270,8 @@ String _clip(String s, int max) {
 /// Multi-step use cases that touch several repositories (the prototype's
 /// interactive handlers). Inbox notifications are written by Cloud Functions, never here.
 class UniStayActions {
-  UniStayActions(this._s, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  UniStayActions(this._s, {DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now;
   final UniStayServices _s;
   final DateTime Function() _clock;
 
@@ -257,8 +280,9 @@ class UniStayActions {
   /// How long a write waits to read the current copy of what it must repeat.
   static const lookupTimeout = Duration(seconds: 5);
 
-  static const _hiddenListing =
-      AppFailure('This listing is not available right now.', code: FailureCodes.listingHidden);
+  static const _hiddenListing = AppFailure(
+      'This listing is not available right now.',
+      code: FailureCodes.listingHidden);
 
   /// What [read] gives, or null when it fails or takes too long.
   Future<T?> _orNull<T>(Future<T?> Function() read) async {
@@ -272,13 +296,15 @@ class UniStayActions {
   /// Throws unless the signed-in account has verified its email address.
   void requireVerified() {
     if (!_s.auth.isEmailVerified) {
-      throw const AppFailure('Please verify your email first.', code: FailureCodes.verifyEmailFirst);
+      throw const AppFailure('Please verify your email first.',
+          code: FailureCodes.verifyEmailFirst);
     }
   }
 
   /// A verified account on a listed university address (the rules' `isUniversityEmail()`).
   bool _isVerifiedStudent() =>
-      _s.auth.isEmailVerified && Catalog.isUniversityEmail(_s.auth.currentEmail ?? '');
+      _s.auth.isEmailVerified &&
+      Catalog.isUniversityEmail(_s.auth.currentEmail ?? '');
 
   /// Throws when verification is enforced and [uid] has no approved record, with a message that
   /// says so. When that cannot be found out, the write goes ahead and the rules decide.
@@ -312,13 +338,15 @@ class UniStayActions {
 
   static bool _isRefusal(Object e) =>
       (e is AppFailure && _refusals.contains(e.code)) ||
-      (e is FirebaseException && (e.code == 'permission-denied' || e.code == 'unauthorized'));
+      (e is FirebaseException &&
+          (e.code == 'permission-denied' || e.code == 'unauthorized'));
 
   /// Runs [write] of the account [uid]. When the server refuses it for a reason the account can
   /// know about itself (it is suspended, it has to wait after too many writes, or, with
   /// [needsApproval], it needs an approved verification), the failure says so. Otherwise the
   /// refusal stays as it was: in particular nothing tells that someone blocked the account.
-  Future<T> _explained<T>(String uid, Future<T> Function() write, {bool needsApproval = false}) async {
+  Future<T> _explained<T>(String uid, Future<T> Function() write,
+      {bool needsApproval = false}) async {
     try {
       return await write();
     } catch (e) {
@@ -363,23 +391,38 @@ class UniStayActions {
   }
 
   /// Stores one listing photo of the landlord [uid] and returns its link.
-  Future<String> uploadPhoto(String uid, {required List<int> bytes, required String fileName}) => _explained(
-      uid, () => _s.properties.uploadPhoto(landlordId: uid, bytes: bytes, fileName: fileName));
+  Future<String> uploadPhoto(String uid,
+          {required List<int> bytes, required String fileName}) =>
+      _explained(
+          uid,
+          () => _s.properties
+              .uploadPhoto(landlordId: uid, bytes: bytes, fileName: fileName));
 
   /// Stores the profile picture of [uid] and returns its link.
-  Future<String> uploadAvatar(String uid, {required List<int> bytes, required String fileName}) {
+  Future<String> uploadAvatar(String uid,
+      {required List<int> bytes, required String fileName}) {
     final media = _s.media;
-    if (media == null) throw const AppFailure('The upload failed. Please try again.', code: FailureCodes.uploadFailed);
-    return _explained(uid, () => media.upload(MediaKind.avatar, ownerId: uid, fileName: fileName, bytes: bytes));
+    if (media == null)
+      throw const AppFailure('The upload failed. Please try again.',
+          code: FailureCodes.uploadFailed);
+    return _explained(
+        uid,
+        () => media.upload(MediaKind.avatar,
+            ownerId: uid, fileName: fileName, bytes: bytes));
   }
 
   /// Stores a listing video of the landlord [uid] and returns its link. Give [path] on a device and [bytes] on the
   /// web.
-  Future<String> uploadVideo(String uid, {required String fileName, String? path, List<int>? bytes}) {
+  Future<String> uploadVideo(String uid,
+      {required String fileName, String? path, List<int>? bytes}) {
     final media = _s.media;
-    if (media == null) throw const AppFailure('The upload failed. Please try again.', code: FailureCodes.uploadFailed);
+    if (media == null)
+      throw const AppFailure('The upload failed. Please try again.',
+          code: FailureCodes.uploadFailed);
     return _explained(
-        uid, () => media.upload(MediaKind.video, ownerId: uid, fileName: fileName, path: path, bytes: bytes));
+        uid,
+        () => media.upload(MediaKind.video,
+            ownerId: uid, fileName: fileName, path: path, bytes: bytes));
   }
 
   /// Pauses a listing, so that students no longer see it, or brings it back.
@@ -387,12 +430,13 @@ class UniStayActions {
       _explained(uid, () => _s.properties.setPaused(propertyId, paused));
 
   /// Changes a listing's availability and, when given, its free beds.
-  Future<void> setAvailability(String uid, String propertyId, AvailabilityStatus status,
+  Future<void> setAvailability(
+          String uid, String propertyId, AvailabilityStatus status,
           {int? availableBeds, String? Function()? availableFrom}) =>
       _explained(
           uid,
-          () => _s.properties
-              .setAvailability(propertyId, status, availableBeds: availableBeds, availableFrom: availableFrom));
+          () => _s.properties.setAvailability(propertyId, status,
+              availableBeds: availableBeds, availableFrom: availableFrom));
 
   /// Whether signing out now would lose changes that never reached the server.
   Future<bool> hasUnsentChanges() async {
@@ -405,19 +449,22 @@ class UniStayActions {
 
   /// Uploads the [attachments] and sends them for an administrator to check. The rules accept a
   /// submission only from an account that may send one (see [VerificationStatus.canSubmit]).
-  Future<void> submitVerification(UserProfile me, List<VerificationAttachment> attachments) async {
+  Future<void> submitVerification(
+      UserProfile me, List<VerificationAttachment> attachments) async {
     requireVerified();
     final repository = _s.verifications;
     if (repository == null ||
         attachments.length > Verification.maxDocuments ||
-        !VerificationDocumentKind.complete(me.role, attachments.map((a) => a.kind))) {
+        !VerificationDocumentKind.complete(
+            me.role, attachments.map((a) => a.kind))) {
       throw const AppFailure('Please add the documents that are asked for.',
           code: FailureCodes.verificationDocuments);
     }
     final stamp = _now;
     await _explained(me.id, () async {
       for (final (i, a) in attachments.indexed) {
-        final extension = a.fileName.substring(a.fileName.lastIndexOf('.') + 1).toLowerCase();
+        final extension =
+            a.fileName.substring(a.fileName.lastIndexOf('.') + 1).toLowerCase();
         a.uploadedPath ??= await repository.uploadDocument(
           userId: me.id,
           fileName: '${a.kind.value}-$stamp-$i.$extension',
@@ -446,8 +493,10 @@ class UniStayActions {
   Future<void> recordView(UserProfile? me, String propertyId) async {
     // Views are counted per signed-in user, once per listing (the rules need the user's marker).
     if (me == null) return;
-    final viewed =
-        [propertyId, ...me.recentlyViewed.where((id) => id != propertyId)].take(10).toList();
+    final viewed = [
+      propertyId,
+      ...me.recentlyViewed.where((id) => id != propertyId)
+    ].take(10).toList();
     // Offline, a write completes only once the server has it: the history goes first, and the
     // counter is not awaited, so neither holds the other back.
     final saved = _s.users.saveHistory(me.id, recentlyViewed: viewed);
@@ -463,7 +512,8 @@ class UniStayActions {
   }
 
   /// Takes one listing out of the recently viewed, which recommendations also learn from.
-  Future<void> removeRecentlyViewed(UserProfile me, String propertyId) => _s.users.saveHistory(
+  Future<void> removeRecentlyViewed(UserProfile me, String propertyId) =>
+      _s.users.saveHistory(
         me.id,
         recentlyViewed: [
           for (final id in me.recentlyViewed)
@@ -471,7 +521,8 @@ class UniStayActions {
         ],
       );
 
-  Future<void> clearRecentlyViewed(UserProfile me) => _s.users.saveHistory(me.id, recentlyViewed: const []);
+  Future<void> clearRecentlyViewed(UserProfile me) =>
+      _s.users.saveHistory(me.id, recentlyViewed: const []);
 
   Future<void> saveRecentSearch(UserProfile me, String term) async {
     final clean = _clip(term.trim(), 60);
@@ -496,23 +547,30 @@ class UniStayActions {
     requireVerified();
     final today = isoDate(_clock());
     if (date.compareTo(today) < 0) {
-      throw const AppFailure('Please choose a date from today onwards.', code: FailureCodes.pastDate);
+      throw const AppFailure('Please choose a date from today onwards.',
+          code: FailureCodes.pastDate);
     }
     if (property.availability == AvailabilityStatus.fullyBooked) {
-      throw const AppFailure('This property is fully booked.', code: FailureCodes.fullyBooked);
+      throw const AppFailure('This property is fully booked.',
+          code: FailureCodes.fullyBooked);
     }
     if (me.id == property.landlordId) {
-      throw const AppFailure('You cannot book your own listing.', code: FailureCodes.ownListing);
+      throw const AppFailure('You cannot book your own listing.',
+          code: FailureCodes.ownListing);
     }
-    if (hasActiveRequest(existing.where((b) => b.studentId == me.id), property.id, kind, today)) {
-      throw const AppFailure('You already have an active request for this property.', code: FailureCodes.activeRequest);
+    if (hasActiveRequest(existing.where((b) => b.studentId == me.id),
+        property.id, kind, today)) {
+      throw const AppFailure(
+          'You already have an active request for this property.',
+          code: FailureCodes.activeRequest);
     }
 
     await requireApproved(me.id);
 
     final isVisit = kind == BookingKind.visit;
     // The rules want the listing's title, rent and first photo as stored now.
-    final listing = await _orNull(() => _s.properties.getById(property.id)) ?? property;
+    final listing =
+        await _orNull(() => _s.properties.getById(property.id)) ?? property;
     if (listing.hiddenFromStudents) throw _hiddenListing;
     final request = Booking(
       id: '',
@@ -535,7 +593,8 @@ class UniStayActions {
       studentVerified: _isVerifiedStudent(),
       updatedBy: me.id,
     );
-    await _explained(me.id, () => _s.bookings.create(request), needsApproval: true);
+    await _explained(me.id, () => _s.bookings.create(request),
+        needsApproval: true);
   }
 
   Future<void> updateBookingStatus({
@@ -550,11 +609,13 @@ class UniStayActions {
     // The rules let an unverified account cancel, and nothing else.
     if (status != BookingStatus.cancelled) requireVerified();
     // Only a reschedule carries a date or time; cancel and reject change the status alone (the rules refuse more).
-    final reschedules = status != BookingStatus.cancelled && status != BookingStatus.rejected;
+    final reschedules =
+        status != BookingStatus.cancelled && status != BookingStatus.rejected;
     // A reschedule or an accept for a hidden listing is not sent: the server would undo it by
     // cancelling or rejecting the request. When this cannot be found out, the server decides.
     if (reschedules) {
-      final listing = await _orNull(() => _s.properties.getById(booking.propertyId));
+      final listing =
+          await _orNull(() => _s.properties.getById(booking.propertyId));
       if (listing?.hidden ?? false) throw _hiddenListing;
     }
     Future<void> write() => _s.bookings.updateStatus(
@@ -592,7 +653,8 @@ class UniStayActions {
     final sentAt = _now;
     await requireApproved(me.id);
     final listing = await _orNull(() => _s.properties.getById(propertyId));
-    final iOwnIt = listing == null ? me.isLandlord : listing.landlordId == me.id;
+    final iOwnIt =
+        listing == null ? me.isLandlord : listing.landlordId == me.id;
     final contact = await _orNull(() => _s.chat.contact(
           landlordId: iOwnIt ? me.id : receiverId,
           studentId: iOwnIt ? receiverId : me.id,
@@ -600,8 +662,12 @@ class UniStayActions {
     // The contact has the profile names. A student who has none yet takes the landlord's name from
     // the listing.
     final recorded = iOwnIt ? contact?.studentName : contact?.landlordName;
-    final listed = listing?.landlordId == receiverId ? listing?.landlordName : null;
-    final current = [recorded, listed].whereType<String>().where((n) => n.isNotEmpty).firstOrNull;
+    final listed =
+        listing?.landlordId == receiverId ? listing?.landlordName : null;
+    final current = [recorded, listed]
+        .whereType<String>()
+        .where((n) => n.isNotEmpty)
+        .firstOrNull;
     final message = ChatMessage(
       id: id,
       threadId: threadId,
@@ -637,7 +703,9 @@ class UniStayActions {
     // Only publishing needs approval: a listing that exists can still be edited.
     final publishing = property.id.isEmpty;
     if (publishing) await requireApproved(me.id);
-    await _explained(me.id, () => _s.properties.save(property, keepBeds: keepBeds), needsApproval: publishing);
+    await _explained(
+        me.id, () => _s.properties.save(property, keepBeds: keepBeds),
+        needsApproval: publishing);
   }
 
   Future<void> addReview({
@@ -649,7 +717,9 @@ class UniStayActions {
   }) async {
     requireVerified();
     final text = comment.trim();
-    if (text.isEmpty) throw const AppFailure('Please write a short comment.', code: FailureCodes.commentRequired);
+    if (text.isEmpty)
+      throw const AppFailure('Please write a short comment.',
+          code: FailureCodes.commentRequired);
     final rating = stars.clamp(1, 5).toInt();
     await requireApproved(me.id);
     final review = Review(
@@ -668,10 +738,13 @@ class UniStayActions {
   }
 
   /// Files a report under the reporter's own id, so one report per student per listing.
-  Future<void> reportListing(UserProfile me, Property property, String reason) async {
+  Future<void> reportListing(
+      UserProfile me, Property property, String reason) async {
     requireVerified();
     final clean = reason.trim();
-    if (clean.isEmpty) throw const AppFailure('Please choose a reason.', code: FailureCodes.reasonRequired);
+    if (clean.isEmpty)
+      throw const AppFailure('Please choose a reason.',
+          code: FailureCodes.reasonRequired);
     final report = Report(
       id: '',
       propertyId: property.id,
@@ -686,10 +759,13 @@ class UniStayActions {
   }
 
   /// Files a report about a message the user received. The stored text is kept as it is.
-  Future<void> reportMessage(UserProfile me, ChatMessage message, String reason) async {
+  Future<void> reportMessage(
+      UserProfile me, ChatMessage message, String reason) async {
     requireVerified();
     final clean = reason.trim();
-    if (clean.isEmpty) throw const AppFailure('Please choose a reason.', code: FailureCodes.reasonRequired);
+    if (clean.isEmpty)
+      throw const AppFailure('Please choose a reason.',
+          code: FailureCodes.reasonRequired);
     final report = MessageReport(
       id: MessageReport.idFor(message.id, me.id),
       messageId: message.id,
@@ -704,10 +780,13 @@ class UniStayActions {
   }
 
   /// Files a report about someone else's review. The stored comment is kept as it is.
-  Future<void> reportReview(UserProfile me, Review review, String reason) async {
+  Future<void> reportReview(
+      UserProfile me, Review review, String reason) async {
     requireVerified();
     final clean = reason.trim();
-    if (clean.isEmpty) throw const AppFailure('Please choose a reason.', code: FailureCodes.reasonRequired);
+    if (clean.isEmpty)
+      throw const AppFailure('Please choose a reason.',
+          code: FailureCodes.reasonRequired);
     final report = ReviewReport(
       id: ReviewReport.idFor(review.id, me.id),
       reviewId: review.id,
@@ -724,10 +803,13 @@ class UniStayActions {
 
   /// Files a report about a request the user made or received. Its parties, listing and notes are
   /// copied as they are.
-  Future<void> reportBooking(UserProfile me, Booking booking, String reason) async {
+  Future<void> reportBooking(
+      UserProfile me, Booking booking, String reason) async {
     requireVerified();
     final clean = reason.trim();
-    if (clean.isEmpty) throw const AppFailure('Please choose a reason.', code: FailureCodes.reasonRequired);
+    if (clean.isEmpty)
+      throw const AppFailure('Please choose a reason.',
+          code: FailureCodes.reasonRequired);
     final report = BookingReport(
       id: BookingReport.idFor(booking.id, me.id),
       bookingId: booking.id,
@@ -747,7 +829,8 @@ class UniStayActions {
   /// Changes the password, then registers this device for push again under the new sign-in.
   Future<void> changePassword(UserProfile me, String newPassword) async {
     await _s.auth.changePassword(newPassword);
-    if (me.pushEnabled && _s.auth.isEmailVerified) unawaited(_s.push.enable(me.id));
+    if (me.pushEnabled && _s.auth.isEmailVerified)
+      unawaited(_s.push.enable(me.id));
   }
 
   /// Removes this device's push token for the signed-in user, then signs out.
@@ -786,11 +869,16 @@ class UniStayActions {
   /// a student's, a student cancels a landlord's. Those are best-effort: the block stands even when
   /// a request cannot change (an unverified landlord may not reject). The blocked person's unread
   /// messages are marked read, so they cannot fill the capped unread count.
-  Future<void> blockUser(UserProfile me, {required String otherId, required String name}) async {
-    await _s.chat.block(me.id, BlockedUser(id: otherId, name: name, createdAt: _now));
+  Future<void> blockUser(UserProfile me,
+      {required String otherId, required String name}) async {
+    await _s.chat
+        .block(me.id, BlockedUser(id: otherId, name: name, createdAt: _now));
     try {
       final unread = await _s.chat.watchUnread(me.id, limit: 200).first;
-      final threads = {for (final m in unread) if (m.senderId == otherId) m.threadId};
+      final threads = {
+        for (final m in unread)
+          if (m.senderId == otherId) m.threadId
+      };
       for (final threadId in threads) {
         await _s.chat.markThreadRead(threadId, me.id);
       }

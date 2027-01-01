@@ -20,6 +20,21 @@ export class MemoryListingStore implements ListingStore {
     this.db.listings.set(id, { ...l, ...rest });
     return true;
   }
+  async setInspection(
+    id: string,
+    expected: { title: string; address: string; university: string; lat: number | null; lng: number | null },
+    inspection: Doc | null,
+  ) {
+    const listing = this.db.listings.get(id);
+    if (!listing) return 'missing' as const;
+    if (['title', 'address', 'university'].some((key) => listing[key] !== expected[key as keyof typeof expected]) ||
+      (listing.lat ?? null) !== expected.lat || (listing.lng ?? null) !== expected.lng) {
+      return 'changed' as const;
+    }
+    if (inspection) listing.inspection = clone(inspection);
+    else delete listing.inspection;
+    return 'updated' as const;
+  }
   async put(id: string, doc: Doc) { this.db.listings.set(id, clone(doc)); }
   async bumpStat(listingId: string, day: number, field: StatField) {
     const key = `${listingId}__${day}`;

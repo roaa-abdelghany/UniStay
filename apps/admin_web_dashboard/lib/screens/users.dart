@@ -6,7 +6,7 @@ import 'package:unistay_domain/unistay_domain.dart';
 import '../widgets/admin_ui.dart';
 import 'user_detail.dart';
 
-enum _UserFilter { all, students, landlords, pending, suspended }
+enum _UserFilter { all, students, landlords, suspended }
 
 /// Every account, searchable and filterable. Selecting one opens its detail.
 class UsersScreen extends StatefulWidget {
@@ -24,6 +24,7 @@ class _UsersScreenState extends State<UsersScreen> {
   bool _failed = false;
   String _query = '';
   _UserFilter _filter = _UserFilter.all;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -31,13 +32,17 @@ class _UsersScreenState extends State<UsersScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _failed = false);
+  Future<void> _load({String? query}) async {
+    final generation = ++_loadGeneration;
+    if (mounted) setState(() => _failed = false);
     try {
-      final users = await widget.services.admin.users();
-      if (mounted) setState(() => _users = users);
+      final users =
+          await widget.services.admin.users(limit: 200, query: query ?? _query);
+      if (mounted && generation == _loadGeneration)
+        setState(() => _users = users);
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted && generation == _loadGeneration)
+        setState(() => _failed = true);
     }
   }
 
@@ -46,15 +51,24 @@ class _UsersScreenState extends State<UsersScreen> {
         _UserFilter.all => true,
         _UserFilter.students => u.profile.role == UserRole.student,
         _UserFilter.landlords => u.profile.role == UserRole.landlord,
-        _UserFilter.pending => u.status == VerificationStatus.pending,
         _UserFilter.suspended => u.isSuspended,
       } &&
       matchesQuery(_query, [u.profile.name, u.profile.email, u.profile.phone]);
 
+  void _search(String query) {
+    setState(() {
+      _query = query;
+      _users = null;
+      _failed = false;
+    });
+    _load(query: query);
+  }
+
   Future<void> _open(AdminUser user) async {
     final changed = await showDialog<bool>(
       context: context,
-      builder: (_) => UserDetailDialog(services: widget.services, adminId: widget.adminId, user: user),
+      builder: (_) => UserDetailDialog(
+          services: widget.services, adminId: widget.adminId, user: user),
     );
     if (changed == true && mounted) await _load();
   }
@@ -65,7 +79,10 @@ class _UsersScreenState extends State<UsersScreen> {
     final users = _users;
     if (_failed) {
       return PageState(
-        child: ErrorState(title: l.adminUsersLoadFailed, retryLabel: l.commonTryAgain, onRetry: _load),
+        child: ErrorState(
+            title: l.adminUsersLoadFailed,
+            retryLabel: l.commonTryAgain,
+            onRetry: _load),
       );
     }
     if (users == null) return LoadingState(label: l.commonLoadingDots);
@@ -82,11 +99,14 @@ class _UsersScreenState extends State<UsersScreen> {
                 AdminHeader(
                   text: l.adminUsersSubtitle,
                   actions: [
-                    IconButton(icon: const Icon(Icons.refresh), tooltip: l.commonRefresh, onPressed: _load),
+                    IconButton(
+                        icon: const Icon(Icons.refresh),
+                        tooltip: l.commonRefresh,
+                        onPressed: _load),
                   ],
                 ),
                 const SizedBox(height: 8),
-                AdminSearchField(hint: l.adminSearchUsers, onChanged: (v) => setState(() => _query = v)),
+                AdminSearchField(hint: l.adminSearchUsers, onChanged: _search),
                 const SizedBox(height: 10),
                 FilterPills<_UserFilter>(
                   selected: _filter,
@@ -95,12 +115,12 @@ class _UsersScreenState extends State<UsersScreen> {
                     (_UserFilter.all, l.commonAll),
                     (_UserFilter.students, l.adminFilterStudents),
                     (_UserFilter.landlords, l.adminFilterLandlords),
-                    (_UserFilter.pending, l.adminFilterPending),
                     (_UserFilter.suspended, l.adminFilterSuspended),
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (shown.isEmpty) EmptyState(icon: Icons.people_outline, title: l.adminNoUsers),
+                if (shown.isEmpty)
+                  EmptyState(icon: Icons.people_outline, title: l.adminNoUsers),
               ],
             ),
           );
@@ -136,15 +156,17 @@ class _UserRow extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          InitialsAvatar(name: user.profile.name, url: user.profile.avatarUrl, size: 40),
+          InitialsAvatar(name: user.profile.name, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 UserText(personNameText(l, user.profile.name),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: p.textPrimary)),
-                Text(user.profile.email, style: TextStyle(fontSize: 14, color: p.textSecondary)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700, color: p.textPrimary)),
+                Text(user.profile.email,
+                    style: TextStyle(fontSize: 14, color: p.textSecondary)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 4, children: pills),
               ],

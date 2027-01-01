@@ -59,13 +59,27 @@ export class AdminService {
     return (await this.identity.searchUsers(q.slice(0, 100), n)).map(({ passwordHash: _hidden, ...u }) => u);
   }
 
-  async setSuspended(uid: string | undefined, id: string, suspended: unknown) {
+  async user(uid: string | undefined, id: string) {
+    await this.admin(uid);
+    const record = await this.identity.user(id);
+    if (!record) throw new HttpsError('not-found', 'No such person.');
+    const { passwordHash: _hidden, ...user } = record;
+    return user;
+  }
+
+  async setSuspended(uid: string | undefined, id: string, suspended: unknown, reason?: unknown) {
     await this.admin(uid);
     if (typeof suspended !== 'boolean') throw new HttpsError('invalid-argument', 'Say true or false.');
     if (id === uid) throw new HttpsError('failed-precondition', 'You cannot suspend yourself.');
     if (await this.identity.isAdmin(id)) throw denied('Administrators cannot be suspended here.');
-    if (!(await this.identity.setSuspended(id, suspended))) throw new HttpsError('not-found', 'No such person.');
-    return { id, suspended };
+    const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+    if (suspended && (cleanReason.length < 1 || cleanReason.length > 500)) {
+      throw new HttpsError('invalid-argument', 'A suspension reason is 1 to 500 characters.');
+    }
+    if (!(await this.identity.setSuspended(id, suspended, suspended
+      ? { reason: cleanReason, adminId: uid!, at: this.now() }
+      : undefined))) throw new HttpsError('not-found', 'No such person.');
+    return { id, suspended, reason: suspended ? cleanReason : '' };
   }
 
   /** The numbers for the dashboard's front page. */

@@ -43,14 +43,27 @@ describe('people', () => {
   it('staff search accounts without password hashes; suspending stops them acting', async () => {
     w.db.users.get('student')!.passwordHash = 'scrypt$secret';
     expect(await code(w.admin.users('student'))).toBe('permission-denied');
+    const detail = await w.admin.user('admin', 'student');
+    expect(detail).toMatchObject({ id: 'student', name: 'Sara Ali', suspended: false });
+    expect(detail).not.toHaveProperty('passwordHash');
+    expect(await code(w.admin.user('student', 'student'))).toBe('permission-denied');
+    expect(await code(w.admin.user('admin', 'missing'))).toBe('not-found');
     const found = await w.admin.users('admin', 'sara');
     expect(found.map((u) => u.id)).toEqual(['student']);
     expect(JSON.stringify(found)).not.toContain('scrypt');
+    expect((await w.admin.users('admin', '0100')).map((u) => u.id).sort()).toEqual(['other', 'owner']);
     expect((await w.admin.users('admin', '')).length).toBeGreaterThanOrEqual(5);
     expect((await w.admin.users('admin', '', 2)).length).toBe(2);
-    await w.admin.setSuspended('admin', 'student', true);
+    expect(await code(w.admin.setSuspended('admin', 'student', true))).toBe('invalid-argument');
+    expect(await code(w.admin.setSuspended('admin', 'student', true, '  '))).toBe('invalid-argument');
+    await w.admin.setSuspended('admin', 'student', true, 'Repeated spam');
+    expect(await w.admin.user('admin', 'student')).toMatchObject({
+      suspended: true, suspensionReason: 'Repeated spam', suspensionAdminId: 'admin', suspendedAt: w.clock.now,
+    });
     expect(await code(w.market.request('student', { propertyId: pid, kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM' }))).toBe('permission-denied');
     await w.admin.setSuspended('admin', 'student', false);
+    expect(await w.admin.user('admin', 'student')).toMatchObject({ suspended: false });
+    expect(await w.admin.user('admin', 'student')).not.toHaveProperty('suspensionReason');
     expect(await code(w.market.request('student', { propertyId: pid, kind: 'visit', date: '2026-12-25', timeSlot: '10:00 AM' }))).toBe('ok');
   });
 
@@ -58,8 +71,9 @@ describe('people', () => {
     expect(await code(w.admin.setSuspended('admin', 'admin', true))).toBe('failed-precondition');
     w.db.admins.add('owner');
     expect(await code(w.admin.setSuspended('admin', 'owner', true))).toBe('permission-denied');
-    expect(await code(w.admin.setSuspended('admin', 'nobody', true))).toBe('not-found');
+    expect(await code(w.admin.setSuspended('admin', 'nobody', true, 'Policy violation'))).toBe('not-found');
     expect(await code(w.admin.setSuspended('admin', 'student', 'yes'))).toBe('invalid-argument');
+    expect(await code(w.admin.setSuspended('admin', 'student', true, 'x'.repeat(501)))).toBe('invalid-argument');
     expect(await code(w.admin.setSuspended('student', 'student2', true))).toBe('permission-denied');
   });
 });

@@ -1,27 +1,51 @@
 import 'package:unistay_domain/unistay_domain.dart';
 
-import '../firebase/firestore_repositories.dart';
 import 'api_client.dart';
 
-/// Checks admin access against the API identity store; other admin screens remain on their existing repository.
+/// Admin access and the supported moderation actions use the API only.
 class ApiAdminRepository implements AdminRepository {
-  ApiAdminRepository(this._api, {AdminRepository? fallback})
-      : _fallback = fallback ?? FirestoreAdminRepository();
+  ApiAdminRepository(this._api);
 
   final ApiClient? _api;
-  final AdminRepository _fallback;
+
+  AppFailure _unavailable(String feature) =>
+      AppFailure('$feature is not available through the API yet.',
+          code: FailureCodes.somethingWrong);
+
+  ApiClient get _requiredApi {
+    final api = _api;
+    if (api == null) {
+      throw const AppFailure(
+          'UNISTAY_API_URL is required for administrator access.',
+          code: FailureCodes.networkFailed);
+    }
+    return api;
+  }
+
+  AdminUser _parseUser(Object? value) {
+    final data = Map<String, dynamic>.from(value as Map);
+    final id = '${data['id']}';
+    final suspended = data['suspended'] == true;
+    return AdminUser(
+      profile: UserProfile.fromMap(id, data),
+      suspension: suspended
+          ? Suspension(
+              userId: id,
+              reason: data['suspensionReason'] as String? ?? '',
+              adminId: data['suspensionAdminId'] as String? ?? '',
+              createdAt: data['suspendedAt'] as int? ?? 0,
+            )
+          : null,
+    );
+  }
 
   @override
   Future<bool> isAdmin(String uid) async {
-    final api = _api;
-    if (api == null) {
-      throw const AppFailure('UNISTAY_API_URL is required to check administrator access.',
-          code: FailureCodes.networkFailed);
-    }
     try {
-      final result = await api.get('/v1/me');
+      final result = await _requiredApi.get('/v1/me');
       if (result is! Map || result['id'] != uid || result['admin'] is! bool) {
-        throw const AppFailure('The server returned an invalid account response.',
+        throw const AppFailure(
+            'The server returned an invalid account response.',
             code: FailureCodes.somethingWrong);
       }
       return result['admin'] as bool;
@@ -31,64 +55,130 @@ class ApiAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<AdminCounts> counts() => _fallback.counts();
+  Future<AdminCounts> counts() async => throw _unavailable('Dashboard totals');
 
   @override
-  Future<AdminBreakdown> breakdown() => _fallback.breakdown();
+  Future<AdminBreakdown> breakdown() async =>
+      throw _unavailable('Dashboard breakdown');
 
   @override
-  Future<List<AdminUser>> users({int limit = 500}) => _fallback.users(limit: limit);
+  Future<List<AdminUser>> users({int limit = 500, String query = ''}) async {
+    try {
+      final result = await _requiredApi.get('/v1/admin/users', query: {
+        'limit': '$limit',
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+      });
+      if (result is! List) throw _unavailable('User moderation');
+      return result.map(_parseUser).toList();
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
 
   @override
-  Future<Map<String, String>> names(Iterable<String> ids) => _fallback.names(ids);
+  Future<Map<String, String>> names(Iterable<String> ids) async =>
+      throw _unavailable('User name lookup');
 
   @override
-  Future<UserActivity> activityFor(AdminUser user) => _fallback.activityFor(user);
+  Future<UserActivity> activityFor(AdminUser user) async =>
+      throw _unavailable('User activity');
 
   @override
-  Future<AdminUser?> user(String userId) => _fallback.user(userId);
+  Future<AdminUser?> user(String userId) async {
+    try {
+      return _parseUser(await _requiredApi
+          .get('/v1/admin/users/${Uri.encodeComponent(userId)}'));
+    } on ApiException catch (e) {
+      if (e.notFound) return null;
+      throw e.toFailure();
+    }
+  }
 
   @override
-  Stream<List<Verification>> watchVerifications({VerificationStatus? status, int limit = PageSizes.verifications}) =>
-      _fallback.watchVerifications(status: status, limit: limit);
+  Stream<List<Verification>> watchVerifications(
+          {VerificationStatus? status, int limit = PageSizes.verifications}) =>
+      Stream.error(_unavailable('Verification queue'));
 
   @override
-  Future<Map<VerificationStatus, int>> verificationCounts() => _fallback.verificationCounts();
+  Future<Map<VerificationStatus, int>> verificationCounts() async =>
+      throw _unavailable('Verification counts');
 
   @override
-  Stream<VerificationFlags?> watchVerificationFlags(String userId) => _fallback.watchVerificationFlags(userId);
+  Stream<VerificationFlags?> watchVerificationFlags(String userId) =>
+      Stream.error(_unavailable('Reused identity warnings'));
 
   @override
-  Future<void> setVerification(Verification verification, {required String adminId}) =>
-      _fallback.setVerification(verification, adminId: adminId);
+  Future<void> setVerification(Verification verification,
+          {required String adminId}) async =>
+      throw _unavailable('Verification decisions');
 
   @override
-  Future<void> setVerificationEnforced(bool enforced, {required String adminId}) =>
-      _fallback.setVerificationEnforced(enforced, adminId: adminId);
+  Future<void> setVerificationEnforced(bool enforced,
+          {required String adminId}) async =>
+      throw _unavailable('Verification enforcement');
 
   @override
   Future<void> suspend(String userId,
-          {required String reason, required String adminId, String summary = ''}) =>
-      _fallback.suspend(userId, reason: reason, adminId: adminId, summary: summary);
+      {required String reason,
+      required String adminId,
+      String summary = ''}) async {
+    try {
+      await _requiredApi.post(
+          '/v1/admin/users/${Uri.encodeComponent(userId)}/suspended',
+          {'suspended': true, 'reason': reason});
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
 
   @override
-  Future<void> restore(String userId, {required String adminId, String summary = ''}) =>
-      _fallback.restore(userId, adminId: adminId, summary: summary);
+  Future<void> restore(String userId,
+      {required String adminId, String summary = ''}) async {
+    try {
+      await _requiredApi.post(
+          '/v1/admin/users/${Uri.encodeComponent(userId)}/suspended',
+          {'suspended': false});
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
 
   @override
-  Future<List<Booking>> bookings({int limit = 200}) => _fallback.bookings(limit: limit);
+  Future<List<Booking>> bookings({int limit = 200}) async =>
+      throw _unavailable('Booking moderation');
 
   @override
-  Future<void> setInspection(Property listing, Inspection? inspection, {required String adminId}) =>
-      _fallback.setInspection(listing, inspection, adminId: adminId);
+  Future<void> setInspection(Property listing, Inspection? inspection,
+      {required String adminId}) async {
+    try {
+      await _requiredApi.post(
+          '/v1/admin/listings/${Uri.encodeComponent(listing.id)}/inspection', {
+        'expected': {
+          'title': listing.title,
+          'address': listing.address,
+          'university': listing.university,
+          'lat': listing.lat,
+          'lng': listing.lng,
+        },
+        'inspection': inspection == null
+            ? null
+            : {'date': inspection.date, 'note': inspection.note},
+      });
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
 
   @override
-  Future<void> deleteBooking(Booking booking, {required String adminId}) =>
-      _fallback.deleteBooking(booking, adminId: adminId);
+  Future<void> deleteBooking(Booking booking,
+          {required String adminId}) async =>
+      throw _unavailable('Booking moderation');
 
   @override
-  Stream<List<AdminLogEntry>> watchLog({int limit = 100}) => _fallback.watchLog(limit: limit);
+  Stream<List<AdminLogEntry>> watchLog({int limit = 100}) =>
+      Stream.error(_unavailable('Admin activity'));
 
   @override
-  Future<void> log(AdminLogEntry entry) => _fallback.log(entry);
+  Future<void> log(AdminLogEntry entry) async =>
+      throw _unavailable('Admin activity');
 }

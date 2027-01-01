@@ -14,6 +14,8 @@ const STATUS: Record<string, HttpStatus> = {
   'already-exists': HttpStatus.CONFLICT,
   'resource-exhausted': HttpStatus.TOO_MANY_REQUESTS,
   unavailable: HttpStatus.SERVICE_UNAVAILABLE,
+  listingChanged: HttpStatus.CONFLICT,
+  listingUnavailable: HttpStatus.NOT_FOUND,
 };
 
 export class HttpsError extends HttpException {

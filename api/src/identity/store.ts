@@ -14,6 +14,9 @@ export interface UserRecord extends UserInfo {
   /** `scrypt$N$r$p$salt$hash`, or absent for accounts made before sign-in existed. */
   passwordHash?: string;
   createdAt?: number;
+  suspensionReason?: string;
+  suspensionAdminId?: string;
+  suspendedAt?: number;
 }
 
 export interface RefreshRecord {
@@ -36,9 +39,13 @@ export interface IdentityStore {
   /** Adds or updates an account by id (keeps its password hash); `email-taken` when another account has the email. Used by the data copy. */
   putUser(user: UserRecord): Promise<'created' | 'updated' | 'email-taken'>;
   addAdmin(id: string): Promise<void>;
-  /** Accounts whose name or email contains `q` (any when empty), newest first. */
+  /** Accounts whose name, email, or phone contains `q` (any when empty), newest first. */
   searchUsers(q: string, limit: number): Promise<UserRecord[]>;
-  setSuspended(id: string, suspended: boolean): Promise<boolean>;
+  setSuspended(
+    id: string,
+    suspended: boolean,
+    details?: { reason: string; adminId: string; at: number },
+  ): Promise<boolean>;
   userCounts(): Promise<{ student: number; landlord: number; admin: number; suspended: number }>;
   saveRefresh(r: RefreshRecord): Promise<void>;
   refreshByHash(hash: string): Promise<RefreshRecord | null>;

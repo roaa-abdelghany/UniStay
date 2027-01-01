@@ -11,6 +11,7 @@ export class AdminController {
   @Get('admin/reports') reports(@Uid() uid: string | undefined, @Query('status') status?: string) { return this.admin.reports(uid, status); }
   @Post('admin/reports/:id') resolve(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.admin.resolveReport(uid, id, body?.status); }
   @Get('admin/users') users(@Uid() uid: string | undefined, @Query('q') q?: string, @Query('limit') limit?: string) { return this.admin.users(uid, q, limit ? Number(limit) : undefined); }
-  @Post('admin/users/:id/suspended') suspend(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.admin.setSuspended(uid, id, body?.suspended); }
+  @Get('admin/users/:id') user(@Uid() uid: string | undefined, @Param('id') id: string) { return this.admin.user(uid, id); }
+  @Post('admin/users/:id/suspended') suspend(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) { return this.admin.setSuspended(uid, id, body?.suspended, body?.reason); }
   @Get('admin/stats') stats(@Uid() uid?: string) { return this.admin.stats(uid); }
 }

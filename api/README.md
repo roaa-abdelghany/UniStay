@@ -12,7 +12,7 @@ src/identity/                   PostgreSQL-backed profiles and administrator mem
 src/listings/                   listings: validation, owner-only edits, public view, search with the featured spread
 src/market/                     visit and move-in requests, stays, reviews, favourites
 src/auth/                       Firebase ID-token verification and the request guard
-migrations/                     PostgreSQL tables (001 billing, 002 accounts and listings, 003 market)
+migrations/                     PostgreSQL schema changes (001-008)
 ```
 
 ## Run
@@ -50,7 +50,13 @@ Until Phase 5 retires the functions, `test/parity.spec.ts` runs the original `fu
 state machine, plan and boost dates, refunds, allowances, reconciliation). `test/paymob.spec.ts` checks the ported
 signature against the original. Change a rule in the functions first, then port it; the tests fail if they differ.
 
-Admin routes under `/v1/admin/` (users, suspend, stats, reports); `POST /v1/listings/:id/report`.
+Admin routes require administrator membership: `GET /v1/admin/users?q=...&limit=...` searches profiles,
+`GET /v1/admin/users/:id` reads one profile, and `POST /v1/admin/users/:id/suspended` suspends with
+`{ "suspended": true, "reason": "..." }` or restores with `{ "suspended": false }`. Suspension reasons and
+the deciding administrator are persisted. Reports and stats are under `/v1/admin/`; listing moderation uses
+`GET /v1/admin/listings`, `POST /v1/admin/listings/:id/featured`, `POST /v1/admin/listings/:id/hidden`, and
+`POST /v1/admin/listings/:id/inspection`. Inspection writes include the listing details reviewed by the admin so
+the API can refuse a stale mark. People can report a listing with `POST /v1/listings/:id/report`.
 Phase 11: set `NOTIFY_VIA_FIRESTORE=1` (with `FIREBASE_PROJECT_ID` and Google credentials) and the API's notices go to people: it writes `apiNotices/{id}` in Firestore and the `relayApiNotice` Cloud Function turns each into the usual inbox entry and push. Off, they are only logged.
 Copy from Firestore: `bash scripts/rehearse-copy.sh` (emulator rehearsal), `scripts/copy-firestore.ts` (the real one; refuses production without `--production`).
 

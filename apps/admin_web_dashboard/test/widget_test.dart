@@ -48,7 +48,8 @@ class _FakeAuth implements AuthRepository {
   Future<bool> reloadEmailVerification() async => verified;
 
   @override
-  Future<void> signInWithoutProfile({required String email, required String password}) async {
+  Future<void> signInWithoutProfile(
+      {required String email, required String password}) async {
     signInCalls++;
     lastEmail = email;
   }
@@ -98,7 +99,8 @@ class _FakeAdmin implements AdminRepository {
   void Function(bool)? onEnforce;
 
   @override
-  Future<void> setVerificationEnforced(bool enforced, {required String adminId}) async {
+  Future<void> setVerificationEnforced(bool enforced,
+      {required String adminId}) async {
     enforcements.add((enforced, adminId));
     onEnforce?.call(enforced);
   }
@@ -110,7 +112,8 @@ class _FakeAdmin implements AdminRepository {
   Object? inspectionFailure;
 
   @override
-  Future<void> setInspection(Property listing, Inspection? inspection, {required String adminId}) async {
+  Future<void> setInspection(Property listing, Inspection? inspection,
+      {required String adminId}) async {
     if (inspectionFailure != null) throw inspectionFailure!;
     inspections.add((listing.id, inspection, adminId));
   }
@@ -119,7 +122,14 @@ class _FakeAdmin implements AdminRepository {
   Future<AdminBreakdown> breakdown() async => stats;
 
   @override
-  Future<List<AdminUser>> users({int limit = 500}) async => accounts;
+  Future<List<AdminUser>> users({int limit = 500, String query = ''}) async =>
+      accounts
+          .where((u) => [u.profile.name, u.profile.email, u.profile.phone]
+              .join(' ')
+              .toLowerCase()
+              .contains(query.trim().toLowerCase()))
+          .take(limit)
+          .toList();
 
   /// The ids [names] was asked about, call by call.
   final namesAsked = <Set<String>>[];
@@ -152,7 +162,8 @@ class _FakeAdmin implements AdminRepository {
   /// Answers as the server does: one status or all, pending oldest first and the rest newest first.
   @override
   Stream<List<Verification>> watchVerifications(
-      {VerificationStatus? status, int limit = PageSizes.verifications}) async* {
+      {VerificationStatus? status,
+      int limit = PageSizes.verifications}) async* {
     verificationQueries.add((status, limit));
     List<Verification> query() {
       final found = [
@@ -171,7 +182,8 @@ class _FakeAdmin implements AdminRepository {
   @override
   Future<Map<VerificationStatus, int>> verificationCounts() async => {
         for (final s in VerificationStatus.values)
-          if (s != VerificationStatus.none) s: records.where((v) => v.status == s).length,
+          if (s != VerificationStatus.none)
+            s: records.where((v) => v.status == s).length,
       };
 
   /// The warnings by account id; an account without any has none stored.
@@ -185,7 +197,9 @@ class _FakeAdmin implements AdminRepository {
 
   @override
   Stream<VerificationFlags?> watchVerificationFlags(String userId) =>
-      flagsFailure == null ? Stream.value(flags[userId]) : Stream.error(flagsFailure!);
+      flagsFailure == null
+          ? Stream.value(flags[userId])
+          : Stream.error(flagsFailure!);
 
   @override
   Future<AdminUser?> user(String userId) async {
@@ -197,24 +211,33 @@ class _FakeAdmin implements AdminRepository {
   }
 
   @override
-  Future<void> setVerification(Verification verification, {required String adminId}) async =>
+  Future<void> setVerification(Verification verification,
+          {required String adminId}) async =>
       decisions.add(verification);
 
   @override
-  Future<void> suspend(String userId, {required String reason, required String adminId, String summary = ''}) async =>
+  Future<void> suspend(String userId,
+          {required String reason,
+          required String adminId,
+          String summary = ''}) async =>
       suspensions[userId] = reason;
 
   @override
-  Future<void> restore(String userId, {required String adminId, String summary = ''}) async => restored.add(userId);
+  Future<void> restore(String userId,
+          {required String adminId, String summary = ''}) async =>
+      restored.add(userId);
 
   @override
   Future<List<Booking>> bookings({int limit = 200}) async => requests;
 
   @override
-  Future<void> deleteBooking(Booking booking, {required String adminId}) async => deletedBookings.add(booking.id);
+  Future<void> deleteBooking(Booking booking,
+          {required String adminId}) async =>
+      deletedBookings.add(booking.id);
 
   @override
-  Stream<List<AdminLogEntry>> watchLog({int limit = 100}) => Stream.value(entries);
+  Stream<List<AdminLogEntry>> watchLog({int limit = 100}) =>
+      Stream.value(entries);
 
   @override
   Future<void> log(AdminLogEntry entry) async => entries.add(entry);
@@ -226,7 +249,10 @@ class _FakeAdmin implements AdminRepository {
 /// Answers each report query as the server does: its statuses, newest first, at most the limit.
 class _FakeReports implements ReportRepository {
   _FakeReports(
-      {List<Report>? listings, this.messages = const [], this.reviews = const [], this.requests = const []})
+      {List<Report>? listings,
+      this.messages = const [],
+      this.reviews = const [],
+      this.requests = const []})
       : listings = listings ?? [report];
 
   final List<Report> listings;
@@ -240,18 +266,24 @@ class _FakeReports implements ReportRepository {
   final dismissedRequests = <String>[];
 
   @override
-  Stream<List<BookingReport>> watchOpenBookings({int limit = PageSizes.reports}) =>
-      _query('openBookings', limit, requests.where((r) => r.isOpen), (r) => r.createdAt);
+  Stream<List<BookingReport>> watchOpenBookings(
+          {int limit = PageSizes.reports}) =>
+      _query('openBookings', limit, requests.where((r) => r.isOpen),
+          (r) => r.createdAt);
 
   @override
-  Stream<List<BookingReport>> watchClosedBookings({int limit = PageSizes.resolvedReports}) =>
-      _query('closedBookings', limit, requests.where((r) => !r.isOpen), (r) => r.createdAt);
+  Stream<List<BookingReport>> watchClosedBookings(
+          {int limit = PageSizes.resolvedReports}) =>
+      _query('closedBookings', limit, requests.where((r) => !r.isOpen),
+          (r) => r.createdAt);
 
   @override
-  Future<void> resolveBooking(String reportId) async => resolvedRequests.add(reportId);
+  Future<void> resolveBooking(String reportId) async =>
+      resolvedRequests.add(reportId);
 
   @override
-  Future<void> dismissBooking(String reportId) async => dismissedRequests.add(reportId);
+  Future<void> dismissBooking(String reportId) async =>
+      dismissedRequests.add(reportId);
 
   /// The queries asked, as the query's name and its limit.
   final queries = <(String, int)>[];
@@ -267,41 +299,53 @@ class _FakeReports implements ReportRepository {
     createdAt: DateTime(2026, 11, 20).millisecondsSinceEpoch,
   );
 
-  Stream<List<T>> _query<T>(String name, int limit, Iterable<T> found, int Function(T) createdAt) {
+  Stream<List<T>> _query<T>(
+      String name, int limit, Iterable<T> found, int Function(T) createdAt) {
     queries.add((name, limit));
-    final sorted = found.toList()..sort((a, b) => createdAt(b).compareTo(createdAt(a)));
+    final sorted = found.toList()
+      ..sort((a, b) => createdAt(b).compareTo(createdAt(a)));
     return Stream.value(sorted.take(limit).toList());
   }
 
   @override
-  Stream<List<Report>> watchOpen({int limit = PageSizes.reports}) =>
-      _query('open', limit, listings.where((r) => r.isOpen), (r) => r.createdAt);
+  Stream<List<Report>> watchOpen({int limit = PageSizes.reports}) => _query(
+      'open', limit, listings.where((r) => r.isOpen), (r) => r.createdAt);
 
   @override
   Stream<List<Report>> watchResolved({int limit = PageSizes.resolvedReports}) =>
-      _query('resolved', limit, listings.where((r) => !r.isOpen), (r) => r.createdAt);
+      _query('resolved', limit, listings.where((r) => !r.isOpen),
+          (r) => r.createdAt);
 
   @override
-  Stream<List<MessageReport>> watchOpenMessages({int limit = PageSizes.reports}) =>
-      _query('openMessages', limit, messages.where((r) => r.status == 'open'), (r) => r.createdAt);
+  Stream<List<MessageReport>> watchOpenMessages(
+          {int limit = PageSizes.reports}) =>
+      _query('openMessages', limit, messages.where((r) => r.status == 'open'),
+          (r) => r.createdAt);
 
   @override
-  Stream<List<MessageReport>> watchClosedMessages({int limit = PageSizes.resolvedReports}) =>
-      _query('closedMessages', limit, messages.where((r) => r.status != 'open'), (r) => r.createdAt);
+  Stream<List<MessageReport>> watchClosedMessages(
+          {int limit = PageSizes.resolvedReports}) =>
+      _query('closedMessages', limit, messages.where((r) => r.status != 'open'),
+          (r) => r.createdAt);
 
   @override
-  Stream<List<ReviewReport>> watchOpenReviews({int limit = PageSizes.reports}) =>
-      _query('openReviews', limit, reviews.where((r) => r.isOpen), (r) => r.createdAt);
+  Stream<List<ReviewReport>> watchOpenReviews(
+          {int limit = PageSizes.reports}) =>
+      _query('openReviews', limit, reviews.where((r) => r.isOpen),
+          (r) => r.createdAt);
 
   @override
-  Stream<List<ReviewReport>> watchResolvedReviews({int limit = PageSizes.resolvedReports}) =>
-      _query('resolvedReviews', limit, reviews.where((r) => !r.isOpen), (r) => r.createdAt);
+  Stream<List<ReviewReport>> watchResolvedReviews(
+          {int limit = PageSizes.resolvedReports}) =>
+      _query('resolvedReviews', limit, reviews.where((r) => !r.isOpen),
+          (r) => r.createdAt);
 
   @override
   Future<void> resolve(String reportId) async => resolved.add(reportId);
 
   @override
-  Future<void> resolveReview(String reportId) async => resolvedReviews.add(reportId);
+  Future<void> resolveReview(String reportId) async =>
+      resolvedReviews.add(reportId);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -359,7 +403,12 @@ ReviewReport _reviewReport({
       createdAt: createdAt,
     );
 
-Property _listing({String title = 'Sunrise Residence', int rooms = 2}) => Property(
+Property _listing({
+  String title = 'Sunrise Residence',
+  int rooms = 2,
+  List<String> photos = const [],
+}) =>
+    Property(
       id: 'listing-1',
       title: title,
       address: '4 Lamp Street',
@@ -383,7 +432,7 @@ Property _listing({String title = 'Sunrise Residence', int rooms = 2}) => Proper
       description: '',
       rules: const [],
       amenities: const [],
-      photos: const [],
+      photos: photos,
       landlordId: 'landlord-1',
       landlordName: 'Hana Adel',
       landlordPhone: '',
@@ -417,13 +466,15 @@ class _FakeProperties implements PropertyRepository {
   final landlordListings = StreamController<List<Property>>.broadcast();
 
   @override
-  Stream<List<Property>> watchByLandlord(String landlordId) => landlordListings.stream;
+  Stream<List<Property>> watchByLandlord(String landlordId) =>
+      landlordListings.stream;
 
   /// What [contactPhone] gives for each listing.
   final phones = <String, String>{};
 
   @override
-  Future<String?> contactPhone(String propertyId) async => phones[propertyId] ?? '';
+  Future<String?> contactPhone(String propertyId) async =>
+      phones[propertyId] ?? '';
 
   @override
   Future<void> delete(Property property) async => deleted.add(property.id);
@@ -440,7 +491,8 @@ class _FakeReviews implements ReviewRepository {
   final deleted = <Review>[];
 
   @override
-  Future<Review?> find(String reviewId) async => live?.id == reviewId ? live : null;
+  Future<Review?> find(String reviewId) async =>
+      live?.id == reviewId ? live : null;
 
   @override
   Future<bool> delete(Review review) async {
@@ -476,9 +528,14 @@ class _FakeReviews implements ReviewRepository {
 
 class _FakeUsers implements UserRepository {
   @override
-  Stream<UserProfile?> watchProfile(String uid) => Stream.value(uid == 'landlord-1'
-      ? const UserProfile(id: 'landlord-1', name: 'Hana Adel', email: 'hana@x.test', role: UserRole.landlord)
-      : null);
+  Stream<UserProfile?> watchProfile(String uid) =>
+      Stream.value(uid == 'landlord-1'
+          ? const UserProfile(
+              id: 'landlord-1',
+              name: 'Hana Adel',
+              email: 'hana@x.test',
+              role: UserRole.landlord)
+          : null);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -505,7 +562,8 @@ class _OneBooking implements BookingRepository {
   final Booking? booking;
 
   @override
-  Stream<Booking?> watchById(String bookingId) => Stream.value(booking?.id == bookingId ? booking : null);
+  Stream<Booking?> watchById(String bookingId) =>
+      Stream.value(booking?.id == bookingId ? booking : null);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -563,7 +621,8 @@ class _FakePush implements PushGateway {
   Future<void> invalidate() async {}
 
   @override
-  Stream<({String title, String body, PushTarget? target})> get foreground => const Stream.empty();
+  Stream<({String title, String body, PushTarget? target})> get foreground =>
+      const Stream.empty();
 
   @override
   Stream<PushTarget> get opened => const Stream.empty();
@@ -613,7 +672,8 @@ class _FakeVerifications implements VerificationRepository {
   @override
   Future<Uint8List?> documentBytes(String path) async {
     read.add(path);
-    if (files.containsKey(path) && files[path] == null) throw StateError('permission-denied');
+    if (files.containsKey(path) && files[path] == null)
+      throw StateError('permission-denied');
     return files[path];
   }
 
@@ -634,7 +694,12 @@ const _withFiles = Verification(
   status: VerificationStatus.pending,
   fullName: 'Hana Adel',
   // The last is another account's file: it is only named, never opened.
-  documents: [_idPath, _leasePath, _brokenPath, 'verification_docs/student-1/student-id-17-0.png'],
+  documents: [
+    _idPath,
+    _leasePath,
+    _brokenPath,
+    'verification_docs/student-1/student-id-17-0.png'
+  ],
   submittedAt: 1,
 );
 
@@ -648,7 +713,11 @@ const _pending = Verification(
 );
 
 const _student = AdminUser(
-  profile: UserProfile(id: 'student-1', name: 'Omar Sami', email: 'omar@cu.edu.eg', role: UserRole.student),
+  profile: UserProfile(
+      id: 'student-1',
+      name: 'Omar Sami',
+      email: 'omar@cu.edu.eg',
+      role: UserRole.student),
 );
 
 const _request = Booking(
@@ -674,7 +743,10 @@ const _request = Booking(
 UniStayServices _full() {
   const landlord = AdminUser(
     profile: UserProfile(
-        id: 'landlord-1', name: 'Hana Adel Abdelrahman', email: 'hana.abdelrahman@example.test', role: UserRole.landlord),
+        id: 'landlord-1',
+        name: 'Hana Adel Abdelrahman',
+        email: 'hana.abdelrahman@example.test',
+        role: UserRole.landlord),
   );
   final admin = _FakeAdmin()
     ..accounts = const [_student, landlord]
@@ -691,16 +763,28 @@ UniStayServices _full() {
     ]
     ..requests = const [_request]
     ..stats = const AdminBreakdown(
-        students: 9, landlords: 3, pendingVerifications: 2, openListingReports: 1, featuredListings: 1)
+        students: 9,
+        landlords: 3,
+        pendingVerifications: 2,
+        openListingReports: 1,
+        featuredListings: 1)
     ..activity = UserActivity(listings: [_listing()]);
   admin.entries.add(const AdminLogEntry(
-      adminId: 'admin-1', action: AdminAction.listingFeatured, targetId: 'listing-1', summary: 'Sunrise', createdAt: 1));
+      adminId: 'admin-1',
+      action: AdminAction.listingFeatured,
+      targetId: 'listing-1',
+      summary: 'Sunrise',
+      createdAt: 1));
   return _services(
     auth: _FakeAuth(uid: 'admin-1'),
     admin: admin,
-    reports: _FakeReports(messages: [_messageReport(1, 'open')], reviews: [_reviewReport()]),
+    reports: _FakeReports(
+        messages: [_messageReport(1, 'open')], reviews: [_reviewReport()]),
     properties: _FakeProperties(pages: [
-      PropertyPage(items: [_listing(title: 'A rather long listing title near the university campus')], hasMore: true),
+      PropertyPage(items: [
+        _listing(
+            title: 'A rather long listing title near the university campus')
+      ], hasMore: true),
     ]),
     reviews: _FakeReviews(2),
     verifications: _FakeVerifications(),
@@ -716,7 +800,10 @@ Future<void> _frames(WidgetTester tester) async {
 
 /// The dashboard at [size], in the language and theme asked for.
 Future<void> _openDashboard(WidgetTester tester, UniStayServices services,
-    {required Size size, double textScale = 1, bool arabic = false, bool dark = false}) async {
+    {required Size size,
+    double textScale = 1,
+    bool arabic = false,
+    bool dark = false}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -724,7 +811,8 @@ Future<void> _openDashboard(WidgetTester tester, UniStayServices services,
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(AdminApp(key: UniqueKey(), services: services));
   await _frames(tester);
-  final settings = tester.element(find.byType(Navigator).first).read<SettingsCubit>();
+  final settings =
+      tester.element(find.byType(Navigator).first).read<SettingsCubit>();
   if (arabic != settings.state.isArabic) settings.toggleLanguage();
   if (dark != settings.state.darkMode) settings.toggleDarkMode();
   await _frames(tester);
@@ -749,7 +837,8 @@ class _FailingTotals extends _FakeAdmin {
   int reads = 0;
 
   @override
-  Future<AdminCounts> counts() => ++reads == 1 ? Future.error(StateError('unavailable')) : super.counts();
+  Future<AdminCounts> counts() =>
+      ++reads == 1 ? Future.error(StateError('unavailable')) : super.counts();
 }
 
 /// Whose administrator list cannot be read the first time.
@@ -770,17 +859,33 @@ class _SlowAccessCheck extends _FakeAdmin {
   Future<bool> isAdmin(String uid) => answer.future;
 }
 
-Future<void> _openSection(WidgetTester tester, UniStayServices services, String section) async {
-  await tester.pumpWidget(AdminApp(services: services));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(section).first);
+Future<void> _openSection(
+    WidgetTester tester, UniStayServices services, String section) async {
+  final initialSection = switch (section) {
+    'Overview' => AdminSection.overview,
+    'Verifications' => AdminSection.verifications,
+    'Users' => AdminSection.users,
+    'Listings' => AdminSection.listings,
+    'Bookings' => AdminSection.bookings,
+    'Reviews' => AdminSection.reviews,
+    'Reports' => AdminSection.reports,
+    'Support' => AdminSection.support,
+    'Billing' => AdminSection.billing,
+    'Activity log' => AdminSection.activity,
+    _ => throw ArgumentError.value(section, 'section', 'Unknown admin section'),
+  };
+  await tester
+      .pumpWidget(AdminApp(services: services, initialSection: initialSection));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('totals that cannot be read say so, and can be tried again', (tester) async {
+  testWidgets('totals that cannot be read say so, and can be tried again',
+      (tester) async {
     final admin = _FailingTotals();
-    await tester.pumpWidget(AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin)));
+    await tester.pumpWidget(AdminApp(
+        services: _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+        initialSection: AdminSection.overview));
     await tester.pumpAndSettle();
 
     expect(find.byType(ErrorState), findsOneWidget);
@@ -792,11 +897,30 @@ void main() {
     expect(find.text('12'), findsOneWidget);
   });
 
+  testWidgets('the dashboard navigation exposes only API-backed sections',
+      (tester) async {
+    await _openDashboard(tester, _full(), size: const Size(1200, 900));
+
+    expect(
+        find.widgetWithIcon(ListTile, AdminSection.users.icon), findsOneWidget);
+    expect(find.widgetWithIcon(ListTile, AdminSection.listings.icon),
+        findsOneWidget);
+    for (final section in AdminSection.values
+        .where((s) => !AdminSection.available.contains(s))) {
+      expect(find.widgetWithIcon(ListTile, section.icon), findsNothing,
+          reason: '${section.name} is unfinished');
+    }
+  });
+
   group('accessibility', () {
     for (final arabic in [false, true]) {
       final language = arabic ? 'Arabic' : 'English';
       for (final textScale in [1.0, 2.0]) {
-        for (final size in [const Size(360, 740), const Size(360, 5000), const Size(1200, 900)]) {
+        for (final size in [
+          const Size(360, 740),
+          const Size(360, 5000),
+          const Size(1200, 900)
+        ]) {
           testWidgets(
               'no page overflows at ${size.width.round()}x${size.height.round()}, text x$textScale, in $language',
               (tester) async {
@@ -805,24 +929,33 @@ void main() {
             final report = FlutterError.onError;
             FlutterError.onError = (details) {
               final text = details.toString();
-              final place = RegExp(r'file:///\S+?/(lib|test)/\S+\.dart:\d+').firstMatch(text)?.group(0);
-              problems.add('$where: ${details.exceptionAsString().split('\n').first} ${place ?? ''}');
+              final place = RegExp(r'file:///\S+?/(lib|test)/\S+\.dart:\d+')
+                  .firstMatch(text)
+                  ?.group(0);
+              problems.add(
+                  '$where: ${details.exceptionAsString().split('\n').first} ${place ?? ''}');
             };
             try {
-              await _openDashboard(tester, _full(), size: size, textScale: textScale, arabic: arabic);
-              for (final section in AdminSection.values) {
+              await _openDashboard(tester, _full(),
+                  size: size, textScale: textScale, arabic: arabic);
+              for (final section in AdminSection.available) {
                 where = section.name;
                 await _visit(tester, section);
                 if (section == AdminSection.users) {
                   where = 'user detail';
                   await tester.scrollUntilVisible(find.text('Omar Sami'), 200,
-                      scrollable:
-                          find.descendant(of: find.byType(UsersScreen), matching: find.byType(Scrollable)).first);
+                      scrollable: find
+                          .descendant(
+                              of: find.byType(UsersScreen),
+                              matching: find.byType(Scrollable))
+                          .first);
                   await tester.ensureVisible(find.text('Omar Sami'));
                   await _frames(tester);
                   await tester.tap(find.text('Omar Sami'));
                   await _frames(tester);
-                  tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+                  tester
+                      .state<NavigatorState>(find.byType(Navigator).first)
+                      .pop();
                   await _frames(tester);
                 }
               }
@@ -840,13 +973,19 @@ void main() {
               'the pages meet the guidelines at ${width.round()}, ${dark ? 'dark' : 'light'}, in $language',
               (tester) async {
             final semantics = tester.ensureSemantics();
-            await _openDashboard(tester, _full(), size: Size(width, 3000), arabic: arabic, dark: dark);
+            await _openDashboard(tester, _full(),
+                size: Size(width, 3000), arabic: arabic, dark: dark);
             final problems = <String>[];
-            for (final section in AdminSection.values) {
+            for (final section in AdminSection.available) {
               await _visit(tester, section);
-              for (final guideline in [androidTapTargetGuideline, labeledTapTargetGuideline, textContrastGuideline]) {
+              for (final guideline in [
+                androidTapTargetGuideline,
+                labeledTapTargetGuideline,
+                textContrastGuideline
+              ]) {
                 final result = await guideline.evaluate(tester);
-                if (!result.passed) problems.add('${section.name}: ${result.reason}');
+                if (!result.passed)
+                  problems.add('${section.name}: ${result.reason}');
               }
             }
             expect(problems.join('\n'), isEmpty);
@@ -857,9 +996,13 @@ void main() {
     }
   });
 
-  testWidgets('approving a pending verification records who decided', (tester) async {
+  testWidgets('approving a pending verification records who decided',
+      (tester) async {
     final admin = _FakeAdmin()..records = const [_pending];
-    await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Verifications');
+    await _openSection(
+        tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+        'Verifications');
 
     expect(find.text('Hana Adel'), findsOneWidget);
     expect(find.textContaining('Lease contract'), findsOneWidget);
@@ -904,16 +1047,24 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets("approving a student sets the end the rule gives; asking again sets none", (tester) async {
-      final admin = _FakeAdmin()..records = [record(VerificationStatus.pending)];
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Verifications');
+    testWidgets(
+        "approving a student sets the end the rule gives; asking again sets none",
+        (tester) async {
+      final admin = _FakeAdmin()
+        ..records = [record(VerificationStatus.pending)];
+      await _openSection(
+          tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+          'Verifications');
       await tester.ensureVisible(find.text('Approve'));
       await tester.tap(find.text('Approve'));
       await tester.pump();
 
       final approved = admin.decisions.single;
-      expect(approved.expiresAt,
-          Verification.approvalEnd(UserRole.student, DateTime.fromMillisecondsSinceEpoch(approved.reviewedAt)));
+      expect(
+          approved.expiresAt,
+          Verification.approvalEnd(UserRole.student,
+              DateTime.fromMillisecondsSinceEpoch(approved.reviewedAt)));
       expect(approved.expiresAt, greaterThan(approved.reviewedAt + 59 * day));
       await tester.pump(const Duration(seconds: 4));
 
@@ -921,20 +1072,30 @@ void main() {
       await tester.tap(find.text('Ask to resubmit'));
       await tester.pumpAndSettle();
       final dialog = find.byType(Dialog);
-      await tester.enterText(find.descendant(of: dialog, matching: find.byType(EditableText)), 'Blurred');
-      await tester.tap(find.descendant(of: dialog, matching: find.text('Ask to resubmit')).last);
+      await tester.enterText(
+          find.descendant(of: dialog, matching: find.byType(EditableText)),
+          'Blurred');
+      await tester.tap(find
+          .descendant(of: dialog, matching: find.text('Ask to resubmit'))
+          .last);
       await tester.pumpAndSettle();
       expect(admin.decisions.last.expiresAt, 0);
       await tester.pump(const Duration(seconds: 4));
     });
 
-    testWidgets('the expired filter shows when it ended, and approving again gives a new end', (tester) async {
+    testWidgets(
+        'the expired filter shows when it ended, and approving again gives a new end',
+        (tester) async {
       final admin = _FakeAdmin()
         ..records = [
           record(VerificationStatus.expired, expiresAt: past),
-          record(VerificationStatus.approved, expiresAt: future, name: 'Mona Adel', userId: 'student-2'),
+          record(VerificationStatus.approved,
+              expiresAt: future, name: 'Mona Adel', userId: 'student-2'),
         ];
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Verifications');
+      await _openSection(
+          tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+          'Verifications');
 
       await filter(tester, 'Expired (1)');
       expect(find.text('Omar Sami'), findsOneWidget);
@@ -948,49 +1109,62 @@ void main() {
       await tester.tap(find.text('Approve'));
       await tester.pump();
       expect(admin.decisions.single.status, VerificationStatus.approved);
-      expect(admin.decisions.single.expiresAt, greaterThan(DateTime.now().millisecondsSinceEpoch));
+      expect(admin.decisions.single.expiresAt,
+          greaterThan(DateTime.now().millisecondsSinceEpoch));
       await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('an approval shows when it ends', (tester) async {
-      final admin = _FakeAdmin()..records = [record(VerificationStatus.approved, expiresAt: future)];
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Verifications');
+      final admin = _FakeAdmin()
+        ..records = [record(VerificationStatus.approved, expiresAt: future)];
+      await _openSection(
+          tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+          'Verifications');
 
       await filter(tester, 'Approved (1)');
       expect(find.textContaining('Approval ends'), findsOneWidget);
       expect(find.textContaining('10/1/2096'), findsOneWidget);
     });
 
-    testWidgets('a card with no documents left says they were deleted', (tester) async {
-      final admin = _FakeAdmin()..records = [record(VerificationStatus.approved, documents: const [])];
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Verifications');
+    testWidgets('a card with no documents left says they were deleted',
+        (tester) async {
+      final admin = _FakeAdmin()
+        ..records = [record(VerificationStatus.approved, documents: const [])];
+      await _openSection(
+          tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+          'Verifications');
 
       await filter(tester, 'Approved (1)');
-      expect(find.text('Documents were deleted 30 days after the decision.'), findsOneWidget);
+      expect(find.text('Documents were deleted 30 days after the decision.'),
+          findsOneWidget);
       expect(find.text('No documents listed'), findsNothing);
     });
 
-    testWidgets('the account’s detail page shows the end and that documents were deleted', (tester) async {
+    testWidgets(
+        'account details omit verification data not provided by the API',
+        (tester) async {
       final admin = _FakeAdmin()
         ..accounts = [
           AdminUser(
             profile: _student.profile,
-            verification: record(VerificationStatus.expired, expiresAt: past, documents: const []),
+            verification: record(VerificationStatus.expired,
+                expiresAt: past, documents: const []),
           ),
         ];
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Users');
+      await _openSection(tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Users');
       await tester.tap(find.text('Omar Sami'));
       await tester.pumpAndSettle();
 
       final detail = find.byType(Dialog);
       Finder inDetail(Finder f) => find.descendant(of: detail, matching: f);
-      expect(inDetail(find.text('Expired')), findsOneWidget);
-      final end = inDetail(find.textContaining('Approval ended'));
-      await tester.scrollUntilVisible(end, 200, scrollable: inDetail(find.byType(Scrollable)).first);
-      expect(end, findsOneWidget);
-      final deleted = inDetail(find.text('Documents were deleted 30 days after the decision.'));
-      await tester.scrollUntilVisible(deleted, 200, scrollable: inDetail(find.byType(Scrollable)).first);
-      expect(deleted, findsOneWidget);
+      expect(inDetail(find.text('Expired')), findsNothing);
+      expect(inDetail(find.textContaining('Approval ended')), findsNothing);
+      expect(inDetail(find.textContaining('Documents were deleted')),
+          findsNothing);
+      expect(inDetail(find.text('omar@cu.edu.eg')), findsOneWidget);
     });
   });
 
@@ -998,21 +1172,36 @@ void main() {
     const phone = 'Same phone as another account';
     const document = 'Same document as another account';
     const hana = AdminUser(
-      profile: UserProfile(id: 'landlord-1', name: 'Hana Adel', email: 'hana@x.test', role: UserRole.landlord),
+      profile: UserProfile(
+          id: 'landlord-1',
+          name: 'Hana Adel',
+          email: 'hana@x.test',
+          role: UserRole.landlord),
       verification: _pending,
     );
     const omar = AdminUser(
-      profile: UserProfile(id: 'student-1', name: 'Omar Sami', email: 'omar@cu.edu.eg', role: UserRole.student),
+      profile: UserProfile(
+          id: 'student-1',
+          name: 'Omar Sami',
+          email: 'omar@cu.edu.eg',
+          role: UserRole.student),
     );
 
-    _FakeAdmin shared({List<String> samePhone = const [], List<String> sameDocument = const []}) => _FakeAdmin()
-      ..records = const [_pending]
-      ..accounts = const [hana, omar]
-      ..flags = {
-        'landlord-1': VerificationFlags(userId: 'landlord-1', samePhone: samePhone, sameDocument: sameDocument),
-      };
+    _FakeAdmin shared(
+            {List<String> samePhone = const [],
+            List<String> sameDocument = const []}) =>
+        _FakeAdmin()
+          ..records = const [_pending]
+          ..accounts = const [hana, omar]
+          ..flags = {
+            'landlord-1': VerificationFlags(
+                userId: 'landlord-1',
+                samePhone: samePhone,
+                sameDocument: sameDocument),
+          };
 
-    UniStayServices as(_FakeAdmin admin) => _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin);
+    UniStayServices as(_FakeAdmin admin) =>
+        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin);
 
     Future<void> open(WidgetTester tester, Finder finder) async {
       await tester.ensureVisible(finder);
@@ -1020,21 +1209,36 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('is said on the queue card, opens those accounts, and blocks no decision', (tester) async {
-      final admin = shared(samePhone: ['student-1'], sameDocument: ['student-1', 'deleted-7']);
+    testWidgets(
+        'is said on the queue card, opens those accounts, and blocks no decision',
+        (tester) async {
+      final admin = shared(
+          samePhone: ['student-1'], sameDocument: ['student-1', 'deleted-7']);
       await _openSection(tester, as(admin), 'Verifications');
       expect(find.text(phone), findsOneWidget);
       expect(find.text(document), findsOneWidget);
 
       await open(tester, find.text(phone));
       final list = find.byType(Dialog);
-      expect(find.descendant(of: list, matching: find.text('Omar Sami')), findsOneWidget);
-      expect(find.descendant(of: list, matching: find.textContaining('blocks nothing')), findsOneWidget);
-      expect(find.descendant(of: list, matching: find.text('This account has no profile')), findsNothing);
-      await open(tester, find.descendant(of: list, matching: find.text('Omar Sami')));
+      expect(find.descendant(of: list, matching: find.text('Omar Sami')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: list, matching: find.textContaining('blocks nothing')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: list, matching: find.text('This account has no profile')),
+          findsNothing);
+      await open(
+          tester, find.descendant(of: list, matching: find.text('Omar Sami')));
       // The account's own page, over the list.
       expect(find.byType(Dialog), findsNWidgets(2));
-      expect(find.descendant(of: find.byType(Dialog).last, matching: find.text('omar@cu.edu.eg')), findsWidgets);
+      expect(
+          find.descendant(
+              of: find.byType(Dialog).last,
+              matching: find.text('omar@cu.edu.eg')),
+          findsWidgets);
       await open(tester, find.byTooltip('Close').last);
       await open(tester, find.byTooltip('Close'));
       expect(find.byType(Dialog), findsNothing);
@@ -1052,9 +1256,11 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
-    testWidgets('a list that is not all of the accounts says there are more', (tester) async {
+    testWidgets('a list that is not all of the accounts says there are more',
+        (tester) async {
       const more = 'More accounts share this than are listed here.';
-      final admin = shared(samePhone: ['student-1'], sameDocument: ['student-1']);
+      final admin =
+          shared(samePhone: ['student-1'], sameDocument: ['student-1']);
       admin.flags = {
         'landlord-1': VerificationFlags.fromMap('landlord-1', const {
           'samePhone': ['student-1'],
@@ -1071,27 +1277,37 @@ void main() {
     });
 
     testWidgets('only the kind that is shared is said', (tester) async {
-      await _openSection(tester, as(shared(sameDocument: ['student-1'])), 'Verifications');
+      await _openSection(
+          tester, as(shared(sameDocument: ['student-1'])), 'Verifications');
       expect(find.text(document), findsOneWidget);
       expect(find.text(phone), findsNothing);
     });
 
-    testWidgets('an account sharing nothing carries no warning', (tester) async {
-      await _openSection(tester, as(_FakeAdmin()..records = const [_pending]), 'Verifications');
+    testWidgets('an account sharing nothing carries no warning',
+        (tester) async {
+      await _openSection(tester, as(_FakeAdmin()..records = const [_pending]),
+          'Verifications');
       expect(find.text('Hana Adel'), findsOneWidget);
       expect(find.text(phone), findsNothing);
       expect(find.text(document), findsNothing);
-      expect(find.text('Could not check for a reused phone number or document.'), findsNothing);
+      expect(
+          find.text('Could not check for a reused phone number or document.'),
+          findsNothing);
     });
 
-    testWidgets('warnings that cannot be read are said to be unchecked', (tester) async {
-      final admin = shared(samePhone: ['student-1'])..flagsFailure = StateError('permission-denied');
+    testWidgets('warnings that cannot be read are said to be unchecked',
+        (tester) async {
+      final admin = shared(samePhone: ['student-1'])
+        ..flagsFailure = StateError('permission-denied');
       await _openSection(tester, as(admin), 'Verifications');
-      expect(find.text('Could not check for a reused phone number or document.'), findsOneWidget);
+      expect(
+          find.text('Could not check for a reused phone number or document.'),
+          findsOneWidget);
       expect(find.text(phone), findsNothing);
     });
 
-    testWidgets('accounts that fail to load can be tried again', (tester) async {
+    testWidgets('accounts that fail to load can be tried again',
+        (tester) async {
       final admin = shared(samePhone: ['student-1'])..userFailures = 1;
       await _openSection(tester, as(admin), 'Verifications');
       await open(tester, find.text(phone));
@@ -1100,37 +1316,31 @@ void main() {
       expect(find.text('Omar Sami'), findsOneWidget);
     });
 
-    testWidgets('is said on the account’s detail page, and opens the other account', (tester) async {
-      final admin = shared(samePhone: ['student-1'], sameDocument: ['student-1']);
+    testWidgets(
+        'account details omit identity warnings not provided by the API',
+        (tester) async {
+      final admin =
+          shared(samePhone: ['student-1'], sameDocument: ['student-1']);
       await _openSection(tester, as(admin), 'Users');
       await open(tester, find.text('Hana Adel'));
 
       final detail = find.byType(Dialog);
-      final warning = find.descendant(of: detail, matching: find.text(document));
-      await tester.scrollUntilVisible(warning, 200,
-          scrollable: find.descendant(of: detail, matching: find.byType(Scrollable)).first);
-      expect(find.descendant(of: detail, matching: find.text(phone)), findsOneWidget);
-      await open(tester, warning);
-      final row = find.descendant(of: find.byType(Dialog).last, matching: find.text('Omar Sami'));
-      await open(tester, row);
-      expect(find.byType(Dialog), findsNWidgets(3));
-
-      // Suspending the other account from there is kept in the list.
-      final top = find.byType(Dialog).last;
-      final suspend = find.descendant(of: top, matching: find.widgetWithText(InkWell, 'Suspend account'));
-      await tester.scrollUntilVisible(suspend, 200,
-          scrollable: find.descendant(of: top, matching: find.byType(Scrollable)).first);
-      await open(tester, suspend);
-      final reason = find.byType(Dialog).last;
-      await tester.enterText(find.descendant(of: reason, matching: find.byType(EditableText)), 'Copied papers');
-      await tester.tap(find.descendant(of: reason, matching: find.text('Suspend account')).last);
-      await tester.pumpAndSettle();
-      expect(admin.suspensions, {'student-1': 'Copied papers'});
-      await tester.pump(const Duration(seconds: 4));
+      expect(find.descendant(of: detail, matching: find.text(phone)),
+          findsNothing);
+      expect(find.descendant(of: detail, matching: find.text(document)),
+          findsNothing);
+      expect(find.descendant(of: detail, matching: find.text('Hana Adel')),
+          findsOneWidget);
+      expect(
+          find.descendant(of: detail, matching: find.text('Suspend account')),
+          findsNWidgets(2));
     });
 
     testWidgets('is said in Arabic', (tester) async {
-      await _openSection(tester, as(shared(samePhone: ['student-1'], sameDocument: ['student-1'])), 'Verifications');
+      await _openSection(
+          tester,
+          as(shared(samePhone: ['student-1'], sameDocument: ['student-1'])),
+          'Verifications');
       await open(tester, find.text('العربية'));
       expect(find.text('رقم الهاتف نفسه في حساب آخر'), findsOneWidget);
       expect(find.text('المستند نفسه في حساب آخر'), findsOneWidget);
@@ -1138,15 +1348,23 @@ void main() {
     });
   });
 
-  testWidgets('requiring verification is off, and each change is confirmed first', (tester) async {
+  testWidgets(
+      'requiring verification is off, and each change is confirmed first',
+      (tester) async {
     final verifications = _FakeVerifications();
     final admin = _FakeAdmin()..onEnforce = verifications.change;
-    await _openSection(tester,
-        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin, verifications: verifications), 'Verifications');
+    await _openSection(
+        tester,
+        _services(
+            auth: _FakeAuth(uid: 'admin-1'),
+            admin: admin,
+            verifications: verifications),
+        'Verifications');
     final toggle = find.widgetWithText(SwitchListTile, 'Require verification');
     bool on() => tester.widget<SwitchListTile>(toggle).value;
     Future<void> answer(String label) async {
-      await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.text(label)));
+      await tester.tap(
+          find.descendant(of: find.byType(Dialog), matching: find.text(label)));
       await tester.pumpAndSettle();
     }
 
@@ -1173,11 +1391,18 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('each document opens in a dialog, downloaded only when asked for', (tester) async {
-    final verifications = _FakeVerifications(files: {_idPath: _png, _brokenPath: null});
+  testWidgets('each document opens in a dialog, downloaded only when asked for',
+      (tester) async {
+    final verifications =
+        _FakeVerifications(files: {_idPath: _png, _brokenPath: null});
     final admin = _FakeAdmin()..records = const [_withFiles];
-    await _openSection(tester,
-        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin, verifications: verifications), 'Verifications');
+    await _openSection(
+        tester,
+        _services(
+            auth: _FakeAuth(uid: 'admin-1'),
+            admin: admin,
+            verifications: verifications),
+        'Verifications');
 
     expect(find.textContaining('verification_docs/student-1/'), findsOneWidget);
     expect(find.textContaining('Open Student ID'), findsNothing);
@@ -1196,7 +1421,9 @@ void main() {
     }
 
     await open('Open National ID 1');
-    expect(find.descendant(of: find.byType(Dialog), matching: find.byType(Image)), findsOneWidget);
+    expect(
+        find.descendant(of: find.byType(Dialog), matching: find.byType(Image)),
+        findsOneWidget);
     await close();
     await open('Open Proof of right to rent 2');
     expect(find.text('This file does not exist.'), findsOneWidget);
@@ -1208,30 +1435,40 @@ void main() {
     expect(verifications.read, [_idPath, _leasePath, _brokenPath]);
   });
 
-  testWidgets('rejecting a verification needs a written reason', (tester) async {
+  testWidgets('rejecting a verification needs a written reason',
+      (tester) async {
     final admin = _FakeAdmin()..records = const [_pending];
-    await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Verifications');
+    await _openSection(
+        tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+        'Verifications');
 
     await tester.ensureVisible(find.text('Reject'));
     await tester.tap(find.text('Reject'));
     await tester.pumpAndSettle();
     final dialog = find.byType(Dialog);
-    await tester.tap(find.descendant(of: dialog, matching: find.text('Reject')).last);
+    await tester
+        .tap(find.descendant(of: dialog, matching: find.text('Reject')).last);
     await tester.pump();
     expect(find.text('Write a reason first.'), findsOneWidget);
     expect(admin.decisions, isEmpty);
 
-    await tester.enterText(find.descendant(of: dialog, matching: find.byType(EditableText)), 'The ID is unreadable');
-    await tester.tap(find.descendant(of: dialog, matching: find.text('Reject')).last);
+    await tester.enterText(
+        find.descendant(of: dialog, matching: find.byType(EditableText)),
+        'The ID is unreadable');
+    await tester
+        .tap(find.descendant(of: dialog, matching: find.text('Reject')).last);
     await tester.pumpAndSettle();
     expect(admin.decisions.single.status, VerificationStatus.rejected);
     expect(admin.decisions.single.note, 'The ID is unreadable');
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('users can be searched, and suspending one asks why', (tester) async {
+  testWidgets('users can be searched, and suspending one asks why',
+      (tester) async {
     final admin = _FakeAdmin()..accounts = const [_student];
-    await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Users');
+    await _openSection(tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Users');
 
     await tester.enterText(find.byType(EditableText).first, 'nobody');
     await tester.pumpAndSettle();
@@ -1242,15 +1479,21 @@ void main() {
     await tester.tap(find.text('Omar Sami'));
     await tester.pumpAndSettle();
     final detail = find.byType(Dialog);
-    final suspend = find.descendant(of: detail, matching: find.widgetWithText(InkWell, 'Suspend account'));
+    final suspend = find.descendant(
+        of: detail, matching: find.widgetWithText(InkWell, 'Suspend account'));
     await tester.scrollUntilVisible(suspend, 200,
-        scrollable: find.descendant(of: detail, matching: find.byType(Scrollable)).first);
+        scrollable: find
+            .descendant(of: detail, matching: find.byType(Scrollable))
+            .first);
     await tester.tap(suspend);
     await tester.pumpAndSettle();
 
     final reason = find.byType(Dialog).last;
-    await tester.enterText(find.descendant(of: reason, matching: find.byType(EditableText)), 'Fake listings');
-    await tester.tap(find.descendant(of: reason, matching: find.text('Suspend account')));
+    await tester.enterText(
+        find.descendant(of: reason, matching: find.byType(EditableText)),
+        'Fake listings');
+    await tester.tap(
+        find.descendant(of: reason, matching: find.text('Suspend account')));
     await tester.pumpAndSettle();
 
     expect(admin.suspensions, {'student-1': 'Fake listings'});
@@ -1258,9 +1501,35 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('only the landlords of the requests shown are asked for their names, once', (tester) async {
+  testWidgets('user moderation does not load Firebase Storage avatars',
+      (tester) async {
+    final admin = _FakeAdmin()
+      ..accounts = const [
+        AdminUser(
+          profile: UserProfile(
+            id: 'student-1',
+            name: 'Omar Sami',
+            email: 'omar@cu.edu.eg',
+            role: UserRole.student,
+            avatarUrl: 'https://firebasestorage.googleapis.com/avatar.png',
+          ),
+        ),
+      ];
+    await _openSection(tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Users');
+
+    expect(find.byType(Image), findsNothing);
+    await tester.tap(find.text('Omar Sami'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets(
+      'only the landlords of the requests shown are asked for their names, once',
+      (tester) async {
     final admin = _FakeAdmin()..requests = const [_request];
-    await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Bookings');
+    await _openSection(tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Bookings');
 
     expect(admin.namesAsked, [
       {_request.landlordId},
@@ -1273,12 +1542,14 @@ void main() {
 
   testWidgets('deleting a request confirms first', (tester) async {
     final admin = _FakeAdmin()..requests = const [_request];
-    await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Bookings');
+    await _openSection(tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Bookings');
 
     await tester.tap(find.byTooltip('Delete'));
     await tester.pumpAndSettle();
     expect(admin.deletedBookings, isEmpty);
-    await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.text('Delete')));
+    await tester.tap(find.descendant(
+        of: find.byType(Dialog), matching: find.text('Delete')));
     await tester.pumpAndSettle();
 
     expect(admin.deletedBookings, ['booking-1']);
@@ -1286,31 +1557,47 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('featuring a listing is written to the activity log', (tester) async {
+  testWidgets('featuring a listing is written to the activity log',
+      (tester) async {
     final admin = _FakeAdmin();
     final properties = _FakeProperties(pages: [
       PropertyPage(items: [_listing()], hasMore: false),
     ]);
     await _openSection(
-        tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin, properties: properties), 'Listings');
+        tester,
+        _services(
+            auth: _FakeAuth(uid: 'admin-1'),
+            admin: admin,
+            properties: properties),
+        'Listings');
 
-    await tester.enterText(find.byType(EditableText).first, 'nothing like this');
+    await tester.enterText(
+        find.byType(EditableText).first, 'nothing like this');
     await tester.pumpAndSettle();
     expect(find.text('Sunrise Residence'), findsNothing);
-    expect(find.text('No listing matches in the loaded pages.'), findsOneWidget);
+    expect(
+        find.text('No listing matches in the loaded pages.'), findsOneWidget);
   });
 
   group('inspection mark', () {
-    const mark = Inspection(date: '2026-11-20', note: 'Checked the rooms.', at: 1);
+    const mark =
+        Inspection(date: '2026-11-20', note: 'Checked the rooms.', at: 1);
 
     Future<(_FakeAdmin, _FakeProperties)> openListings(WidgetTester tester,
         {Inspection? stored, Property? live}) async {
       final admin = _FakeAdmin();
       final properties = _FakeProperties(live: live, pages: [
-        PropertyPage(items: [_listing().copyWith(inspection: () => stored)], hasMore: false),
+        PropertyPage(
+            items: [_listing().copyWith(inspection: () => stored)],
+            hasMore: false),
       ]);
       await _openSection(
-          tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin, properties: properties), 'Listings');
+          tester,
+          _services(
+              auth: _FakeAuth(uid: 'admin-1'),
+              admin: admin,
+              properties: properties),
+          'Listings');
       return (admin, properties);
     }
 
@@ -1320,23 +1607,32 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder inDialog(String text) => find.descendant(of: find.byType(Dialog), matching: find.text(text));
+    Finder inDialog(String text) =>
+        find.descendant(of: find.byType(Dialog), matching: find.text(text));
 
-    testWidgets('marking asks for a note, saves today with it, and shows the badge', (tester) async {
+    testWidgets(
+        'marking asks for a note, saves today with it, and shows the badge',
+        (tester) async {
       final (admin, _) = await openListings(tester);
       expect(find.byType(InspectedBadge), findsNothing);
 
       await tap(tester, find.text('Mark inspected'));
-      expect(find.textContaining('Every user can see the date and the note'), findsOneWidget);
+      expect(find.textContaining('Every user can see the date and the note'),
+          findsOneWidget);
       // A note of spaces is no note.
-      await tester.enterText(find.descendant(of: find.byType(Dialog), matching: find.byType(EditableText)), '   ');
+      await tester.enterText(
+          find.descendant(
+              of: find.byType(Dialog), matching: find.byType(EditableText)),
+          '   ');
       await tap(tester, inDialog('Mark inspected'));
       expect(find.text('Write a short note first.'), findsOneWidget);
       expect(admin.inspections, isEmpty);
 
       final today = Inspection.latestDay(DateTime.now());
       await tester.enterText(
-          find.descendant(of: find.byType(Dialog), matching: find.byType(EditableText)), '  Matches the photos. ');
+          find.descendant(
+              of: find.byType(Dialog), matching: find.byType(EditableText)),
+          '  Matches the photos. ');
       await tap(tester, inDialog('Mark inspected'));
 
       final (id, saved, by) = admin.inspections.single;
@@ -1344,7 +1640,8 @@ void main() {
       expect(saved!.note, 'Matches the photos.');
       expect(saved.date, isoDate(today));
       expect(saved.at, greaterThan(0));
-      expect(find.text('Inspected ${formatDate(today.millisecondsSinceEpoch)}'), findsOneWidget);
+      expect(find.text('Inspected ${formatDate(today.millisecondsSinceEpoch)}'),
+          findsOneWidget);
       expect(find.text('Remove inspection'), findsOneWidget);
       expect(find.text('Mark inspected'), findsNothing);
       await tester.pump(const Duration(seconds: 4));
@@ -1360,7 +1657,9 @@ void main() {
       expect(find.byType(InspectedBadge), findsNothing);
     });
 
-    testWidgets('the details show the note, and removing the mark confirms first', (tester) async {
+    testWidgets(
+        'the details show the note, and removing the mark confirms first',
+        (tester) async {
       final (admin, _) = await openListings(tester, stored: mark);
       expect(find.text('Inspected 11/20/2026'), findsOneWidget);
       await tap(tester, find.text('Details'));
@@ -1379,16 +1678,23 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
-    testWidgets('a listing changed since it was loaded is not marked, and is shown as it is now', (tester) async {
-      final (admin, _) = await openListings(tester, live: _listing(title: 'Another Flat'));
-      admin.inspectionFailure = const AppFailure('changed', code: FailureCodes.listingChanged);
+    testWidgets(
+        'a listing changed since it was loaded is not marked, and is shown as it is now',
+        (tester) async {
+      final (admin, _) =
+          await openListings(tester, live: _listing(title: 'Another Flat'));
+      admin.inspectionFailure =
+          const AppFailure('changed', code: FailureCodes.listingChanged);
 
       await tap(tester, find.text('Mark inspected'));
       await tester.enterText(
-          find.descendant(of: find.byType(Dialog), matching: find.byType(EditableText)), 'Seen.');
+          find.descendant(
+              of: find.byType(Dialog), matching: find.byType(EditableText)),
+          'Seen.');
       await tap(tester, inDialog('Mark inspected'));
 
-      expect(find.textContaining('This listing changed since it was loaded'), findsOneWidget);
+      expect(find.textContaining('This listing changed since it was loaded'),
+          findsOneWidget);
       expect(find.text('Another Flat'), findsOneWidget);
       expect(find.text('Sunrise Residence'), findsNothing);
       expect(find.byType(InspectedBadge), findsNothing);
@@ -1401,10 +1707,13 @@ void main() {
 
       await tap(tester, find.text('Mark inspected'));
       await tester.enterText(
-          find.descendant(of: find.byType(Dialog), matching: find.byType(EditableText)), 'Seen.');
+          find.descendant(
+              of: find.byType(Dialog), matching: find.byType(EditableText)),
+          'Seen.');
       await tap(tester, inDialog('Mark inspected'));
 
-      expect(find.text('Could not update the listing. Please try again.'), findsOneWidget);
+      expect(find.text('Could not update the listing. Please try again.'),
+          findsOneWidget);
       expect(find.byType(InspectedBadge), findsNothing);
       await tester.pump(const Duration(seconds: 4));
     });
@@ -1413,11 +1722,20 @@ void main() {
       final admin = _FakeAdmin()
         ..entries.addAll(const [
           AdminLogEntry(
-              adminId: 'admin-1', action: AdminAction.listingInspected, targetId: 'listing-1', createdAt: 2),
+              adminId: 'admin-1',
+              action: AdminAction.listingInspected,
+              targetId: 'listing-1',
+              createdAt: 2),
           AdminLogEntry(
-              adminId: 'admin-1', action: AdminAction.listingInspectionRemoved, targetId: 'listing-2', createdAt: 1),
+              adminId: 'admin-1',
+              action: AdminAction.listingInspectionRemoved,
+              targetId: 'listing-2',
+              createdAt: 1),
         ]);
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Activity log');
+      await _openSection(
+          tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+          'Activity log');
 
       expect(find.text('Marked listing inspected'), findsOneWidget);
       expect(find.text('Removed inspection mark'), findsOneWidget);
@@ -1426,52 +1744,56 @@ void main() {
 
   group('a listing hidden from students', () {
     const landlord = AdminUser(
-      profile: UserProfile(id: 'landlord-1', name: 'Hana Adel', email: 'hana@x.test', role: UserRole.landlord),
+      profile: UserProfile(
+          id: 'landlord-1',
+          name: 'Hana Adel',
+          email: 'hana@x.test',
+          role: UserRole.landlord),
     );
 
-    testWidgets('is marked in the listings, and a shown one is not', (tester) async {
+    testWidgets('is marked in the listings, and a shown one is not',
+        (tester) async {
       final properties = _FakeProperties(pages: [
-        PropertyPage(items: [_listing().copyWith(hidden: true), _listing()], hasMore: false),
+        PropertyPage(
+            items: [_listing().copyWith(hidden: true), _listing()],
+            hasMore: false),
       ]);
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties), 'Listings');
+      await _openSection(
+          tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties),
+          'Listings');
 
       expect(find.text('Sunrise Residence'), findsNWidgets(2));
       expect(find.text('Hidden from students'), findsOneWidget);
     });
 
-    testWidgets('is marked on its landlord’s detail page, where suspending says what it hides', (tester) async {
+    testWidgets('account details omit listing activity not provided by the API',
+        (tester) async {
       final admin = _FakeAdmin()
         ..accounts = const [landlord]
-        ..activity = UserActivity(listings: [_listing().copyWith(hidden: true), _listing()]);
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Users');
+        ..activity = UserActivity(
+            listings: [_listing().copyWith(hidden: true), _listing()]);
+      await _openSection(tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Users');
       await tester.tap(find.text('Hana Adel'));
       await tester.pumpAndSettle();
 
-      final detail = find.byType(Dialog);
-      final scrollable = find.descendant(of: detail, matching: find.byType(Scrollable)).first;
-      final effect = find.textContaining("A landlord's listings are hidden from students");
-      await tester.scrollUntilVisible(effect, 200, scrollable: scrollable);
-      expect(effect, findsOneWidget);
-      final suspend = find.descendant(of: detail, matching: find.widgetWithText(InkWell, 'Suspend account'));
-      await tester.scrollUntilVisible(suspend, 200, scrollable: scrollable);
-      await tester.tap(suspend);
-      await tester.pumpAndSettle();
-      expect(
-          find.descendant(of: find.byType(Dialog).last, matching: effect), findsOneWidget);
-      await tester.tap(find.descendant(of: find.byType(Dialog).last, matching: find.text('Cancel')));
-      await tester.pumpAndSettle();
-
-      final mark = find.text('Hidden from students');
-      await tester.scrollUntilVisible(mark, 200, scrollable: scrollable);
-      expect(mark, findsOneWidget);
+      expect(find.text('Sunrise Residence'), findsNothing);
+      expect(find.text('Hidden from students'), findsNothing);
+      expect(find.text('Suspend account'), findsNWidgets(2));
     });
   });
 
-  testWidgets("a listing's details show the phone stored apart from it", (tester) async {
+  testWidgets("a listing's details show the phone stored apart from it",
+      (tester) async {
     final properties = _FakeProperties(pages: [
       PropertyPage(items: [_listing()], hasMore: false),
-    ])..phones['listing-1'] = '0100000001';
-    await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties), 'Listings');
+    ])
+      ..phones['listing-1'] = '0100000001';
+    await _openSection(
+        tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties),
+        'Listings');
 
     expect(find.text('0100000001'), findsNothing);
     await tester.ensureVisible(find.text('Details'));
@@ -1481,12 +1803,36 @@ void main() {
     expect(find.text('0100000001'), findsOneWidget);
   });
 
-  testWidgets('the overview shows what is waiting and opens it', (tester) async {
+  testWidgets('listing moderation does not load Firebase Storage photos',
+      (tester) async {
+    final properties = _FakeProperties(pages: [
+      PropertyPage(items: [
+        _listing(photos: const [
+          'https://firebasestorage.googleapis.com/listing.jpg'
+        ])
+      ], hasMore: false),
+    ]);
+    await _openSection(
+        tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties),
+        'Listings');
+
+    await tester.ensureVisible(find.text('Details'));
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Photo review is not available through the API yet.'),
+        findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('the overview shows what is waiting and opens it',
+      (tester) async {
     final admin = _FakeAdmin()
       ..stats = const AdminBreakdown(pendingVerifications: 4)
       ..records = const [_pending];
-    await tester.pumpWidget(AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin)));
-    await tester.pumpAndSettle();
+    await _openSection(tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Overview');
 
     final waiting = find.text('Pending verifications');
     await tester.ensureVisible(waiting);
@@ -1496,22 +1842,34 @@ void main() {
     expect(find.text('Hana Adel'), findsOneWidget);
   });
 
-  testWidgets('a narrow window reaches every section through the drawer', (tester) async {
+  testWidgets('the narrow drawer exposes only API-backed sections',
+      (tester) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'))));
+    await tester.pumpWidget(
+        AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'))));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Activity log'));
+    expect(
+        find.widgetWithIcon(ListTile, AdminSection.users.icon), findsOneWidget);
+    expect(find.widgetWithIcon(ListTile, AdminSection.listings.icon),
+        findsOneWidget);
+    for (final section in AdminSection.values
+        .where((s) => !AdminSection.available.contains(s))) {
+      expect(find.widgetWithIcon(ListTile, section.icon), findsNothing,
+          reason: '${section.name} is unfinished');
+    }
+    await tester.tap(find.widgetWithText(ListTile, 'Listings'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No admin actions yet.'), findsOneWidget);
+    expect(find.text('Listings'), findsOneWidget);
   });
 
-  testWidgets('the admin login renders in Arabic with no stray English words', (tester) async {
+  testWidgets('the admin login renders in Arabic with no stray English words',
+      (tester) async {
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('ar'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -1535,7 +1893,8 @@ void main() {
     expect(find.text('تسجيل الدخول'), findsOneWidget);
   });
 
-  testWidgets('the login has a language toggle at the top end that keeps the form and rewords the error',
+  testWidgets(
+      'the login has a language toggle at the top end that keeps the form and rewords the error',
       (tester) async {
     tester.view.physicalSize = const Size(360, 700);
     tester.view.devicePixelRatio = 1;
@@ -1561,7 +1920,9 @@ void main() {
     expect(find.text(ar.adminEnterValidEmail), findsOneWidget);
     expect(find.text(en.adminEnterValidEmail), findsNothing);
     expect(tester.getCenter(find.text('English')).dx, lessThan(180));
-    final fields = tester.widgetList<EditableText>(find.byType(EditableText)).map((f) => f.controller.text);
+    final fields = tester
+        .widgetList<EditableText>(find.byType(EditableText))
+        .map((f) => f.controller.text);
     expect(fields, ['not-an-email', 'secret123']);
     expect(tester.takeException(), isNull);
 
@@ -1580,7 +1941,8 @@ void main() {
     expect(find.text('Overview'), findsNothing);
   });
 
-  testWidgets('login rejects a malformed email without calling Firebase', (tester) async {
+  testWidgets('login rejects a malformed email without calling Firebase',
+      (tester) async {
     final auth = _FakeAuth();
     await tester.pumpWidget(AdminApp(services: _services(auth: auth)));
     await tester.pumpAndSettle();
@@ -1596,21 +1958,23 @@ void main() {
 
   testWidgets('an access check that failed can be tried again', (tester) async {
     final admin = _FailingAccessCheck();
-    await tester.pumpWidget(AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin)));
+    await tester.pumpWidget(AdminApp(
+        services: _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin)));
     await tester.pumpAndSettle();
-    expect(find.text('Platform totals'), findsNothing);
+    expect(find.text('Users'), findsNothing);
 
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
     expect(admin.isAdminCalls, 2);
-    expect(find.text('Platform totals'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Users'), findsOneWidget);
   });
 
   testWidgets('a signed-in non-admin is refused', (tester) async {
     await tester.pumpWidget(AdminApp(
-      services: _services(auth: _FakeAuth(uid: 'student-1'), admin: _FakeAdmin(admin: false)),
+      services: _services(
+          auth: _FakeAuth(uid: 'student-1'), admin: _FakeAdmin(admin: false)),
     ));
     await tester.pumpAndSettle();
 
@@ -1618,24 +1982,21 @@ void main() {
     expect(find.text('Overview'), findsNothing);
   });
 
-  testWidgets('an admin sees the overview counts', (tester) async {
-    await tester.pumpWidget(AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'))));
+  testWidgets('an admin lands on the available Users section', (tester) async {
+    await tester.pumpWidget(
+        AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'))));
     await tester.pumpAndSettle();
 
-    expect(find.text('Platform totals'), findsOneWidget);
-    expect(find.text('12'), findsOneWidget);
-    expect(find.text('Open reports'), findsOneWidget);
+    expect(find.byType(UsersScreen), findsOneWidget);
+    expect(find.byType(UsersScreen), findsOneWidget);
   });
 
   testWidgets('resolving a report calls the repository', (tester) async {
     final reports = _FakeReports();
-    await tester.pumpWidget(AdminApp(
-      services: _services(auth: _FakeAuth(uid: 'admin-1'), reports: reports),
-    ));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Reports'));
-    await tester.pumpAndSettle();
+    await _openSection(
+        tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), reports: reports),
+        'Reports');
     expect(find.text('Misleading photos'), findsOneWidget);
 
     await tester.tap(find.text('Resolve'));
@@ -1646,26 +2007,34 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('remove listing confirms the live listing details before deleting', (tester) async {
+  testWidgets(
+      'remove listing confirms the live listing details before deleting',
+      (tester) async {
     final reports = _FakeReports();
     final properties = _FakeProperties(live: _listing());
-    await tester.pumpWidget(AdminApp(
-      services: _services(auth: _FakeAuth(uid: 'admin-1'), reports: reports, properties: properties),
-    ));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Reports'));
-    await tester.pumpAndSettle();
+    await _openSection(
+        tester,
+        _services(
+            auth: _FakeAuth(uid: 'admin-1'),
+            reports: reports,
+            properties: properties),
+        'Reports');
     await tester.tap(find.text('Remove listing'));
     await tester.pumpAndSettle();
 
     final dialog = find.byType(Dialog);
     expect(dialog, findsOneWidget);
-    expect(find.descendant(of: dialog, matching: find.textContaining('4 Lamp Street')), findsOneWidget);
-    expect(find.descendant(of: dialog, matching: find.textContaining('Hana Adel')), findsOneWidget);
+    expect(
+        find.descendant(
+            of: dialog, matching: find.textContaining('4 Lamp Street')),
+        findsOneWidget);
+    expect(
+        find.descendant(of: dialog, matching: find.textContaining('Hana Adel')),
+        findsOneWidget);
     expect(properties.deleted, isEmpty);
 
-    await tester.tap(find.descendant(of: dialog, matching: find.text('Remove listing')));
+    await tester.tap(
+        find.descendant(of: dialog, matching: find.text('Remove listing')));
     await tester.pumpAndSettle();
     expect(properties.deleted, ['listing-1']);
     expect(reports.resolved, ['listing-1__student-1']);
@@ -1673,30 +2042,35 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('remove listing on an already deleted listing only resolves the report', (tester) async {
+  testWidgets(
+      'remove listing on an already deleted listing only resolves the report',
+      (tester) async {
     final reports = _FakeReports();
     final properties = _FakeProperties();
-    await tester.pumpWidget(AdminApp(
-      services: _services(auth: _FakeAuth(uid: 'admin-1'), reports: reports, properties: properties),
-    ));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Reports'));
-    await tester.pumpAndSettle();
+    await _openSection(
+        tester,
+        _services(
+            auth: _FakeAuth(uid: 'admin-1'),
+            reports: reports,
+            properties: properties),
+        'Reports');
     await tester.tap(find.text('Remove listing'));
     await tester.pumpAndSettle();
 
     expect(find.byType(Dialog), findsNothing);
     expect(properties.deleted, isEmpty);
     expect(reports.resolved, ['listing-1__student-1']);
-    expect(find.text('This listing was already removed. Report resolved.'), findsOneWidget);
+    expect(find.text('This listing was already removed. Report resolved.'),
+        findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
   });
 
   group('review reports', () {
-    Future<(_FakeAdmin, _FakeReports, _FakeReviews)> openReports(WidgetTester tester,
-        {Review? live = _review, ReviewReport? filed}) async {
+    Future<(_FakeAdmin, _FakeReports, _FakeReviews)> openReports(
+        WidgetTester tester,
+        {Review? live = _review,
+        ReviewReport? filed}) async {
       final admin = _FakeAdmin();
       final reports = _FakeReports(reviews: [filed ?? _reviewReport()]);
       final reviews = _FakeReviews(0, live);
@@ -1719,20 +2093,26 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder inDialog(String text) => find.descendant(of: find.byType(Dialog), matching: find.text(text));
+    Finder inDialog(String text) =>
+        find.descendant(of: find.byType(Dialog), matching: find.text(text));
 
-    testWidgets('shows the review text, the listing, the reporter and the reason', (tester) async {
+    testWidgets(
+        'shows the review text, the listing, the reporter and the reason',
+        (tester) async {
       await openReports(tester);
 
       expect(find.text('"Awful people."'), findsOneWidget);
       expect(find.text('Sunrise Residence'), findsOneWidget);
       expect(find.text('Reported by Hana Adel'), findsOneWidget);
-      expect(find.textContaining('Reason: Abusive or offensive review'), findsOneWidget);
+      expect(find.textContaining('Reason: Abusive or offensive review'),
+          findsOneWidget);
       expect(find.text('Delete review'), findsOneWidget);
       expect(find.text('Dismiss'), findsOneWidget);
     });
 
-    testWidgets('Delete review confirms first, then deletes it, resolves the report and logs it', (tester) async {
+    testWidgets(
+        'Delete review confirms first, then deletes it, resolves the report and logs it',
+        (tester) async {
       final (admin, reports, reviews) = await openReports(tester);
 
       await tap(tester, find.text('Delete review'));
@@ -1752,7 +2132,8 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
-    testWidgets('Dismiss keeps the review, resolves the report and logs it', (tester) async {
+    testWidgets('Dismiss keeps the review, resolves the report and logs it',
+        (tester) async {
       final (admin, reports, reviews) = await openReports(tester);
 
       await tap(tester, find.text('Dismiss'));
@@ -1760,16 +2141,23 @@ void main() {
       expect(reviews.deleted, isEmpty);
       expect(reports.resolvedReviews, [_reviewReport().id]);
       final entry = admin.entries.single;
-      expect((entry.action, entry.targetId), (AdminAction.reviewReportDismissed, _review.id));
+      expect((entry.action, entry.targetId),
+          (AdminAction.reviewReportDismissed, _review.id));
       await tester.pump(const Duration(seconds: 4));
     });
 
     for (final (name, live, filed) in <(String, Review?, ReviewReport?)>[
       ('already removed', null, null),
-      ('replaced by a newer one', _review, _reviewReport(text: 'An earlier comment.')),
+      (
+        'replaced by a newer one',
+        _review,
+        _reviewReport(text: 'An earlier comment.')
+      ),
     ]) {
-      testWidgets('a review $name only has its report resolved', (tester) async {
-        final (admin, reports, reviews) = await openReports(tester, live: live, filed: filed);
+      testWidgets('a review $name only has its report resolved',
+          (tester) async {
+        final (admin, reports, reviews) =
+            await openReports(tester, live: live, filed: filed);
 
         await tap(tester, find.text('Delete review'));
 
@@ -1777,7 +2165,10 @@ void main() {
         expect(reviews.deleted, isEmpty);
         expect(reports.resolvedReviews, [_reviewReport().id]);
         expect(admin.entries, isEmpty);
-        expect(find.text('This review was already removed or replaced. Report resolved.'), findsOneWidget);
+        expect(
+            find.text(
+                'This review was already removed or replaced. Report resolved.'),
+            findsOneWidget);
         await tester.pump(const Duration(seconds: 4));
       });
     }
@@ -1791,18 +2182,6 @@ void main() {
       expect(find.text('"Awful people."'), findsOneWidget);
       expect(find.text('Delete review'), findsNothing);
       expect(find.text('Dismiss'), findsNothing);
-    });
-
-    testWidgets('the overview counts them as waiting and opens the reports', (tester) async {
-      final admin = _FakeAdmin()..stats = const AdminBreakdown(openReviewReports: 3);
-      await tester.pumpWidget(AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin)));
-      await tester.pumpAndSettle();
-
-      final waiting = find.text('Open review reports');
-      await tester.ensureVisible(waiting);
-      await tap(tester, waiting);
-
-      expect(find.text('Review reports'), findsOneWidget);
     });
   });
 
@@ -1827,7 +2206,8 @@ void main() {
         'Message reports',
         () => _FakeReports(messages: [
               _messageReport(0, 'open'),
-              for (var i = 1; i <= newer; i++) _messageReport(i, i.isEven ? 'resolved' : 'dismissed'),
+              for (var i = 1; i <= newer; i++)
+                _messageReport(i, i.isEven ? 'resolved' : 'dismissed'),
             ]),
         '"Message 0"',
         'openMessages',
@@ -1838,7 +2218,11 @@ void main() {
         () => _FakeReports(reviews: [
               _reviewReport(id: 'old', createdAt: 0, text: 'Comment 0'),
               for (var i = 1; i <= newer; i++)
-                _reviewReport(id: 'new-$i', createdAt: i, status: 'resolved', text: 'Comment $i'),
+                _reviewReport(
+                    id: 'new-$i',
+                    createdAt: i,
+                    status: 'resolved',
+                    text: 'Comment $i'),
             ]),
         '"Comment 0"',
         'openReviews',
@@ -1847,10 +2231,14 @@ void main() {
     ];
 
     for (final (kind, build, oldest, open, resolved) in kinds) {
-      testWidgets('$kind: an open one older than $newer resolved ones is shown, and the resolved are capped',
+      testWidgets(
+          '$kind: an open one older than $newer resolved ones is shown, and the resolved are capped',
           (tester) async {
         final reports = build();
-        await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), reports: reports), 'Reports');
+        await _openSection(
+            tester,
+            _services(auth: _FakeAuth(uid: 'admin-1'), reports: reports),
+            'Reports');
         await tester.tap(find.text(kind));
         await tester.pumpAndSettle();
 
@@ -1863,29 +2251,44 @@ void main() {
 
         expect(find.text(oldest), findsNothing);
         expect(reports.queries.last, (resolved, PageSizes.resolvedReports));
-        final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+        final list = find
+            .descendant(
+                of: find.byType(ListView), matching: find.byType(Scrollable))
+            .first;
         // The 100 newest of the resolved ones, and no further page.
-        final last = oldest.replaceAll('0', '${newer - PageSizes.resolvedReports + 1}');
-        await tester.scrollUntilVisible(find.text(last), 600, scrollable: list, maxScrolls: 200);
+        final last =
+            oldest.replaceAll('0', '${newer - PageSizes.resolvedReports + 1}');
+        await tester.scrollUntilVisible(find.text(last), 600,
+            scrollable: list, maxScrolls: 200);
         expect(find.text('Load more'), findsNothing);
       });
     }
 
     testWidgets('Load more reaches every open report', (tester) async {
       const count = PageSizes.reports * 2 + 5;
-      final reports = _FakeReports(listings: [for (var i = 0; i < count; i++) _listingReport(i, 'open')]);
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), reports: reports), 'Reports');
-      final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+      final reports = _FakeReports(listings: [
+        for (var i = 0; i < count; i++) _listingReport(i, 'open')
+      ]);
+      await _openSection(
+          tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), reports: reports),
+          'Reports');
+      final list = find
+          .descendant(
+              of: find.byType(ListView), matching: find.byType(Scrollable))
+          .first;
 
       for (var page = 1; page <= 2; page++) {
-        await tester.scrollUntilVisible(find.text('Load more'), 600, scrollable: list, maxScrolls: 200);
+        await tester.scrollUntilVisible(find.text('Load more'), 600,
+            scrollable: list, maxScrolls: 200);
         // Built just off screen is not yet in reach.
         await tester.ensureVisible(find.text('Load more'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Load more'));
         await tester.pumpAndSettle();
       }
-      await tester.scrollUntilVisible(find.text('Listing 0'), 600, scrollable: list, maxScrolls: 200);
+      await tester.scrollUntilVisible(find.text('Listing 0'), 600,
+          scrollable: list, maxScrolls: 200);
 
       expect(find.text('Load more'), findsNothing);
       expect(reports.queries, [
@@ -1907,7 +2310,8 @@ void main() {
           reviewedAt: status == VerificationStatus.pending ? 0 : i + 2,
         );
 
-    testWidgets('each status is read a page at a time, with exact counts', (tester) async {
+    testWidgets('each status is read a page at a time, with exact counts',
+        (tester) async {
       tester.view.physicalSize = const Size(1200, 40000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -1917,7 +2321,10 @@ void main() {
           for (var i = 0; i < 70; i++) record(i, VerificationStatus.rejected),
           record(0, VerificationStatus.expired),
         ];
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Verifications');
+      await _openSection(
+          tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+          'Verifications');
 
       // Counted by the server, not from the page that is loaded.
       expect(find.text('Pending review (120)'), findsOneWidget);
@@ -1936,7 +2343,8 @@ void main() {
       }
       expect(find.text('pending person 119'), findsOneWidget);
       expect(find.text('Load more'), findsNothing);
-      expect(admin.verificationQueries, contains((VerificationStatus.pending, 150)));
+      expect(admin.verificationQueries,
+          contains((VerificationStatus.pending, 150)));
 
       // Another status starts from its first page, newest first, and reaches all of it.
       await tester.ensureVisible(find.text('Rejected (70)'));
@@ -1958,13 +2366,20 @@ void main() {
       expect(find.text('Load more'), findsOneWidget);
     });
 
-    testWidgets('the counts follow a submission that arrives under another filter', (tester) async {
-      final admin = _FakeAdmin()..records = [record(0, VerificationStatus.rejected)];
-      await _openSection(tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Verifications');
+    testWidgets(
+        'the counts follow a submission that arrives under another filter',
+        (tester) async {
+      final admin = _FakeAdmin()
+        ..records = [record(0, VerificationStatus.rejected)];
+      await _openSection(
+          tester,
+          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+          'Verifications');
       await tester.tap(find.text('Rejected (1)'));
       await tester.pumpAndSettle();
 
-      admin.setRecords([...admin.records, record(5, VerificationStatus.pending)]);
+      admin.setRecords(
+          [...admin.records, record(5, VerificationStatus.pending)]);
       await tester.pumpAndSettle();
 
       expect(find.text('Pending review (1)'), findsOneWidget);
@@ -1972,34 +2387,30 @@ void main() {
     });
   });
 
-  testWidgets('the hidden marks on an open account page follow the listings', (tester) async {
+  testWidgets('account details omit listing activity not provided by the API',
+      (tester) async {
     const landlord = AdminUser(
-      profile: UserProfile(id: 'landlord-1', name: 'Hana Adel', email: 'hana@x.test', role: UserRole.landlord),
+      profile: UserProfile(
+          id: 'landlord-1',
+          name: 'Hana Adel',
+          email: 'hana@x.test',
+          role: UserRole.landlord),
     );
     final admin = _FakeAdmin()
       ..accounts = const [landlord]
       ..activity = UserActivity(listings: [_listing()]);
-    final properties = _FakeProperties();
-    await _openSection(
-        tester, _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin, properties: properties), 'Users');
+    await _openSection(tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Users');
     await tester.tap(find.text('Hana Adel'));
     await tester.pumpAndSettle();
-    final scrollable =
-        find.descendant(of: find.byType(Dialog), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.textContaining('Sunrise Residence'), 200, scrollable: scrollable);
+    expect(find.text('Sunrise Residence'), findsNothing);
     expect(find.text('Hidden from students'), findsNothing);
-
-    // The functions hide the listing a moment after a suspension; the dialog stays open.
-    properties.landlordListings.add([_listing().copyWith(hidden: true)]);
-    await tester.pumpAndSettle();
-    expect(find.text('Hidden from students'), findsOneWidget);
-
-    properties.landlordListings.add([_listing()]);
-    await tester.pumpAndSettle();
-    expect(find.text('Hidden from students'), findsNothing);
+    expect(find.text('Suspend account'), findsNWidgets(2));
   });
 
-  testWidgets('the admin verification email waits 60 seconds before it can be sent again', (tester) async {
+  testWidgets(
+      'the admin verification email waits 60 seconds before it can be sent again',
+      (tester) async {
     final auth = _FakeAuth(uid: 'admin-1', verified: false);
     await tester.pumpWidget(AdminApp(services: _services(auth: auth)));
     await tester.pumpAndSettle();
@@ -2014,14 +2425,17 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('an unverified admin account sees the verification gate and is not checked against the admin list',
+  testWidgets(
+      'an unverified admin account sees the verification gate and is not checked against the admin list',
       (tester) async {
     final auth = _FakeAuth(uid: 'admin-1', verified: false);
     final admin = _FakeAdmin();
-    await tester.pumpWidget(AdminApp(services: _services(auth: auth, admin: admin)));
+    await tester
+        .pumpWidget(AdminApp(services: _services(auth: auth, admin: admin)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Verify your email to use the admin dashboard.'), findsOneWidget);
+    expect(find.text('Verify your email to use the admin dashboard.'),
+        findsOneWidget);
     expect(admin.isAdminCalls, 0);
     expect(find.text('Overview'), findsNothing);
 
@@ -2031,10 +2445,13 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('after the link is clicked, I have verified opens the dashboard for an admin', (tester) async {
+  testWidgets(
+      'after the link is clicked, I have verified opens the dashboard for an admin',
+      (tester) async {
     final auth = _FakeAuth(uid: 'admin-1', verified: false);
     final admin = _FakeAdmin();
-    await tester.pumpWidget(AdminApp(services: _services(auth: auth, admin: admin)));
+    await tester
+        .pumpWidget(AdminApp(services: _services(auth: auth, admin: admin)));
     await tester.pumpAndSettle();
 
     auth.verified = true;
@@ -2042,23 +2459,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(admin.isAdminCalls, 1);
-    expect(find.text('Platform totals'), findsOneWidget);
+    expect(find.byType(UsersScreen), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('an empty first page that has more still offers Load more, which fetches the next page',
+  testWidgets(
+      'an empty first page that has more still offers Load more, which fetches the next page',
       (tester) async {
     final properties = _FakeProperties(pages: [
       const PropertyPage(items: [], hasMore: true, cursor: 'page-2'),
       PropertyPage(items: [_listing()], hasMore: false),
     ]);
-    await tester.pumpWidget(AdminApp(
-      services: _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties),
-    ));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Listings').first);
-    await tester.pumpAndSettle();
+    await _openSection(
+        tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties),
+        'Listings');
     expect(find.text('No listings yet.'), findsNothing);
     expect(find.text('Sunrise Residence'), findsNothing);
 
@@ -2070,51 +2485,59 @@ void main() {
     expect(find.text('Load more'), findsNothing);
   });
 
-  testWidgets('a listing the student search would hide is still listed for moderation', (tester) async {
+  testWidgets(
+      'a listing the student search would hide is still listed for moderation',
+      (tester) async {
     final hidden = _listing(title: 'No Rooms Flat', rooms: 0);
-    expect(queryProperties([hidden], search: '', filters: FilterState.defaults), isEmpty);
+    expect(queryProperties([hidden], search: '', filters: FilterState.defaults),
+        isEmpty);
     final properties = _FakeProperties(pages: [
       PropertyPage(items: [hidden], hasMore: false),
     ]);
-    await tester.pumpWidget(AdminApp(
-      services: _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties),
-    ));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Listings').first);
-    await tester.pumpAndSettle();
+    await _openSection(
+        tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties),
+        'Listings');
 
     expect(find.text('No Rooms Flat'), findsOneWidget);
     expect(properties.pageCursors, [null]);
   });
 
-  testWidgets('older reviews can be loaded beyond the newest 100', (tester) async {
+  testWidgets('older reviews can be loaded beyond the newest 100',
+      (tester) async {
     final reviews = _FakeReviews(130);
-    await tester.pumpWidget(AdminApp(
-      services: _services(auth: _FakeAuth(uid: 'admin-1'), reviews: reviews),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Reviews').first);
-    await tester.pumpAndSettle();
+    await _openSection(
+        tester,
+        _services(auth: _FakeAuth(uid: 'admin-1'), reviews: reviews),
+        'Reviews');
     expect(find.text('Comment 0'), findsOneWidget);
-    final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+    final list = find
+        .descendant(
+            of: find.byType(ListView), matching: find.byType(Scrollable))
+        .first;
 
-    await tester.scrollUntilVisible(find.text('Load more'), 600, scrollable: list, maxScrolls: 200);
+    await tester.scrollUntilVisible(find.text('Load more'), 600,
+        scrollable: list, maxScrolls: 200);
     await tester.tap(find.text('Load more'));
     await tester.pumpAndSettle();
 
     expect(reviews.limits, [100, 200]);
-    await tester.scrollUntilVisible(find.text('Comment 129'), 600, scrollable: list, maxScrolls: 200);
+    await tester.scrollUntilVisible(find.text('Comment 129'), 600,
+        scrollable: list, maxScrolls: 200);
     expect(find.text('Load more'), findsNothing);
   });
 
-  testWidgets('deleting a listing removes it from the list without reloading', (tester) async {
+  testWidgets('deleting a listing removes it from the list without reloading',
+      (tester) async {
     final properties = _FakeProperties(
       live: _listing(),
-      pages: [PropertyPage(items: [_listing()], hasMore: false)],
+      pages: [
+        PropertyPage(items: [_listing()], hasMore: false)
+      ],
     );
     await tester.pumpWidget(AdminApp(
-      services: _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties),
+      services:
+          _services(auth: _FakeAuth(uid: 'admin-1'), properties: properties),
     ));
     await tester.pumpAndSettle();
 
@@ -2125,7 +2548,8 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     final dialog = find.byType(Dialog);
-    await tester.tap(find.descendant(of: dialog, matching: find.text('Delete')));
+    await tester
+        .tap(find.descendant(of: dialog, matching: find.text('Delete')));
     await tester.pumpAndSettle();
 
     expect(properties.deleted, ['listing-1']);
@@ -2135,12 +2559,17 @@ void main() {
   });
 
   group('request reports', () {
-    Future<(_FakeAdmin, _FakeReports)> open(WidgetTester tester, {Booking? stored = _reportedBooking}) async {
+    Future<(_FakeAdmin, _FakeReports)> open(WidgetTester tester,
+        {Booking? stored = _reportedBooking}) async {
       final admin = _FakeAdmin();
       final reports = _FakeReports(requests: [_requestReport]);
       await _openSection(
           tester,
-          _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin, reports: reports, bookings: _OneBooking(stored)),
+          _services(
+              auth: _FakeAuth(uid: 'admin-1'),
+              admin: admin,
+              reports: reports,
+              bookings: _OneBooking(stored)),
           'Reports');
       await tester.tap(find.text('Request reports'));
       await tester.pumpAndSettle();
@@ -2153,9 +2582,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder inDialog(String text) => find.descendant(of: find.byType(Dialog), matching: find.text(text));
+    Finder inDialog(String text) =>
+        find.descendant(of: find.byType(Dialog), matching: find.text(text));
 
-    testWidgets('shows the reason, the listing, the notes and both people', (tester) async {
+    testWidgets('shows the reason, the listing, the notes and both people',
+        (tester) async {
       await open(tester);
 
       expect(find.text('Did not show up'), findsOneWidget);
@@ -2165,7 +2596,9 @@ void main() {
       expect(find.textContaining('Reported account:'), findsOneWidget);
     });
 
-    testWidgets('Remove request confirms first, then removes it and resolves the report', (tester) async {
+    testWidgets(
+        'Remove request confirms first, then removes it and resolves the report',
+        (tester) async {
       final (admin, reports) = await open(tester);
 
       await tap(tester, find.text('Remove request'));
@@ -2181,7 +2614,8 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
-    testWidgets('a request that is gone only has its report resolved', (tester) async {
+    testWidgets('a request that is gone only has its report resolved',
+        (tester) async {
       final (admin, reports) = await open(tester, stored: null);
 
       await tap(tester, find.text('Remove request'));
@@ -2214,14 +2648,18 @@ void main() {
     // ignore: invalid_use_of_visible_for_testing_member
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    testWidgets('waits for the account check, then fades into the dashboard, once', (tester) async {
+    testWidgets(
+        'waits for the account check, then fades into the dashboard, once',
+        (tester) async {
       final admin = _SlowAccessCheck();
-      await tester.pumpWidget(
-          AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), splash: true));
+      await tester.pumpWidget(AdminApp(
+          services: _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin),
+          splash: true));
       await tester.pump();
       expect(find.text('Administration'), findsOneWidget);
       await run(tester, 3000);
-      expect(showing(tester), isTrue, reason: 'the account is still being checked');
+      expect(showing(tester), isTrue,
+          reason: 'the account is still being checked');
 
       admin.answer.complete(true);
       await run(tester, LaunchSplash.fade.inMilliseconds + 120);
@@ -2235,7 +2673,8 @@ void main() {
     });
 
     testWidgets('leads to sign-in when signed out', (tester) async {
-      await tester.pumpWidget(AdminApp(services: _services(auth: _FakeAuth()), splash: true));
+      await tester.pumpWidget(
+          AdminApp(services: _services(auth: _FakeAuth()), splash: true));
       await tester.pump();
       await run(tester, 1900);
       expect(showing(tester), isTrue);
@@ -2245,9 +2684,11 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('leads to the email step for an unverified account', (tester) async {
-      await tester.pumpWidget(
-          AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1', verified: false)), splash: true));
+    testWidgets('leads to the email step for an unverified account',
+        (tester) async {
+      await tester.pumpWidget(AdminApp(
+          services: _services(auth: _FakeAuth(uid: 'admin-1', verified: false)),
+          splash: true));
       await tester.pumpAndSettle();
       expect(showing(tester), isFalse);
       expect(find.text('Send verification email'), findsOneWidget);

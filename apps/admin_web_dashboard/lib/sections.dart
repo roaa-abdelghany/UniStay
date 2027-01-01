@@ -15,4 +15,7 @@ enum AdminSection {
 
   const AdminSection(this.icon);
   final IconData icon;
+
+  /// Sections currently backed entirely by the own API.
+  static const available = [users, listings];
 }

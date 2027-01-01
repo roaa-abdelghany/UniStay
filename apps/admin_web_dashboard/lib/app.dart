@@ -18,9 +18,15 @@ import 'screens/verifications.dart';
 import 'sections.dart';
 
 class AdminApp extends StatefulWidget {
-  const AdminApp({super.key, required this.services, this.splash = false});
+  const AdminApp(
+      {super.key,
+      required this.services,
+      this.splash = false,
+      this.initialSection = AdminSection.users});
 
   final UniStayServices services;
+  @visibleForTesting
+  final AdminSection initialSection;
 
   /// Whether the app starts with the animation ([LaunchSplash]).
   final bool splash;
@@ -58,7 +64,11 @@ class _AdminAppState extends State<AdminApp> {
                       ready: _ready && settings.loaded,
                       child: child!,
                     ),
-            home: AdminGate(services: widget.services, onReady: _onReady),
+            home: AdminGate(
+              services: widget.services,
+              onReady: _onReady,
+              initialSection: widget.initialSection,
+            ),
           ),
         ),
       );
@@ -66,34 +76,51 @@ class _AdminAppState extends State<AdminApp> {
 
 /// Shows the login screen when signed out, a refusal for non-admins, and the dashboard for admins.
 class AdminGate extends StatefulWidget {
-  const AdminGate({super.key, required this.services, this.onReady});
+  const AdminGate(
+      {super.key,
+      required this.services,
+      this.onReady,
+      this.initialSection = AdminSection.users});
 
   final UniStayServices services;
 
   /// Told once the first screen to show is known.
   final VoidCallback? onReady;
+  @visibleForTesting
+  final AdminSection initialSection;
 
   @override
   State<AdminGate> createState() => _AdminGateState();
 }
 
 class _AdminGateState extends State<AdminGate> {
-  late final Stream<String?> _authStream = widget.services.auth.authStateChanges();
+  late final Stream<String?> _authStream =
+      widget.services.auth.authStateChanges();
 
   @override
   Widget build(BuildContext context) => StreamBuilder<String?>(
         stream: _authStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return _Shown(widget.onReady, child: _Message(title: context.l10n.adminSignInCheckFailed));
+            return _Shown(widget.onReady,
+                child: _Message(title: context.l10n.adminSignInCheckFailed));
           }
           // hasData is false for a signed-out null, so wait on the connection state instead.
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            return const Scaffold(
+                body: Center(child: CircularProgressIndicator()));
           }
           final uid = snapshot.data;
-          if (uid == null) return _Shown(widget.onReady, child: LoginScreen(services: widget.services));
-          return _AdminCheck(key: ValueKey(uid), services: widget.services, uid: uid, onReady: widget.onReady);
+          if (uid == null)
+            return _Shown(widget.onReady,
+                child: LoginScreen(services: widget.services));
+          return _AdminCheck(
+            key: ValueKey(uid),
+            services: widget.services,
+            uid: uid,
+            onReady: widget.onReady,
+            initialSection: widget.initialSection,
+          );
         },
       );
 }
@@ -122,11 +149,19 @@ class _ShownState extends State<_Shown> {
 
 /// Checks the account once per signed-in user: it must verify its email first, then be on the admin list.
 class _AdminCheck extends StatefulWidget {
-  const _AdminCheck({super.key, required this.services, required this.uid, this.onReady});
+  const _AdminCheck({
+    super.key,
+    required this.services,
+    required this.uid,
+    this.onReady,
+    this.initialSection = AdminSection.users,
+  });
 
   final UniStayServices services;
   final String uid;
   final VoidCallback? onReady;
+  @visibleForTesting
+  final AdminSection initialSection;
 
   @override
   State<_AdminCheck> createState() => _AdminCheckState();
@@ -155,11 +190,14 @@ class _AdminCheckState extends State<_AdminCheck> {
     setState(() => _busy = true);
     try {
       final sent = await widget.services.actions.resendVerificationEmail();
-      if (sent && mounted) showToast(context, context.l10n.adminVerificationSent, ToastType.info);
+      if (sent && mounted)
+        showToast(context, context.l10n.adminVerificationSent, ToastType.info);
     } on AppFailure catch (e) {
-      if (mounted) showToast(context, failureText(context.l10n, e), ToastType.error);
+      if (mounted)
+        showToast(context, failureText(context.l10n, e), ToastType.error);
     } catch (_) {
-      if (mounted) showToast(context, context.l10n.verifySendFailed, ToastType.error);
+      if (mounted)
+        showToast(context, context.l10n.verifySendFailed, ToastType.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -180,7 +218,8 @@ class _AdminCheckState extends State<_AdminCheck> {
         showToast(context, context.l10n.verifyNotYet, ToastType.info);
       }
     } catch (_) {
-      if (mounted) showToast(context, context.l10n.verifyCheckFailed, ToastType.error);
+      if (mounted)
+        showToast(context, context.l10n.verifyCheckFailed, ToastType.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -206,7 +245,8 @@ class _AdminCheckState extends State<_AdminCheck> {
       future: _isAdmin,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(
+              body: Center(child: CircularProgressIndicator()));
         }
         return _Shown(widget.onReady, child: _checked(context, snapshot));
       },
@@ -231,7 +271,11 @@ class _AdminCheckState extends State<_AdminCheck> {
         onAction: () => widget.services.auth.signOut(),
       );
     }
-    return AdminShell(services: widget.services, adminId: widget.uid);
+    return AdminShell(
+      services: widget.services,
+      adminId: widget.uid,
+      initialSection: widget.initialSection,
+    );
   }
 }
 
@@ -282,7 +326,9 @@ class _VerifyGate extends StatelessWidget {
                     cooldown: cooldown,
                     uid: uid,
                     builder: (context, seconds) => PrimaryButton(
-                      label: seconds == 0 ? context.l10n.adminSendVerification : context.l10n.verifyResendIn(seconds),
+                      label: seconds == 0
+                          ? context.l10n.adminSendVerification
+                          : context.l10n.verifyResendIn(seconds),
                       loading: busy,
                       onPressed: busy || seconds > 0 ? null : onSend,
                     ),
@@ -293,7 +339,9 @@ class _VerifyGate extends StatelessWidget {
                     onPressed: busy ? null : onChecked,
                   ),
                   const SizedBox(height: 10),
-                  TextButton(onPressed: busy ? null : onSignOut, child: Text(context.l10n.commonSignOut)),
+                  TextButton(
+                      onPressed: busy ? null : onSignOut,
+                      child: Text(context.l10n.commonSignOut)),
                 ],
               ),
             ),
@@ -325,12 +373,16 @@ class _Message extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
+                Text(title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 16)),
                 const SizedBox(height: 16),
                 if (actionLabel != null)
-                  PrimaryButton(label: actionLabel!, expand: false, onPressed: onAction),
+                  PrimaryButton(
+                      label: actionLabel!, expand: false, onPressed: onAction),
                 if (secondaryLabel != null)
-                  TextButton(onPressed: onSecondary, child: Text(secondaryLabel!)),
+                  TextButton(
+                      onPressed: onSecondary, child: Text(secondaryLabel!)),
               ],
             ),
           ),
@@ -340,23 +392,31 @@ class _Message extends StatelessWidget {
 
 /// Dashboard frame: a sidebar on wide screens, a drawer on narrow ones.
 class AdminShell extends StatefulWidget {
-  const AdminShell({super.key, required this.services, required this.adminId});
+  const AdminShell({
+    super.key,
+    required this.services,
+    required this.adminId,
+    this.initialSection = AdminSection.users,
+  });
 
   final UniStayServices services;
   final String adminId;
+  @visibleForTesting
+  final AdminSection initialSection;
 
   @override
   State<AdminShell> createState() => _AdminShellState();
 }
 
 class _AdminShellState extends State<AdminShell> {
-  AdminSection _section = AdminSection.overview;
+  late AdminSection _section = widget.initialSection;
 
   Future<void> _signOut() async {
     try {
       await widget.services.auth.signOut();
     } catch (_) {
-      if (mounted) showToast(context, context.l10n.adminSignOutFailed, ToastType.error);
+      if (mounted)
+        showToast(context, context.l10n.adminSignOutFailed, ToastType.error);
     }
   }
 
@@ -366,15 +426,23 @@ class _AdminShellState extends State<AdminShell> {
     final services = widget.services;
     final adminId = widget.adminId;
     return switch (_section) {
-      AdminSection.overview => OverviewScreen(services: services, onOpen: _open),
-      AdminSection.verifications => VerificationsScreen(services: services, adminId: adminId),
+      AdminSection.overview =>
+        OverviewScreen(services: services, onOpen: _open),
+      AdminSection.verifications =>
+        VerificationsScreen(services: services, adminId: adminId),
       AdminSection.users => UsersScreen(services: services, adminId: adminId),
-      AdminSection.listings => ListingsScreen(services: services, adminId: adminId),
-      AdminSection.bookings => BookingsScreen(services: services, adminId: adminId),
-      AdminSection.reviews => ReviewsScreen(services: services, adminId: adminId),
-      AdminSection.reports => ReportsScreen(services: services, adminId: adminId),
-      AdminSection.support => SupportScreen(services: services, adminId: adminId),
-      AdminSection.billing => BillingScreen(services: services, adminId: adminId),
+      AdminSection.listings =>
+        ListingsScreen(services: services, adminId: adminId),
+      AdminSection.bookings =>
+        BookingsScreen(services: services, adminId: adminId),
+      AdminSection.reviews =>
+        ReviewsScreen(services: services, adminId: adminId),
+      AdminSection.reports =>
+        ReportsScreen(services: services, adminId: adminId),
+      AdminSection.support =>
+        SupportScreen(services: services, adminId: adminId),
+      AdminSection.billing =>
+        BillingScreen(services: services, adminId: adminId),
       AdminSection.activity => ActivityScreen(services: services),
     };
   }
@@ -415,14 +483,15 @@ class _AdminShellState extends State<AdminShell> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final section in AdminSection.values)
+              for (final section in AdminSection.available)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2),
                   child: ListTile(
                     selected: section == _section,
                     selectedTileColor: p.primarySoft,
                     selectedColor: p.primaryText,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                     leading: Icon(section.icon, size: 20),
                     title: Text(_title(l, section)),
                     onTap: () {
@@ -440,25 +509,34 @@ class _AdminShellState extends State<AdminShell> {
         title: Text(_title(l, _section)),
         actions: [
           IconButton(
-            icon: Icon(settings.darkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+            icon: Icon(settings.darkMode
+                ? Icons.light_mode_outlined
+                : Icons.dark_mode_outlined),
             tooltip: l.adminToggleTheme,
             onPressed: () => context.read<SettingsCubit>().toggleDarkMode(),
           ),
           TextButton(
             onPressed: () => context.read<SettingsCubit>().toggleLanguage(),
-            child: Text(settings.isArabic ? l.languageToggleEnglish : l.languageToggleArabic),
+            child: Text(settings.isArabic
+                ? l.languageToggleEnglish
+                : l.languageToggleArabic),
           ),
-          IconButton(icon: const Icon(Icons.logout), tooltip: l.commonSignOut, onPressed: _signOut),
+          IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: l.commonSignOut,
+              onPressed: _signOut),
         ],
       ),
-      drawer: wide ? null : Drawer(child: SafeArea(child: menu(inDrawer: true))),
+      drawer:
+          wide ? null : Drawer(child: SafeArea(child: menu(inDrawer: true))),
       body: wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
                   width: width >= 1100 ? 240 : 200,
-                  child: Material(color: p.surface, child: menu(inDrawer: false)),
+                  child:
+                      Material(color: p.surface, child: menu(inDrawer: false)),
                 ),
                 const VerticalDivider(width: 1),
                 Expanded(child: _fadedPage),

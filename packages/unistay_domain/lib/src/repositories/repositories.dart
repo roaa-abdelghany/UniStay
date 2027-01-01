@@ -552,7 +552,7 @@ abstract interface class AdminRepository {
   Future<AdminBreakdown> breakdown();
 
   /// Up to [limit] accounts with their verification and suspension records, by name.
-  Future<List<AdminUser>> users({int limit = 500});
+  Future<List<AdminUser>> users({int limit = 500, String query = ''});
 
   /// The names of the accounts in [ids], by id; an account without a profile has none.
   Future<Map<String, String>> names(Iterable<String> ids);

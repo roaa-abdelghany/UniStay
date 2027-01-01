@@ -85,4 +85,9 @@ export class ListingsController {
   hide(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) {
     return this.listings.setHidden(uid, id, body?.hidden === true);
   }
+
+  @Post('admin/listings/:id/inspection')
+  inspect(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) {
+    return this.listings.setInspection(uid, id, body);
+  }
 }

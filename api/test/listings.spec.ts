@@ -106,6 +106,53 @@ describe('who sees what', () => {
   });
 });
 
+describe('listing inspections', () => {
+  it('staff may mark and clear an inspection only for the details they reviewed', async () => {
+    const { id } = await w.listings.create('owner', good);
+    const expected = { title: good.title, address: good.address, university: good.university, lat: null, lng: null };
+    const today = new Date(w.clock.now).toISOString().slice(0, 10);
+    expect(await code(w.listings.setInspection('owner', id, {
+      expected, inspection: { date: today, note: ' Verified ' },
+    }))).toBe('permission-denied');
+
+    await w.listings.setInspection('admin', id, { expected, inspection: { date: today, note: ' Verified ' } });
+    expect((await w.listingStore.get(id))?.inspection).toMatchObject({ date: today, note: 'Verified', at: w.clock.now });
+
+    await w.listingStore.update(id, { address: '13 Tahrir St' });
+    expect(await code(w.listings.setInspection('admin', id, { expected, inspection: null }))).toBe('listingChanged');
+    expect(await code(w.listings.setInspection('admin', id, {
+      expected: { ...expected, lat: 30, lng: 31 }, inspection: null,
+    }))).toBe('listingChanged');
+    await w.listings.setInspection('admin', id, {
+      expected: { ...expected, address: '13 Tahrir St' }, inspection: null,
+    });
+    expect((await w.listingStore.get(id))?.inspection).toBeUndefined();
+    expect(await code(w.listings.setInspection('admin', 'missing', { expected, inspection: null }))).toBe('listingUnavailable');
+  });
+
+  it('rejects an invalid date or oversized note', async () => {
+    const { id } = await w.listings.create('owner', good);
+    const expected = { title: good.title, address: good.address, university: good.university, lat: null, lng: null };
+    for (const changedExpected of [
+      { ...expected, lat: 30 },
+      { ...expected, lat: 91, lng: 0 },
+      { ...expected, lat: 0, lng: -181 },
+    ]) {
+      expect(await code(w.listings.setInspection('admin', id, {
+        expected: changedExpected, inspection: null,
+      }))).toBe('invalid-argument');
+    }
+    for (const inspection of [
+      { date: '2026-02-30', note: '' },
+      { date: new Date(w.clock.now + 24 * 60 * 60 * 1000).toISOString().slice(0, 10), note: '' },
+      { date: new Date(w.clock.now).toISOString().slice(0, 10), note: '   ' },
+      { date: new Date(w.clock.now).toISOString().slice(0, 10), note: 'x'.repeat(201) },
+    ]) {
+      expect(await code(w.listings.setInspection('admin', id, { expected, inspection }))).toBe('invalid-argument');
+    }
+  });
+});
+
 describe('searching', () => {
   const L = (id: string, over: any = {}) => ({ id, title: `Room ${id}`, area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any', furnished: false, createdAt: 100, ...over });
 

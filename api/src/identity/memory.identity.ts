@@ -26,13 +26,23 @@ export class MemoryIdentityStore implements IdentityStore {
   async addAdmin(id: string) { this.db.admins.add(id); }
   async searchUsers(q: string, limit: number) {
     const n = q.trim().toLowerCase();
-    return [...this.db.users.values()].filter((u) => !n || u.name.toLowerCase().includes(n) || u.email.toLowerCase().includes(n))
+    return [...this.db.users.values()].filter((u) =>
+      !n || u.name.toLowerCase().includes(n) || u.email.toLowerCase().includes(n) || u.phone.toLowerCase().includes(n))
       .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)).slice(0, limit).map((u) => clone(u));
   }
-  async setSuspended(id: string, suspended: boolean) {
+  async setSuspended(id: string, suspended: boolean, details?: { reason: string; adminId: string; at: number }) {
     const u = this.db.users.get(id);
     if (!u) return false;
     u.suspended = suspended;
+    if (suspended && details) {
+      u.suspensionReason = details.reason;
+      u.suspensionAdminId = details.adminId;
+      u.suspendedAt = details.at;
+    } else {
+      delete u.suspensionReason;
+      delete u.suspensionAdminId;
+      delete u.suspendedAt;
+    }
     return true;
   }
   async userCounts() {

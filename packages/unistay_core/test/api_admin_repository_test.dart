@@ -6,13 +6,10 @@ import 'package:http/testing.dart';
 import 'package:unistay_core/unistay_core.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
-class _AdminFallback implements AdminRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 void main() {
-  test('admin access is checked through the API using the current Firebase token', () async {
+  test(
+      'admin access is checked through the API using the current Firebase token',
+      () async {
     final client = MockClient((request) async {
       expect(request.url.path, '/v1/me');
       expect(request.method, 'GET');
@@ -24,9 +21,133 @@ void main() {
       token: () async => 'firebase-id-token',
       client: client,
     );
-    final admin = ApiAdminRepository(api, fallback: _AdminFallback());
+    final admin = ApiAdminRepository(api);
 
     expect(await admin.isAdmin('admin-1'), isTrue);
+    api.close();
+  });
+
+  test('user moderation searches and reads details through API routes only',
+      () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path == '/v1/admin/users') {
+        expect(request.url.queryParameters, {'limit': '12', 'q': 'sara'});
+        return http.Response(
+            jsonEncode([
+              {
+                'id': 'user-1',
+                'name': 'Sara Ali',
+                'email': 'sara@example.test',
+                'role': 'student',
+                'suspended': true,
+                'suspensionReason': 'Repeated spam',
+                'suspensionAdminId': 'admin-1',
+                'suspendedAt': 1700000000000
+              },
+            ]),
+            200);
+      }
+      if (request.url.path == '/v1/admin/users/user-1') {
+        return http.Response(
+            jsonEncode({
+              'id': 'user-1',
+              'name': 'Sara Ali',
+              'email': 'sara@example.test',
+              'role': 'student',
+              'suspended': false,
+            }),
+            200);
+      }
+      if (request.url.path == '/v1/admin/users/missing') {
+        return http.Response(
+            jsonEncode({
+              'error': {'code': 'not-found', 'message': 'No such person.'}
+            }),
+            404);
+      }
+      throw StateError('Unexpected request ${request.method} ${request.url}');
+    });
+    final api = ApiClient(
+      baseUrl: 'https://api.example.test',
+      token: () async => 'firebase-id-token',
+      client: client,
+    );
+    final admin = ApiAdminRepository(api);
+
+    final users = await admin.users(limit: 12, query: '  sara ');
+    expect(users.single.profile.id, 'user-1');
+    expect(users.single.suspension?.reason, 'Repeated spam');
+    expect((await admin.user('user-1'))?.profile.name, 'Sara Ali');
+    expect(await admin.user('missing'), isNull);
+    expect(requests, hasLength(3));
+    api.close();
+  });
+
+  test('suspend and restore call the API with the moderation reason', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response('{}', 201);
+    });
+    final api = ApiClient(
+      baseUrl: 'https://api.example.test',
+      token: () async => 'firebase-id-token',
+      client: client,
+    );
+    final admin = ApiAdminRepository(api);
+
+    await admin.suspend('user-1', reason: 'Repeated spam', adminId: 'admin-1');
+    await admin.restore('user-1', adminId: 'admin-1');
+
+    expect(requests.map((r) => r.method), ['POST', 'POST']);
+    expect(requests.map((r) => r.url.path), [
+      '/v1/admin/users/user-1/suspended',
+      '/v1/admin/users/user-1/suspended',
+    ]);
+    expect(jsonDecode(requests.first.body),
+        {'suspended': true, 'reason': 'Repeated spam'});
+    expect(jsonDecode(requests.last.body), {'suspended': false});
+    api.close();
+  });
+
+  test('listing inspection uses the API and sends the reviewed listing details',
+      () async {
+    late http.Request seen;
+    final client = MockClient((request) async {
+      seen = request;
+      return http.Response('{}', 201);
+    });
+    final api = ApiClient(
+      baseUrl: 'https://api.example.test',
+      token: () async => 'firebase-id-token',
+      client: client,
+    );
+    final admin = ApiAdminRepository(api);
+    final listing = Property.fromMap('listing-1', {
+      'title': 'Sunny room',
+      'address': '12 Tahrir St',
+      'university': 'Cairo University, Giza',
+      'lat': 30.0,
+      'lng': 31.0,
+    });
+    const mark = Inspection(date: '2026-12-20', note: 'Checked', at: 1);
+
+    await admin.setInspection(listing, mark, adminId: 'admin-1');
+
+    expect(seen.method, 'POST');
+    expect(seen.url.path, '/v1/admin/listings/listing-1/inspection');
+    expect(jsonDecode(seen.body), {
+      'expected': {
+        'title': 'Sunny room',
+        'address': '12 Tahrir St',
+        'university': 'Cairo University, Giza',
+        'lat': 30.0,
+        'lng': 31.0,
+      },
+      'inspection': {'date': '2026-12-20', 'note': 'Checked'},
+    });
     api.close();
   });
 }

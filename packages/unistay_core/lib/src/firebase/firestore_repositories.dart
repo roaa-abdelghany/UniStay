@@ -1778,7 +1778,7 @@ class FirestoreAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<List<AdminUser>> users({int limit = 500}) async {
+  Future<List<AdminUser>> users({int limit = 500, String query = ''}) async {
     final results = await Future.wait([
       _db.users.orderBy('name').limit(limit).get(),
       _db.verifications.limit(limit).get(),
@@ -1792,6 +1792,11 @@ class FirestoreAdminRepository implements AdminRepository {
     };
     return [
       for (final profile in _parseDocs(results[0], UserProfile.fromMap))
+        if (query.trim().isEmpty ||
+            [profile.name, profile.email, profile.phone]
+                .join(' ')
+                .toLowerCase()
+                .contains(query.trim().toLowerCase()))
         AdminUser(
           profile: profile,
           verification: verifications[profile.id],

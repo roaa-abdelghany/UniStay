@@ -6,6 +6,12 @@ export interface ListingStore {
   get(id: string): Promise<Doc | null>;
   /** Merges `patch` into the listing; false when there is no such listing. */
   update(id: string, patch: Doc): Promise<boolean>;
+  /** Updates an inspection mark only when the listing still has the location the administrator reviewed. */
+  setInspection(
+    id: string,
+    expected: { title: string; address: string; university: string; lat: number | null; lng: number | null },
+    inspection: Doc | null,
+  ): Promise<'updated' | 'changed' | 'missing'>;
   remove(id: string): Promise<boolean>;
   /** Adds or replaces a listing under a given id (the data copy keeps Firestore's ids). */
   put(id: string, doc: Doc): Promise<void>;

@@ -3,7 +3,7 @@ import { BillingService } from '../billing/billing.service';
 import { CLOCK, Doc } from '../billing/store';
 import { HttpsError } from '../common/errors';
 import { IDENTITY, IdentityStore } from '../identity/store';
-import { OWNER_KEYS, SearchFilters, isLive, publicView, searchListings, validateListing } from './rules';
+import { OWNER_KEYS, SearchFilters, isCalendarDay, isLive, publicView, searchListings, validateListing } from './rules';
 import { MARKET_STORE, MarketStore } from '../market/store';
 import { cairoDay } from '../market/rules';
 import { LISTING_STORE, ListingStore } from './store';
@@ -143,5 +143,36 @@ export class ListingsService {
     if (!(await this.isStaff(uid))) throw denied('Only administrators can do this.');
     if (!(await this.store.update(id, { hidden: hidden === true }))) throw new HttpsError('not-found', 'No such listing.');
     return { id, hidden: hidden === true };
+  }
+
+  /** Inspection marks are server-owned and invalidated when the reviewed listing details changed. */
+  async setInspection(uid: string | undefined, id: string, body: any) {
+    if (!(await this.isStaff(uid))) throw denied('Only administrators can do this.');
+    const expected = body?.expected;
+    const hasLat = expected?.lat === null || typeof expected?.lat === 'number';
+    const hasLng = expected?.lng === null || typeof expected?.lng === 'number';
+    if (!expected || typeof expected !== 'object' ||
+      typeof expected.title !== 'string' || typeof expected.address !== 'string' ||
+      typeof expected.university !== 'string' ||
+      !hasLat || !hasLng ||
+      (expected.lat === null) !== (expected.lng === null) ||
+      (typeof expected.lat === 'number' && (expected.lat < -90 || expected.lat > 90)) ||
+      (typeof expected.lng === 'number' && (expected.lng < -180 || expected.lng > 180))) {
+      throw new HttpsError('invalid-argument', 'The listing details being inspected are required.');
+    }
+    let inspection: Doc | null = null;
+    if (body.inspection !== null) {
+      const value = body.inspection;
+      if (!value || typeof value !== 'object' || !isCalendarDay(value.date) ||
+        value.date > new Date(this.now() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10) ||
+        typeof value.note !== 'string' || value.note.trim().length < 1 || value.note.length > 200) {
+        throw new HttpsError('invalid-argument', 'Inspection needs a valid date and a note up to 200 characters.');
+      }
+      inspection = { date: value.date, note: value.note.trim(), at: this.now() };
+    }
+    const result = await this.store.setInspection(id, expected, inspection);
+    if (result === 'missing') throw new HttpsError('listingUnavailable', 'This listing is no longer available.');
+    if (result === 'changed') throw new HttpsError('listingChanged', 'The listing changed. Check it again before marking it.');
+    return { id, inspection };
   }
 }

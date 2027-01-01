@@ -238,7 +238,55 @@ describe('admin over HTTP', () => {
     expect(stats.listings.total).toBeGreaterThanOrEqual(1);
     expect((await http.get('/v1/admin/reports?status=open').set('Authorization', B).expect(200)).body.length).toBe(1);
     expect((await http.get('/v1/admin/users?q=kid').set('Authorization', B).expect(200)).body[0].email).toBe('kid@example.test');
-    await http.post(`/v1/admin/users/${kid.uid}/suspended`).set('Authorization', B).send({ suspended: true }).expect(201);
+    const detailUrl = `/v1/admin/users/${kid.uid}`;
+    await http.get(detailUrl).set('Authorization', K).expect(403);
+    const detail = await http.get(detailUrl).set('Authorization', B).expect(200);
+    expect(detail.body).toMatchObject({ id: kid.uid, suspended: false });
+    expect(detail.body.passwordHash).toBeUndefined();
+    await http.post(`/v1/admin/users/${kid.uid}/suspended`).set('Authorization', B).send({ suspended: true }).expect(400);
+    await http.post(`/v1/admin/users/${kid.uid}/suspended`).set('Authorization', B).send({ suspended: true, reason: 'Repeated spam' }).expect(201);
+    expect((await http.get(detailUrl).set('Authorization', B).expect(200)).body).toMatchObject({
+      suspended: true, suspensionReason: 'Repeated spam', suspensionAdminId: boss.uid,
+    });
     await http.post('/v1/messages').set('Authorization', K).send({ propertyId: place, text: 'hi' }).expect(403);
+    await http.post(`/v1/admin/users/${kid.uid}/suspended`).set('Authorization', B).send({ suspended: false }).expect(201);
+    expect((await http.get(detailUrl).set('Authorization', B).expect(200)).body).toMatchObject({ suspended: false });
+  });
+
+  it('moderates listings and rejects inspection marks for stale listing details', async () => {
+    const http = request(app.getHttpServer());
+    const owner = await provision(http, 'inspect-owner@example.test', 'landlord');
+    const boss = await provision(http, 'inspect-admin@example.test', 'student');
+    const student = await provision(http, 'inspect-student@example.test', 'student');
+    w.db.admins.add(boss.uid);
+    const listing = await http.post('/v1/listings').set('Authorization', owner.authorization)
+      .send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' })
+      .expect(201);
+    const details = {
+      title: 'Sunny room',
+      address: '12 Tahrir St',
+      university: 'Cairo University, Giza',
+      lat: null,
+      lng: null,
+    };
+    const today = new Date(w.clock.now).toISOString().slice(0, 10);
+    const inspectionUrl = `/v1/admin/listings/${listing.body.id}/inspection`;
+    await http.post(inspectionUrl).set('Authorization', student.authorization).send({
+      expected: details, inspection: { date: today, note: 'Checked' },
+    }).expect(403);
+    await http.post(inspectionUrl).set('Authorization', boss.authorization).send({
+      expected: details, inspection: { date: '2026-02-30', note: '' },
+    }).expect(400);
+    await http.post(inspectionUrl).set('Authorization', boss.authorization).send({
+      expected: details, inspection: { date: today, note: 'Checked' },
+    }).expect(201);
+    await http.patch(`/v1/listings/${listing.body.id}`).set('Authorization', owner.authorization).send({ address: '13 Tahrir St' }).expect(200);
+    await http.post(inspectionUrl).set('Authorization', boss.authorization).send({
+      expected: details, inspection: null,
+    }).expect(409);
+    const changed = { ...details, address: '13 Tahrir St' };
+    await http.post(inspectionUrl).set('Authorization', boss.authorization).send({
+      expected: changed, inspection: null,
+    }).expect(201);
   });
 });

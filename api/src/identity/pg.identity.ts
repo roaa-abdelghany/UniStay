@@ -4,12 +4,14 @@ import { IdentityStore, Limiter, RefreshRecord, UserRecord } from './store';
 const userOf = (r: any): UserRecord => ({
   id: r.id, role: r.role, name: r.name, email: r.email, phone: r.phone, suspended: r.suspended,
   passwordHash: r.password_hash ?? undefined, createdAt: r.created_at === null ? undefined : Number(r.created_at),
+  suspensionReason: r.suspension_reason ?? undefined, suspensionAdminId: r.suspension_admin_id ?? undefined,
+  suspendedAt: r.suspended_at === null || r.suspended_at === undefined ? undefined : Number(r.suspended_at),
 });
 const refreshOf = (r: any): RefreshRecord => ({
   id: r.id, userId: r.user_id, family: r.family, hash: r.hash, expiresAt: Number(r.expires_at), revoked: r.revoked,
 });
 
-const COLS = 'id, role, name, email, phone, suspended, password_hash, created_at';
+const COLS = 'id, role, name, email, phone, suspended, password_hash, created_at, suspension_reason, suspension_admin_id, suspended_at';
 
 export class PgIdentityStore implements IdentityStore {
   constructor(private readonly pool: Pool) {}
@@ -57,11 +59,22 @@ export class PgIdentityStore implements IdentityStore {
   async searchUsers(q: string, limit: number) {
     const like = `%${q.trim().toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const r = await this.pool.query(
-      `select ${COLS} from users where lower(name) like $1 or lower(email) like $1 order by coalesce(created_at, 0) desc limit $2`, [like, limit]);
+      `select ${COLS} from users where lower(name) like $1 or lower(email) like $1 or phone like $1 order by coalesce(created_at, 0) desc limit $2`, [like, limit]);
     return r.rows.map(userOf);
   }
-  async setSuspended(id: string, suspended: boolean) {
-    return (await this.pool.query('update users set suspended = $2 where id = $1', [id, suspended])).rowCount === 1;
+  async setSuspended(id: string, suspended: boolean, details?: { reason: string; adminId: string; at: number }) {
+    const r = suspended
+      ? await this.pool.query(
+          `update users set suspended = true, suspension_reason = $2, suspension_admin_id = $3, suspended_at = $4
+           where id = $1`,
+          [id, details?.reason ?? '', details?.adminId ?? '', details?.at ?? Date.now()],
+        )
+      : await this.pool.query(
+          `update users set suspended = false, suspension_reason = null, suspension_admin_id = null, suspended_at = null
+           where id = $1`,
+          [id],
+        );
+    return r.rowCount === 1;
   }
   async userCounts() {
     const r = (await this.pool.query(

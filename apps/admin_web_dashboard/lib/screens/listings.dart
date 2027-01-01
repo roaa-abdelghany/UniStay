@@ -74,8 +74,6 @@ class _ListingsScreenState extends State<ListingsScreen> {
     setState(() => _busy.add(property.id));
     try {
       await widget.services.properties.setFeatured(property.id, next);
-      await logAction(widget.services, widget.adminId,
-          next ? AdminAction.listingFeatured : AdminAction.listingUnfeatured, property.id, property.title);
       if (mounted) {
         setState(() => _featured[property.id] = next);
         showToast(context, next ? context.l10n.adminListingFeatured : context.l10n.adminListingUnfeatured);
@@ -156,8 +154,6 @@ class _ListingsScreenState extends State<ListingsScreen> {
     setState(() => _busy.add(property.id));
     try {
       await widget.services.properties.delete(property);
-      await logAction(
-          widget.services, widget.adminId, AdminAction.listingDeleted, property.id, property.title);
       if (mounted) {
         setState(() => _items.removeWhere((p) => p.id == property.id));
         showToast(context, context.l10n.adminListingDeleted);
@@ -420,30 +416,7 @@ class ListingDetails extends StatelessWidget {
           if (property.photos.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final url in property.photos)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.network(
-                        url,
-                        width: 150,
-                        height: 100,
-                        fit: BoxFit.cover,
-                        // Decoded at the size shown.
-                        cacheWidth: (150 * MediaQuery.devicePixelRatioOf(context) * 1.5).round(),
-                        errorBuilder: (_, __, ___) => Container(
-                          width: 150,
-                          height: 100,
-                          color: p.chip,
-                          child: Icon(Icons.broken_image_outlined, color: p.textMuted),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              child: Text(l.adminListingPhotosUnavailable),
             ),
           InfoRow(label: l.adminUserUniversity, value: universityLabel(l, property.university)),
           InfoRow(label: l.adminListingType, value: property.type.localized(l)),

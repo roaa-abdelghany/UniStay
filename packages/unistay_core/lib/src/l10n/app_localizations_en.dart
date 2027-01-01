@@ -3349,6 +3349,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminListingDeposit => 'Deposit';
 
   @override
+  String get adminListingPhotosUnavailable =>
+      'Photo review is not available through the API yet.';
+
+  @override
   String get adminSearchReviews => 'Search by student, listing or comment';
 
   @override

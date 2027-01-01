@@ -1088,6 +1088,7 @@
   "adminListingType": "Type",
   "adminListingAvailability": "Availability",
   "adminListingDeposit": "Deposit",
+  "adminListingPhotosUnavailable": "Photo review is not available through the API yet.",
   "adminSearchReviews": "Search by student, listing or comment",
   "adminNoReviewsMatch": "No review matches.",
   "adminViewListing": "View listing",
