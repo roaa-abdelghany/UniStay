@@ -221,6 +221,44 @@ void main() {
       expect(seen.map((r) => '${r.method} ${r.url.path}'), ['POST /v1/support/tickets/t1/messages', 'PATCH /v1/support/tickets/t1']);
     });
 
+    test('support staff use the API inbox, reply and status routes', () async {
+      final repo = ApiSupportRepository(api, listEvery: fast, threadEvery: fast);
+      final ticket = {
+        'id': 't1',
+        'userId': 'u1',
+        'userName': 'Sara',
+        'role': 'student',
+        'subject': 'Help',
+        'category': 'account',
+        'status': 'open',
+        'createdAt': 1,
+        'updatedAt': 2,
+        'lastMessage': 'Help me',
+        'fromSupport': false,
+        'unread': false,
+      };
+      answer = (r) => r.url.path == '/v1/admin/support/tickets'
+          ? _ok([ticket])
+          : _ok({'ticket': ticket, 'messages': []});
+
+      expect((await repo.watchAll().first).single.id, 't1');
+      expect(seen.single.url.path, '/v1/admin/support/tickets');
+      seen.clear();
+
+      await repo.send('t1', senderId: 'admin-1', text: 'We can help.', fromSupport: true);
+      await repo.setClosed('t1', true);
+
+      expect(
+        seen.map((r) => '${r.method} ${r.url.path}'),
+        [
+          'POST /v1/support/tickets/t1/messages',
+          'PATCH /v1/support/tickets/t1',
+        ],
+      );
+      expect(jsonDecode(seen.first.body), {'text': 'We can help.'});
+      expect(jsonDecode(seen.last.body), {'status': 'closed'});
+    });
+
     test('a ticket that is not there reads as none', () async {
       answer = (_) => _err(404, 'not-found', 'No such ticket.');
       final repo = ApiSupportRepository(api, threadEvery: fast);

@@ -59,6 +59,10 @@ the deciding administrator are persisted. `GET /v1/admin/reports?status=open|res
 `PATCH /v1/admin/{message|review|booking}-reports/:id` with a `resolved` or `dismissed` status.
 `DELETE /v1/admin/bookings/:id` removes a reported booking. These routes and their records use the API stores
 (PostgreSQL in production), not Firestore or Storage. `GET /v1/admin/stats` returns the dashboard totals.
+Support uses `GET /v1/admin/support/tickets` for the staff inbox; admins read a ticket with
+`GET /v1/support/tickets/:id`, reply with `POST /v1/support/tickets/:id/messages`, and change its status with
+`PATCH /v1/support/tickets/:id`. The API checks administrator membership for staff inbox, replies, and staff
+status changes; ticket messages and statuses are stored by the PostgreSQL-backed chat store.
 Listing moderation uses
 `GET /v1/admin/listings`, `POST /v1/admin/listings/:id/featured`, `POST /v1/admin/listings/:id/hidden`, and
 `POST /v1/admin/listings/:id/inspection`. Inspection writes include the listing details reviewed by the admin so

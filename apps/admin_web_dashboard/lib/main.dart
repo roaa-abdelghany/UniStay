@@ -23,6 +23,7 @@ Future<void> main() async {
       ApiConfig.chat,
       ApiConfig.reviews,
       ApiConfig.bookings,
+      ApiConfig.support,
     },
   );
   runApp(AdminApp(

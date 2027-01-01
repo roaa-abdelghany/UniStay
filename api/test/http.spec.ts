@@ -201,6 +201,8 @@ describe('chat, blocking and support over HTTP', () => {
     const http = request(app.getHttpServer());
     const L = (await provision(http, 'chatlandlord@example.test', 'landlord')).authorization;
     const S = (await provision(http, 'chatstudent@example.test', 'student')).authorization;
+    const boss = await provision(http, 'supportadmin@example.test', 'student');
+    w.db.admins.add(boss.uid);
     const place = (await http.post('/v1/listings').set('Authorization', L).send({ title: 'Sunny room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' }).expect(201)).body.id;
     await http.post('/v1/messages').send({ propertyId: place, text: 'hi' }).expect(401);
     const sent = await http.post('/v1/messages').set('Authorization', S).send({ propertyId: place, text: 'Is it free?' }).expect(201);
@@ -216,6 +218,15 @@ describe('chat, blocking and support over HTTP', () => {
     const t = await http.post('/v1/support/tickets').set('Authorization', S).send({ subject: 'Help', category: 'other', text: 'Please help' }).expect(201);
     expect((await http.get(`/v1/support/tickets/${t.body.id}`).set('Authorization', S).expect(200)).body.messages.length).toBe(1);
     await http.get('/v1/admin/support/tickets').set('Authorization', S).expect(403);
+    await http.get('/v1/admin/support/tickets').set('Authorization', boss.authorization).expect(200);
+    await http.post(`/v1/support/tickets/${t.body.id}/messages`).set('Authorization', L).send({ text: 'Not your ticket' }).expect(404);
+    await http.patch(`/v1/support/tickets/${t.body.id}`).set('Authorization', S).send({ status: 'answered' }).expect(403);
+    await http.post(`/v1/support/tickets/${t.body.id}/messages`).set('Authorization', boss.authorization).send({ text: 'We can help.' }).expect(201);
+    expect((await http.get('/v1/admin/support/tickets').set('Authorization', boss.authorization).expect(200)).body[0])
+      .toMatchObject({ id: t.body.id, status: 'answered', unread: true, fromSupport: true });
+    await http.patch(`/v1/support/tickets/${t.body.id}`).set('Authorization', boss.authorization).send({ status: 'closed' }).expect(200);
+    expect((await http.get('/v1/admin/support/tickets').set('Authorization', boss.authorization).expect(200)).body[0])
+      .toMatchObject({ id: t.body.id, status: 'closed' });
     await http.get(`/v1/support/tickets/${t.body.id}`).set('Authorization', L).expect(404);
   });
 });

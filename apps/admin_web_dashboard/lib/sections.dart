@@ -17,5 +17,5 @@ enum AdminSection {
   final IconData icon;
 
   /// Sections currently backed entirely by the own API.
-  static const available = [overview, users, listings, reports];
+  static const available = [overview, users, listings, reports, support];
 }
