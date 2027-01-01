@@ -22,6 +22,24 @@ class ApiAdminRepository implements AdminRepository {
     return api;
   }
 
+  AppFailure _invalidStats() => const AppFailure(
+        'The server returned invalid dashboard stats.',
+        code: FailureCodes.somethingWrong,
+      );
+
+  Map<String, dynamic> _statsObject(Object? value) {
+    if (value is! Map || value.keys.any((key) => key is! String)) {
+      throw _invalidStats();
+    }
+    return Map<String, dynamic>.from(value);
+  }
+
+  int _statsCount(Map<String, dynamic> values, String key) {
+    final value = values[key];
+    if (value is! int || value < 0) throw _invalidStats();
+    return value;
+  }
+
   AdminUser _parseUser(Object? value) {
     final data = Map<String, dynamic>.from(value as Map);
     final id = '${data['id']}';
@@ -37,6 +55,43 @@ class ApiAdminRepository implements AdminRepository {
             )
           : null,
     );
+  }
+
+  @override
+  Future<AdminOverviewStats> overviewStats() async {
+    try {
+      final response = _statsObject(await _requiredApi.get('/v1/admin/stats'));
+      final users = _statsObject(response['users']);
+      final listings = _statsObject(response['listings']);
+      final bookingCounts = _statsObject(response['bookings']);
+      final bookings = <BookingStatus, int>{};
+      for (final entry in bookingCounts.entries) {
+        BookingStatus? status;
+        for (final candidate in BookingStatus.values) {
+          if (candidate.label == entry.key) status = candidate;
+        }
+        if (status == null) throw _invalidStats();
+        final value = entry.value;
+        if (value is! int || value < 0) throw _invalidStats();
+        bookings[status] = value;
+      }
+      return AdminOverviewStats(
+        students: _statsCount(users, 'student'),
+        landlords: _statsCount(users, 'landlord'),
+        admins: _statsCount(users, 'admin'),
+        suspended: _statsCount(users, 'suspended'),
+        listings: _statsCount(listings, 'total'),
+        hiddenListings: _statsCount(listings, 'hidden'),
+        pausedListings: _statsCount(listings, 'paused'),
+        featuredListings: _statsCount(listings, 'featured'),
+        bookingsByStatus: bookings,
+        openReports: _statsCount(response, 'openReports'),
+        openTickets: _statsCount(response, 'openTickets'),
+        answeredTickets: _statsCount(response, 'answeredTickets'),
+      );
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
   }
 
   @override

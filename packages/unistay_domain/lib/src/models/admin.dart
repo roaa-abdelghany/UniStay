@@ -21,23 +21,26 @@ enum VerificationStatus {
   const VerificationStatus(this.value);
   final String value;
 
-  static VerificationStatus fromValue(String? v) =>
-      VerificationStatus.values.firstWhere((e) => e.value == v, orElse: () => VerificationStatus.none);
+  static VerificationStatus fromValue(String? v) => VerificationStatus.values
+      .firstWhere((e) => e.value == v, orElse: () => VerificationStatus.none);
 
   /// The decisions an administrator may take from this status.
   List<VerificationStatus> get decisions => switch (this) {
-        VerificationStatus.none => const [VerificationStatus.approved],
-        VerificationStatus.pending => const [
-            VerificationStatus.approved,
-            VerificationStatus.resubmit,
-            VerificationStatus.rejected,
-          ],
-        VerificationStatus.approved => const [VerificationStatus.revoked],
-        VerificationStatus.resubmit => const [VerificationStatus.approved, VerificationStatus.rejected],
-        VerificationStatus.rejected => const [VerificationStatus.approved],
-        VerificationStatus.revoked => const [VerificationStatus.approved],
-        VerificationStatus.expired => const [VerificationStatus.approved],
-      };
+    VerificationStatus.none => const [VerificationStatus.approved],
+    VerificationStatus.pending => const [
+      VerificationStatus.approved,
+      VerificationStatus.resubmit,
+      VerificationStatus.rejected,
+    ],
+    VerificationStatus.approved => const [VerificationStatus.revoked],
+    VerificationStatus.resubmit => const [
+      VerificationStatus.approved,
+      VerificationStatus.rejected,
+    ],
+    VerificationStatus.rejected => const [VerificationStatus.approved],
+    VerificationStatus.revoked => const [VerificationStatus.approved],
+    VerificationStatus.expired => const [VerificationStatus.approved],
+  };
 
   /// Decisions that take something away must say why.
   bool get needsNote =>
@@ -55,7 +58,8 @@ enum VerificationStatus {
 
   /// Whether a landlord's listings are hidden from students while their record has this status
   /// (`HIDING_STATUSES` in `functions/lib/visibility.js`). Never having been approved hides nothing.
-  bool get hidesListings => this == VerificationStatus.revoked || this == VerificationStatus.expired;
+  bool get hidesListings =>
+      this == VerificationStatus.revoked || this == VerificationStatus.expired;
 }
 
 /// Why a landlord's listings are hidden from students.
@@ -66,11 +70,16 @@ enum HiddenReason {
 
   /// The reasons that hold for an account with these records: the suspension, what became of the
   /// approval, or both.
-  static List<HiddenReason> of({required bool isSuspended, required VerificationStatus status}) => [
-        if (isSuspended) HiddenReason.suspended,
-        if (status.hidesListings)
-          status == VerificationStatus.expired ? HiddenReason.expired : HiddenReason.revoked,
-      ];
+  static List<HiddenReason> of({
+    required bool isSuspended,
+    required VerificationStatus status,
+  }) => [
+    if (isSuspended) HiddenReason.suspended,
+    if (status.hidesListings)
+      status == VerificationStatus.expired
+          ? HiddenReason.expired
+          : HiddenReason.revoked,
+  ];
 }
 
 /// What a submitted document shows. Its [value] starts the file's name, so an administrator can
@@ -85,16 +94,22 @@ enum VerificationDocumentKind {
   final String value;
 
   /// The kinds an account of [role] is asked for.
-  static List<VerificationDocumentKind> forRole(UserRole role) => switch (role) {
+  static List<VerificationDocumentKind> forRole(UserRole role) =>
+      switch (role) {
         UserRole.student => const [enrolment, studentId],
         UserRole.landlord => const [nationalId, rightToRent],
       };
 
   /// Whether documents of these [kinds] are enough: a student proves enrolment or shows a student
   /// ID; a landlord shows both a national ID and the right to rent the property out.
-  static bool complete(UserRole role, Iterable<VerificationDocumentKind> kinds) {
+  static bool complete(
+    UserRole role,
+    Iterable<VerificationDocumentKind> kinds,
+  ) {
     final asked = forRole(role);
-    return role == UserRole.student ? asked.any(kinds.contains) : asked.every(kinds.contains);
+    return role == UserRole.student
+        ? asked.any(kinds.contains)
+        : asked.every(kinds.contains);
   }
 }
 
@@ -185,10 +200,13 @@ class Verification {
   /// An approval whose end has come by [nowMs] and that the daily job has not marked yet. The
   /// security rules already refuse it.
   bool hasLapsed(int nowMs) =>
-      status == VerificationStatus.approved && expiresAt != 0 && expiresAt <= nowMs;
+      status == VerificationStatus.approved &&
+      expiresAt != 0 &&
+      expiresAt <= nowMs;
 
   /// The status that holds at [nowMs]: a lapsed approval counts as expired.
-  VerificationStatus statusAt(int nowMs) => hasLapsed(nowMs) ? VerificationStatus.expired : status;
+  VerificationStatus statusAt(int nowMs) =>
+      hasLapsed(nowMs) ? VerificationStatus.expired : status;
 
   /// Whether what the account submitted is no longer kept at [nowMs]: the record lists no
   /// document, it was decided on, and the submission is older than [documentRetentionDays]. A
@@ -200,22 +218,24 @@ class Verification {
       status != VerificationStatus.pending &&
       reviewedAt > 0 &&
       submittedAt != reviewedAt &&
-      nowMs - submittedAt >= const Duration(days: documentRetentionDays).inMilliseconds;
+      nowMs - submittedAt >=
+          const Duration(days: documentRetentionDays).inMilliseconds;
 
   Map<String, dynamic> toMap() => {
-        'role': role.value,
-        'status': status.value,
-        'fullName': fullName,
-        'documents': documents,
-        'note': note,
-        'submittedAt': submittedAt,
-        'reviewedAt': reviewedAt,
-        'reviewedBy': reviewedBy,
-        // Left out when there is none: a submission may not carry the field (the rules).
-        if (expiresAt != 0) 'expiresAt': expiresAt,
-      };
+    'role': role.value,
+    'status': status.value,
+    'fullName': fullName,
+    'documents': documents,
+    'note': note,
+    'submittedAt': submittedAt,
+    'reviewedAt': reviewedAt,
+    'reviewedBy': reviewedBy,
+    // Left out when there is none: a submission may not carry the field (the rules).
+    if (expiresAt != 0) 'expiresAt': expiresAt,
+  };
 
-  factory Verification.fromMap(String id, Map<String, dynamic> m) => Verification(
+  factory Verification.fromMap(String id, Map<String, dynamic> m) =>
+      Verification(
         userId: id,
         role: UserRole.fromValue(readString(m['role'])),
         status: VerificationStatus.fromValue(readString(m['status'])),
@@ -255,7 +275,8 @@ class VerificationFlags {
 
   bool get isEmpty => samePhone.isEmpty && sameDocument.isEmpty;
 
-  factory VerificationFlags.fromMap(String id, Map<String, dynamic> m) => VerificationFlags(
+  factory VerificationFlags.fromMap(String id, Map<String, dynamic> m) =>
+      VerificationFlags(
         userId: id,
         samePhone: readStringList(m['samePhone']),
         sameDocument: readStringList(m['sameDocument']),
@@ -267,7 +288,12 @@ class VerificationFlags {
 /// `suspensions/{uid}`: while it exists the account cannot publish, book, review, message or report,
 /// and a landlord's listings are hidden from students.
 class Suspension {
-  const Suspension({required this.userId, required this.reason, required this.adminId, required this.createdAt});
+  const Suspension({
+    required this.userId,
+    required this.reason,
+    required this.adminId,
+    required this.createdAt,
+  });
 
   static const maxReasonLength = 500;
 
@@ -276,14 +302,18 @@ class Suspension {
   final String adminId;
   final int createdAt;
 
-  Map<String, dynamic> toMap() => {'reason': reason, 'adminId': adminId, 'createdAt': createdAt};
+  Map<String, dynamic> toMap() => {
+    'reason': reason,
+    'adminId': adminId,
+    'createdAt': createdAt,
+  };
 
   factory Suspension.fromMap(String id, Map<String, dynamic> m) => Suspension(
-        userId: id,
-        reason: readString(m['reason']),
-        adminId: readString(m['adminId']),
-        createdAt: readMillis(m['createdAt']),
-      );
+    userId: id,
+    reason: readString(m['reason']),
+    adminId: readString(m['adminId']),
+    createdAt: readMillis(m['createdAt']),
+  );
 }
 
 /// A profile joined with what administrators decided about it.
@@ -295,7 +325,8 @@ class AdminUser {
   final Suspension? suspension;
 
   String get id => profile.id;
-  VerificationStatus get status => verification?.status ?? VerificationStatus.none;
+  VerificationStatus get status =>
+      verification?.status ?? VerificationStatus.none;
   bool get isSuspended => suspension != null;
 }
 
@@ -326,8 +357,10 @@ enum AdminAction {
   const AdminAction(this.value);
   final String value;
 
-  static AdminAction fromValue(String? v) =>
-      AdminAction.values.firstWhere((e) => e.value == v, orElse: () => AdminAction.unknown);
+  static AdminAction fromValue(String? v) => AdminAction.values.firstWhere(
+    (e) => e.value == v,
+    orElse: () => AdminAction.unknown,
+  );
 }
 
 /// `adminLog/{id}`: one write-once record per administrator action.
@@ -353,14 +386,17 @@ class AdminLogEntry {
   final int createdAt;
 
   Map<String, dynamic> toMap() => {
-        'adminId': adminId,
-        'action': action.value,
-        'targetId': targetId,
-        'summary': summary.length > maxSummaryLength ? summary.substring(0, maxSummaryLength) : summary,
-        'createdAt': createdAt,
-      };
+    'adminId': adminId,
+    'action': action.value,
+    'targetId': targetId,
+    'summary': summary.length > maxSummaryLength
+        ? summary.substring(0, maxSummaryLength)
+        : summary,
+    'createdAt': createdAt,
+  };
 
-  factory AdminLogEntry.fromMap(String id, Map<String, dynamic> m) => AdminLogEntry(
+  factory AdminLogEntry.fromMap(String id, Map<String, dynamic> m) =>
+      AdminLogEntry(
         id: id,
         adminId: readString(m['adminId']),
         action: AdminAction.fromValue(readString(m['action'])),
@@ -399,6 +435,41 @@ class AdminBreakdown {
   final Map<BookingStatus, int> bookingsByStatus;
   final Map<AvailabilityStatus, int> listingsByAvailability;
   final Map<String, int> listingsByUniversity;
+}
+
+/// The platform totals currently returned by the own-backend admin stats endpoint.
+class AdminOverviewStats {
+  const AdminOverviewStats({
+    required this.students,
+    required this.landlords,
+    required this.admins,
+    required this.suspended,
+    required this.listings,
+    required this.hiddenListings,
+    required this.pausedListings,
+    required this.featuredListings,
+    required this.bookingsByStatus,
+    required this.openReports,
+    this.openTickets,
+    this.answeredTickets,
+  });
+
+  final int students;
+  final int landlords;
+  final int admins;
+  final int suspended;
+  final int listings;
+  final int hiddenListings;
+  final int pausedListings;
+  final int featuredListings;
+  final Map<BookingStatus, int> bookingsByStatus;
+  final int openReports;
+  final int? openTickets;
+  final int? answeredTickets;
+
+  int get users => students + landlords + admins;
+  int get bookings =>
+      bookingsByStatus.values.fold(0, (total, count) => total + count);
 }
 
 /// Everything on the platform that belongs to, or concerns, one account.

@@ -2520,6 +2520,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adminStatOpenReports => 'البلاغات المفتوحة';
 
   @override
+  String get adminOpenSupportTickets => 'تذاكر الدعم المفتوحة';
+
+  @override
+  String get adminAnsweredSupportTickets => 'تذاكر الدعم التي تم الرد عليها';
+
+  @override
   String get adminDeleteReviewTitle => 'حذف هذا التقييم؟';
 
   @override
@@ -3089,7 +3095,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adminChartRoles => 'الحسابات حسب الدور';
 
   @override
+  String get adminChartListingModeration => 'حالة مراجعة الإعلانات';
+
+  @override
   String get adminChartUniversities => 'العقارات حسب الجامعة';
+
+  @override
+  String get adminHiddenListings => 'إعلانات مخفية';
+
+  @override
+  String get adminPausedListings => 'إعلانات متوقفة';
+
+  @override
+  String get adminFeaturedListings => 'إعلانات مميزة';
 
   @override
   String adminFeaturedCount(String count) {
@@ -3123,6 +3141,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adminFilterLandlords => 'الملاك';
+
+  @override
+  String get adminFilterAdministrators => 'المسؤولون';
 
   @override
   String get adminFilterPending => 'بانتظار المراجعة';

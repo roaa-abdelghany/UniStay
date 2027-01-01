@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:admin_web_dashboard/app.dart';
 import 'package:admin_web_dashboard/screens/login.dart';
+import 'package:admin_web_dashboard/screens/overview.dart';
 import 'package:admin_web_dashboard/screens/users.dart';
 import 'package:admin_web_dashboard/sections.dart';
 import 'package:flutter/material.dart';
@@ -81,6 +82,24 @@ class _FakeAdmin implements AdminRepository {
         reviews: 5,
         openReports: 2,
       );
+
+  AdminOverviewStats overview = const AdminOverviewStats(
+    students: 9,
+    landlords: 3,
+    admins: 0,
+    suspended: 0,
+    listings: 7,
+    hiddenListings: 1,
+    pausedListings: 2,
+    featuredListings: 1,
+    bookingsByStatus: {BookingStatus.pending: 20, BookingStatus.accepted: 10},
+    openReports: 2,
+    openTickets: 3,
+    answeredTickets: 4,
+  );
+
+  @override
+  Future<AdminOverviewStats> overviewStats() async => overview;
 
   AdminBreakdown stats = const AdminBreakdown(students: 9, landlords: 3);
   List<AdminUser> accounts = const [];
@@ -837,8 +856,9 @@ class _FailingTotals extends _FakeAdmin {
   int reads = 0;
 
   @override
-  Future<AdminCounts> counts() =>
-      ++reads == 1 ? Future.error(StateError('unavailable')) : super.counts();
+  Future<AdminOverviewStats> overviewStats() => ++reads == 1
+      ? Future.error(StateError('unavailable'))
+      : super.overviewStats();
 }
 
 /// Whose administrator list cannot be read the first time.
@@ -1826,20 +1846,38 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
-  testWidgets('the overview shows what is waiting and opens it',
+  testWidgets('the overview shows API stats without linking to hidden sections',
       (tester) async {
     final admin = _FakeAdmin()
-      ..stats = const AdminBreakdown(pendingVerifications: 4)
+      ..overview = const AdminOverviewStats(
+        students: 9,
+        landlords: 3,
+        admins: 1,
+        suspended: 2,
+        listings: 7,
+        hiddenListings: 1,
+        pausedListings: 2,
+        featuredListings: 1,
+        bookingsByStatus: {BookingStatus.pending: 4},
+        openReports: 3,
+        openTickets: 5,
+        answeredTickets: 2,
+      )
       ..records = const [_pending];
     await _openSection(tester,
         _services(auth: _FakeAuth(uid: 'admin-1'), admin: admin), 'Overview');
 
-    final waiting = find.text('Pending verifications');
-    await tester.ensureVisible(waiting);
-    await tester.tap(waiting);
+    expect(find.text('13'), findsOneWidget);
+    expect(find.text('Open reports'), findsOneWidget);
+    expect(find.text('Open support tickets'), findsOneWidget);
+    expect(find.text('Administrators'), findsOneWidget);
+    expect(find.text('Hidden listings'), findsOneWidget);
+
+    await tester.tap(find.text('Open reports'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Hana Adel'), findsOneWidget);
+    expect(find.byType(OverviewScreen), findsOneWidget);
+    expect(find.text('Hana Adel'), findsNothing);
   });
 
   testWidgets('the narrow drawer exposes only API-backed sections',
@@ -1968,7 +2006,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(admin.isAdminCalls, 2);
-    expect(find.widgetWithText(AppBar, 'Users'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Overview'), findsOneWidget);
   });
 
   testWidgets('a signed-in non-admin is refused', (tester) async {
@@ -1982,13 +2020,14 @@ void main() {
     expect(find.text('Overview'), findsNothing);
   });
 
-  testWidgets('an admin lands on the available Users section', (tester) async {
+  testWidgets('an admin lands on the available Overview section',
+      (tester) async {
     await tester.pumpWidget(
         AdminApp(services: _services(auth: _FakeAuth(uid: 'admin-1'))));
     await tester.pumpAndSettle();
 
-    expect(find.byType(UsersScreen), findsOneWidget);
-    expect(find.byType(UsersScreen), findsOneWidget);
+    expect(find.byType(OverviewScreen), findsOneWidget);
+    expect(find.text('Platform totals'), findsOneWidget);
   });
 
   testWidgets('resolving a report calls the repository', (tester) async {
@@ -2459,7 +2498,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(admin.isAdminCalls, 1);
-    expect(find.byType(UsersScreen), findsOneWidget);
+    expect(find.byType(OverviewScreen), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
   });
 

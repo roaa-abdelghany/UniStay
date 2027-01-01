@@ -2484,6 +2484,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminStatOpenReports => 'Open reports';
 
   @override
+  String get adminOpenSupportTickets => 'Open support tickets';
+
+  @override
+  String get adminAnsweredSupportTickets => 'Answered support tickets';
+
+  @override
   String get adminDeleteReviewTitle => 'Delete this review?';
 
   @override
@@ -3060,7 +3066,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminChartRoles => 'Accounts by role';
 
   @override
+  String get adminChartListingModeration => 'Listing moderation';
+
+  @override
   String get adminChartUniversities => 'Listings by university';
+
+  @override
+  String get adminHiddenListings => 'Hidden listings';
+
+  @override
+  String get adminPausedListings => 'Paused listings';
+
+  @override
+  String get adminFeaturedListings => 'Featured listings';
 
   @override
   String adminFeaturedCount(String count) {
@@ -3094,6 +3112,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminFilterLandlords => 'Landlords';
+
+  @override
+  String get adminFilterAdministrators => 'Administrators';
 
   @override
   String get adminFilterPending => 'Awaiting review';

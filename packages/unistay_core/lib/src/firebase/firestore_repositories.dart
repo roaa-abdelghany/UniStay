@@ -28,7 +28,9 @@ Future<PropertyPage> pageSearch<D>({
   final matches = <Property>[];
   D? last = cursor;
   var hasMore = true;
-  for (var trip = 0; trip < maxTrips && hasMore && matches.length < limit; trip++) {
+  for (var trip = 0;
+      trip < maxTrips && hasMore && matches.length < limit;
+      trip++) {
     final docs = await fetch(last, limit);
     if (docs.isEmpty) {
       hasMore = false;
@@ -151,7 +153,11 @@ List<AroundQuery> aroundQueries(String campus, double inner, double? outer) {
         from: near == null ? at.lat : at.lat + near,
         fromOpen: true,
         to: far == null ? null : at.lat + far),
-    AroundQuery('distanceKm', university: campus, from: inner > 0 ? inner : null, fromOpen: true, to: outer),
+    AroundQuery('distanceKm',
+        university: campus,
+        from: inner > 0 ? inner : null,
+        fromOpen: true,
+        to: outer),
   ];
 }
 
@@ -173,7 +179,8 @@ typedef _Place<D> = ({D? after, bool done, double reachKm, int reads});
 Future<AroundRead> readAround<D>({
   required String campus,
   required List<AroundQuery> queries,
-  required Future<List<D>> Function(AroundQuery query, D? after, int limit) fetch,
+  required Future<List<D>> Function(AroundQuery query, D? after, int limit)
+      fetch,
   required Property? Function(D doc) parse,
   required num? Function(D doc, String field) value,
   required Object? from,
@@ -184,7 +191,8 @@ Future<AroundRead> readAround<D>({
   final at = Catalog.locationOf(campus)!;
   final places = from is List<_Place<D>>
       ? from
-      : List<_Place<D>>.filled(queries.length, (after: null, done: false, reachKm: 0, reads: 0));
+      : List<_Place<D>>.filled(
+          queries.length, (after: null, done: false, reachKm: 0, reads: 0));
   final found = <Property>[];
   Future<_Place<D>> readOn(AroundQuery query, _Place<D> place) async {
     var (:after, :done, :reachKm, :reads) = place;
@@ -209,7 +217,9 @@ Future<AroundRead> readAround<D>({
       final last = value(docs.last, query.field);
       if (last != null) {
         // A degree of latitude is more than 111 km; the margin is for rounded distances.
-        reachKm = query.field == 'lat' ? (last - at.lat).abs() * 111.0 - 0.1 : last.toDouble();
+        reachKm = query.field == 'lat'
+            ? (last - at.lat).abs() * 111.0 - 0.1
+            : last.toDouble();
       }
     }
     return (after: after, done: done, reachKm: reachKm, reads: reads + 1);
@@ -232,13 +242,21 @@ Future<AroundRead> readAround<D>({
           ? Future.value(places[i])
           : readOn(queries[i], places[i]),
   ]);
-  return (found: found, reachKm: shortestReach(next), next: next.every((p) => p.done) ? null : next);
+  return (
+    found: found,
+    reachKm: shortestReach(next),
+    next: next.every((p) => p.done) ? null : next
+  );
 }
 
 /// Where a search around a campus stands between two pages.
 class AroundCursor {
   const AroundCursor(
-      {required this.ready, required this.farther, required this.seen, required this.rings, this.position});
+      {required this.ready,
+      required this.farther,
+      required this.seen,
+      required this.rings,
+      this.position});
 
   /// Matches in their final order that no page has returned yet.
   final List<Property> ready;
@@ -269,7 +287,9 @@ class AroundCursor {
 /// [maxKm]; 20 without, where the reads are far smaller). The page may then be short or empty, and
 /// says there is more.
 Future<PropertyPage> pageAround({
-  required Future<AroundRead> Function(double inner, double? outer, Object? from) read,
+  required Future<AroundRead> Function(
+          double inner, double? outer, Object? from)
+      read,
   required List<Property> Function(List<Property> found) filter,
   required String campus,
   required double? maxKm,
@@ -278,16 +298,20 @@ Future<PropertyPage> pageAround({
   int? maxCutReads,
 }) async {
   final mostCutReads = maxCutReads ?? (maxKm == null ? 20 : 5);
-  final List<double?> circles = maxKm == null ? [...aroundRingsKm, null] : [maxKm];
+  final List<double?> circles =
+      maxKm == null ? [...aroundRingsKm, null] : [maxKm];
   final ready = [...?cursor?.ready];
   var farther = [...?cursor?.farther];
   final seen = {...?cursor?.seen};
   var rings = cursor?.rings ?? 0;
   var position = cursor?.position;
   var cutReads = 0;
-  while (ready.length < limit && rings < circles.length && cutReads < mostCutReads) {
+  while (ready.length < limit &&
+      rings < circles.length &&
+      cutReads < mostCutReads) {
     final outer = circles[rings];
-    final result = await read(rings == 0 ? 0 : circles[rings - 1]!, outer, position);
+    final result =
+        await read(rings == 0 ? 0 : circles[rings - 1]!, outer, position);
     position = result.next;
     final complete = position == null;
     final matches = filter([
@@ -320,7 +344,12 @@ Future<PropertyPage> pageAround({
   return PropertyPage(
     items: ready.take(limit).toList(),
     cursor: more
-        ? AroundCursor(ready: rest, farther: farther, seen: seen, rings: rings, position: position)
+        ? AroundCursor(
+            ready: rest,
+            farther: farther,
+            seen: seen,
+            rings: rings,
+            position: position)
         : null,
     hasMore: more,
   );
@@ -356,9 +385,10 @@ Future<List<T>> _readAll<T>(
   final ordered = query.orderBy(FieldPath.documentId).limit(_wholeListPageSize);
   final docs = await readEveryPage<QueryDocumentSnapshot<Map<String, dynamic>>>(
     pageSize: _wholeListPageSize,
-    fetch: (after) async => (await (after == null ? ordered : ordered.startAfterDocument(after))
-            .get(const GetOptions(source: Source.server)))
-        .docs,
+    fetch: (after) async =>
+        (await (after == null ? ordered : ordered.startAfterDocument(after))
+                .get(const GetOptions(source: Source.server)))
+            .docs,
   );
   return [for (final d in docs) parse(d.id, d.data())];
 }
@@ -395,7 +425,9 @@ const photoCacheControl = 'public, max-age=31536000, immutable';
 /// file.
 String? imageContentType(String fileName) {
   final dot = fileName.lastIndexOf('.');
-  return dot < 0 ? null : _imageContentTypes[fileName.substring(dot + 1).toLowerCase()];
+  return dot < 0
+      ? null
+      : _imageContentTypes[fileName.substring(dot + 1).toLowerCase()];
 }
 
 // ---------------------------------------------------------------------------
@@ -403,7 +435,8 @@ String? imageContentType(String fileName) {
 // ---------------------------------------------------------------------------
 
 class FirestoreUserRepository implements UserRepository {
-  FirestoreUserRepository([FirebaseFirestore? db]) : _db = db ?? FirebaseFirestore.instance;
+  FirestoreUserRepository([FirebaseFirestore? db])
+      : _db = db ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
 
   @override
@@ -431,15 +464,17 @@ class FirestoreUserRepository implements UserRepository {
     final propertyRef = _db.properties.doc(propertyId);
     // The caller's marker under the listing lets the rules check the counter step.
     final markerRef = propertyRef.collection(Col.favoritedBy).doc(uid);
-    final favoritesChange =
-        favorite ? FieldValue.arrayUnion([propertyId]) : FieldValue.arrayRemove([propertyId]);
+    final favoritesChange = favorite
+        ? FieldValue.arrayUnion([propertyId])
+        : FieldValue.arrayRemove([propertyId]);
     final batch = _db.batch()..update(userRef, {'favorites': favoritesChange});
     if (favorite) {
       batch.set(markerRef, <String, dynamic>{});
     } else {
       batch.delete(markerRef);
     }
-    batch.update(propertyRef, {'favoritesCount': FieldValue.increment(favorite ? 1 : -1)});
+    batch.update(propertyRef,
+        {'favoritesCount': FieldValue.increment(favorite ? 1 : -1)});
     try {
       await batch.commit();
     } on FirebaseException catch (e) {
@@ -450,14 +485,16 @@ class FirestoreUserRepository implements UserRepository {
   }
 
   @override
-  Future<void> saveHistory(String uid, {List<String>? recentlyViewed, List<String>? recentSearches}) =>
+  Future<void> saveHistory(String uid,
+          {List<String>? recentlyViewed, List<String>? recentSearches}) =>
       _db.users.doc(uid).update({
         if (recentlyViewed != null) 'recentlyViewed': recentlyViewed,
         if (recentSearches != null) 'recentSearches': recentSearches,
       });
 
   @override
-  Future<void> saveLanguage(String uid, String code) => _db.users.doc(uid).update({'language': code});
+  Future<void> saveLanguage(String uid, String code) =>
+      _db.users.doc(uid).update({'language': code});
 
   @override
   Future<StudentCard?> studentCard(String studentId) async {
@@ -471,7 +508,8 @@ class FirestoreUserRepository implements UserRepository {
   }
 
   @override
-  Stream<Suspension?> watchSuspension(String uid) => _db.suspensions.doc(uid).snapshots().map((s) {
+  Stream<Suspension?> watchSuspension(String uid) =>
+      _db.suspensions.doc(uid).snapshots().map((s) {
         final data = s.data();
         return data == null ? null : Suspension.fromMap(s.id, data);
       });
@@ -480,9 +518,13 @@ class FirestoreUserRepository implements UserRepository {
   Future<AccountRestriction?> restriction(String uid) async {
     const server = GetOptions(source: Source.server);
     // Both are readable by the account itself, and say nothing about anyone else.
-    if ((await _db.suspensions.doc(uid).get(server)).exists) return AccountRestriction.suspended;
-    final until = (await _db.rateLimits.doc(uid).get(server)).data()?['blockedUntil'];
-    return until is Timestamp && until.toDate().isAfter(DateTime.now()) ? AccountRestriction.rateLimited : null;
+    if ((await _db.suspensions.doc(uid).get(server)).exists)
+      return AccountRestriction.suspended;
+    final until =
+        (await _db.rateLimits.doc(uid).get(server)).data()?['blockedUntil'];
+    return until is Timestamp && until.toDate().isAfter(DateTime.now())
+        ? AccountRestriction.rateLimited
+        : null;
   }
 
   @override
@@ -493,10 +535,17 @@ class FirestoreUserRepository implements UserRepository {
     for (final propertyId in favorites) {
       try {
         // Read the saved list from the server before each id: one removed since the caller read it is skipped.
-        final current = await userRef.get(const GetOptions(source: Source.server));
-        final saved = (current.data()?['favorites'] as List?)?.whereType<String>() ?? const <String>[];
+        final current =
+            await userRef.get(const GetOptions(source: Source.server));
+        final saved =
+            (current.data()?['favorites'] as List?)?.whereType<String>() ??
+                const <String>[];
         if (!saved.contains(propertyId)) continue;
-        final marker = await _db.properties.doc(propertyId).collection(Col.favoritedBy).doc(uid).get();
+        final marker = await _db.properties
+            .doc(propertyId)
+            .collection(Col.favoritedBy)
+            .doc(uid)
+            .get();
         if (marker.exists) continue;
         // Removing it does not touch the counter (no marker, so the batch is refused and only the
         // user's list changes); adding it again writes the marker and the counter step.
@@ -506,7 +555,9 @@ class FirestoreUserRepository implements UserRepository {
         } on FirebaseException catch (e) {
           if (e.code == 'permission-denied' || e.code == 'not-found') rethrow;
           // Not added again: put the id back so the user does not lose it.
-          await userRef.update({'favorites': FieldValue.arrayUnion([propertyId])});
+          await userRef.update({
+            'favorites': FieldValue.arrayUnion([propertyId])
+          });
         }
       } catch (e) {
         // The others are still tried; the next verified start tries again.
@@ -533,7 +584,8 @@ class FirestorePropertyRepository implements PropertyRepository {
   static const _emulatorStoragePrefix = 'http://localhost:9199/';
 
   List<Property> _map(QuerySnapshot<Map<String, dynamic>> s) =>
-      _parseDocs(s, Property.fromMap)..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      _parseDocs(s, Property.fromMap)
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   @override
   Stream<List<Property>> watchByLandlord(String landlordId) => _db.properties
@@ -543,8 +595,9 @@ class FirestorePropertyRepository implements PropertyRepository {
       .map(_map);
 
   @override
-  Future<List<Property>> allByLandlord(String landlordId) =>
-      _readAll(_db.properties.where('landlordId', isEqualTo: landlordId), Property.fromMap);
+  Future<List<Property>> allByLandlord(String landlordId) => _readAll(
+      _db.properties.where('landlordId', isEqualTo: landlordId),
+      Property.fromMap);
 
   // The rules answer an owner only a query that names them. At most one document a day, so the
   // read is bounded by [fromDay]; ordering by id after an equality needs no composite index.
@@ -562,7 +615,8 @@ class FirestorePropertyRepository implements PropertyRepository {
   }
 
   @override
-  Stream<Property?> watchById(String id) => _db.properties.doc(id).snapshots().map((snap) {
+  Stream<Property?> watchById(String id) =>
+      _db.properties.doc(id).snapshots().map((snap) {
         final data = snap.data();
         return data == null ? null : Property.fromMap(snap.id, data);
       });
@@ -575,7 +629,8 @@ class FirestorePropertyRepository implements PropertyRepository {
       return pageAround(
         read: (inner, outer, from) => _ring(around.campus, inner, outer, from,
             nearestFirst: around.maxKm == null, pageSize: nearestPageSize),
-        filter: (found) => queryProperties(found, search: text, filters: filters),
+        filter: (found) =>
+            queryProperties(found, search: text, filters: filters),
         campus: around.campus,
         maxKm: around.maxKm,
         cursor: cursor is AroundCursor ? cursor : null,
@@ -587,7 +642,8 @@ class FirestorePropertyRepository implements PropertyRepository {
     if (plan.university != null) {
       query = query.where('university', isEqualTo: plan.university);
     }
-    if (plan.type != null) query = query.where('type', isEqualTo: plan.type!.label);
+    if (plan.type != null)
+      query = query.where('type', isEqualTo: plan.type!.label);
     // Any of the word's spellings; both forms use the same indexes.
     if (plan.keywords.length == 1) {
       query = query.where('keywords', arrayContains: plan.keywords.single);
@@ -608,13 +664,17 @@ class FirestorePropertyRepository implements PropertyRepository {
       query,
       cursor: cursor,
       limit: limit,
-      filter: (matches) => queryProperties(matches, search: text, filters: filters),
+      filter: (matches) =>
+          queryProperties(matches, search: text, filters: filters),
     );
   }
 
   @override
-  Future<PropertyPage> moderationPage({Object? cursor, int limit = 20}) => _page(
-        _db.properties.orderBy('featured', descending: true).orderBy('createdAt', descending: true),
+  Future<PropertyPage> moderationPage({Object? cursor, int limit = 20}) =>
+      _page(
+        _db.properties
+            .orderBy('featured', descending: true)
+            .orderBy('createdAt', descending: true),
         cursor: cursor,
         limit: limit,
         filter: (all) => all,
@@ -659,7 +719,8 @@ class FirestorePropertyRepository implements PropertyRepository {
   /// The listings of one circle around [campus] (see [aroundQueries]), reading on from [from]. A
   /// search within a distance reads the circle in large pages; with [nearestFirst] it reads only as
   /// far as the nearest listings need, starting at [pageSize] (see [readAround]).
-  Future<AroundRead> _ring(String campus, double inner, double? outer, Object? from,
+  Future<AroundRead> _ring(
+          String campus, double inner, double? outer, Object? from,
           {required bool nearestFirst, required int pageSize}) =>
       readAround<QueryDocumentSnapshot<Map<String, dynamic>>>(
         campus: campus,
@@ -688,7 +749,8 @@ class FirestorePropertyRepository implements PropertyRepository {
   // Served by the automatic index on `lat` (both directions) and by `university` + `distanceKm`.
   Query<Map<String, dynamic>> _around(AroundQuery q) {
     Query<Map<String, dynamic>> query = _db.properties;
-    if (q.university != null) query = query.where('university', isEqualTo: q.university);
+    if (q.university != null)
+      query = query.where('university', isEqualTo: q.university);
     final from = q.from;
     if (from != null) {
       query = q.fromOpen
@@ -697,16 +759,21 @@ class FirestorePropertyRepository implements PropertyRepository {
     }
     final to = q.to;
     if (to != null) {
-      query = q.toOpen ? query.where(q.field, isLessThan: to) : query.where(q.field, isLessThanOrEqualTo: to);
+      query = q.toOpen
+          ? query.where(q.field, isLessThan: to)
+          : query.where(q.field, isLessThanOrEqualTo: to);
     }
     return query.orderBy(q.field, descending: q.descending);
   }
 
   @override
   Future<List<Property>> candidates(
-      {required String university, required int budget, CandidateSlice slice = CandidateSlice.nearBudget}) async {
+      {required String university,
+      required int budget,
+      CandidateSlice slice = CandidateSlice.nearBudget}) async {
     final campus = _db.properties.where('university', isEqualTo: university);
-    Future<List<Property>> take(Query<Map<String, dynamic>> query, int count) async =>
+    Future<List<Property>> take(
+            Query<Map<String, dynamic>> query, int count) async =>
         _parseDocs(await query.limit(count).get(), Property.fromMap);
     if (budget <= 0) {
       if (slice != CandidateSlice.nearBudget) return const [];
@@ -714,11 +781,14 @@ class FirestorePropertyRepository implements PropertyRepository {
     }
     final within = campus.where('monthlyRent', isLessThanOrEqualTo: budget);
     return switch (slice) {
-      CandidateSlice.nearBudget => take(within.orderBy('monthlyRent', descending: true), 30),
+      CandidateSlice.nearBudget =>
+        take(within.orderBy('monthlyRent', descending: true), 30),
       CandidateSlice.cheaper => take(within.orderBy('monthlyRent'), 20),
       // Listed for other universities, some of them close to this campus.
       CandidateSlice.elsewhere => take(
-          _db.properties.where('monthlyRent', isLessThanOrEqualTo: budget).orderBy('monthlyRent', descending: true),
+          _db.properties
+              .where('monthlyRent', isLessThanOrEqualTo: budget)
+              .orderBy('monthlyRent', descending: true),
           30),
     };
   }
@@ -727,7 +797,8 @@ class FirestorePropertyRepository implements PropertyRepository {
   /// runs.
   final _similar = <(PropertyType, String, String), Future<List<Property>>>{};
 
-  Future<List<Property>> _similarBy(PropertyType type, String field, String value) {
+  Future<List<Property>> _similarBy(
+      PropertyType type, String field, String value) {
     final key = (type, field, value);
     return _similar[key] ??= () async {
       try {
@@ -748,12 +819,14 @@ class FirestorePropertyRepository implements PropertyRepository {
 
   @override
   Future<List<Property>> comparable(Property listing) async {
-    final area =
-        listing.area.trim().isEmpty ? const <Property>[] : await _similarBy(listing.type, 'area', listing.area);
+    final area = listing.area.trim().isEmpty
+        ? const <Property>[]
+        : await _similarBy(listing.type, 'area', listing.area);
     // The area is enough for a guide: the university is not asked.
     final inArea = PriceGuide.of(listing, area)?.scope == PriceScope.area;
-    final university =
-        inArea ? const <Property>[] : await _similarBy(listing.type, 'university', listing.university);
+    final university = inArea
+        ? const <Property>[]
+        : await _similarBy(listing.type, 'university', listing.university);
     final seen = <String>{listing.id};
     return [
       for (final p in [...area, ...university])
@@ -774,10 +847,12 @@ class FirestorePropertyRepository implements PropertyRepository {
           while (!done && items.length < n) {
             final page = await pageAround(
               // Ten are shown, so the first reads are half a search page's.
-              read: (inner, outer, from) => _ring(university, inner, outer, from,
+              read: (inner, outer, from) => _ring(
+                  university, inner, outer, from,
                   nearestFirst: true, pageSize: nearestPageSize ~/ 2),
               filter: (found) => queryProperties(found,
-                  filters: FilterState(distanceFrom: university, sortBy: SortBy.distance)),
+                  filters: FilterState(
+                      distanceFrom: university, sortBy: SortBy.distance)),
               campus: university,
               maxKm: null,
               cursor: cursor,
@@ -793,7 +868,8 @@ class FirestorePropertyRepository implements PropertyRepository {
       );
     }
     Query<Map<String, dynamic>> query = _db.properties;
-    if (university != null) query = query.where('university', isEqualTo: university);
+    if (university != null)
+      query = query.where('university', isEqualTo: university);
     final ordered = query.orderBy('distanceKm');
     return pickNearest<DocumentSnapshot<Map<String, dynamic>>>(
       limit: limit,
@@ -818,7 +894,10 @@ class FirestorePropertyRepository implements PropertyRepository {
     final found = <String, Property>{};
     for (var i = 0; i < ids.length; i += 30) {
       final chunk = ids.skip(i).take(30).toList();
-      final snap = await _db.properties.where(FieldPath.documentId, whereIn: chunk).limit(chunk.length).get();
+      final snap = await _db.properties
+          .where(FieldPath.documentId, whereIn: chunk)
+          .limit(chunk.length)
+          .get();
       for (final p in _parseDocs(snap, Property.fromMap)) {
         found[p.id] = p;
       }
@@ -844,8 +923,10 @@ class FirestorePropertyRepository implements PropertyRepository {
       // The listing and its registry doc go together, so the id is reserved from the start.
       await (_db.batch()
             ..set(ref, property.toMap())
-            ..set(_db.propertyIds.doc(ref.id), {'landlordId': property.landlordId})
-            ..set(_db.privateContactOf(ref.id), {'phone': property.landlordPhone}))
+            ..set(_db.propertyIds.doc(ref.id),
+                {'landlordId': property.landlordId})
+            ..set(_db.privateContactOf(ref.id),
+                {'phone': property.landlordPhone}))
           .commit();
       return ref.id;
     }
@@ -853,7 +934,8 @@ class FirestorePropertyRepository implements PropertyRepository {
     final ref = _db.properties.doc(property.id);
     await (_db.batch()
           ..update(ref, property.toEditableMap(keepBeds: keepBeds))
-          ..set(_db.privateContactOf(ref.id), {'phone': property.landlordPhone}))
+          ..set(
+              _db.privateContactOf(ref.id), {'phone': property.landlordPhone}))
         .commit();
     return ref.id;
   }
@@ -861,7 +943,8 @@ class FirestorePropertyRepository implements PropertyRepository {
   @override
   Future<String?> contactPhone(String propertyId) async {
     try {
-      final phone = (await _db.privateContactOf(propertyId).get()).data()?['phone'];
+      final phone =
+          (await _db.privateContactOf(propertyId).get()).data()?['phone'];
       return phone is String ? phone : '';
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') return null;
@@ -871,12 +954,14 @@ class FirestorePropertyRepository implements PropertyRepository {
 
   // The stays query is allowed whether or not there is a stay; the number is read once there is one.
   @override
-  Stream<String?> watchContactPhone(String propertyId, String studentId) => _db.stays
+  Stream<String?> watchContactPhone(String propertyId, String studentId) => _db
+      .stays
       .where('studentId', isEqualTo: studentId)
       .where('propertyId', isEqualTo: propertyId)
       .limit(1)
       .snapshots()
-      .asyncMap((s) async => s.docs.isEmpty ? null : await contactPhone(propertyId));
+      .asyncMap(
+          (s) async => s.docs.isEmpty ? null : await contactPhone(propertyId));
 
   @override
   Future<void> saveContactPhone(String propertyId, String phone) =>
@@ -895,7 +980,8 @@ class FirestorePropertyRepository implements PropertyRepository {
     // Best-effort: the listing is already gone, so a leftover photo must not fail the delete.
     // Only this landlord's own photos are removed (a crafted photo URL cannot reach other files).
     for (final url in property.photos) {
-      if (!url.contains('firebasestorage') && !url.startsWith(_emulatorStoragePrefix)) continue;
+      if (!url.contains('firebasestorage') &&
+          !url.startsWith(_emulatorStoragePrefix)) continue;
       try {
         final ref = _storage.refFromURL(url);
         if (!isOwnedListingPhoto(
@@ -945,9 +1031,12 @@ class FirestorePropertyRepository implements PropertyRepository {
         .where('landlordId', isEqualTo: landlord.id)
         .orderBy(FieldPath.documentId)
         .limit(_wholeListPageSize);
-    final docs = await readEveryPage<QueryDocumentSnapshot<Map<String, dynamic>>>(
+    final docs =
+        await readEveryPage<QueryDocumentSnapshot<Map<String, dynamic>>>(
       pageSize: _wholeListPageSize,
-      fetch: (after) async => (await (after == null ? mine : mine.startAfterDocument(after)).get()).docs,
+      fetch: (after) async =>
+          (await (after == null ? mine : mine.startAfterDocument(after)).get())
+              .docs,
     );
     // One listing at a time, so an old listing the rules refuse does not block the others. Those
     // that failed are named once every listing has been tried.
@@ -988,17 +1077,21 @@ class FirestorePropertyRepository implements PropertyRepository {
   }) async {
     final contentType = imageContentType(fileName);
     if (contentType == null) {
-      throw const AppFailure('Please choose a JPG, PNG, WebP or GIF image.', code: FailureCodes.photoType);
+      throw const AppFailure('Please choose a JPG, PNG, WebP or GIF image.',
+          code: FailureCodes.photoType);
     }
     if (bytes.length >= _maxPhotoBytes) {
-      throw const AppFailure('Photos must be smaller than 8 MB.', code: FailureCodes.photoTooLarge);
+      throw const AppFailure('Photos must be smaller than 8 MB.',
+          code: FailureCodes.photoTooLarge);
     }
     final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final ref = _storage
-        .ref('property_photos/$landlordId/${DateTime.now().millisecondsSinceEpoch}_$safeName');
+    final ref = _storage.ref(
+        'property_photos/$landlordId/${DateTime.now().millisecondsSinceEpoch}_$safeName');
     // Every upload has a name of its own, so a photo never changes under its address.
     await ref.putData(
-        Uint8List.fromList(bytes), SettableMetadata(contentType: contentType, cacheControl: photoCacheControl));
+        Uint8List.fromList(bytes),
+        SettableMetadata(
+            contentType: contentType, cacheControl: photoCacheControl));
     return ref.getDownloadURL();
   }
 
@@ -1029,12 +1122,15 @@ class FirestoreReviewRepository implements ReviewRepository {
   final FirebaseAuth? _auth;
 
   @override
-  Stream<List<Review>> watchForProperty(String propertyId, {required int limit}) => _db.reviews
-      .where('propertyId', isEqualTo: propertyId)
-      .orderBy('createdAt', descending: true)
-      .limit(min(limit, QueryCaps.reviews))
-      .snapshots()
-      .map((s) => _parseDocs(s, Review.fromMap)..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
+  Stream<List<Review>> watchForProperty(String propertyId,
+          {required int limit}) =>
+      _db.reviews
+          .where('propertyId', isEqualTo: propertyId)
+          .orderBy('createdAt', descending: true)
+          .limit(min(limit, QueryCaps.reviews))
+          .snapshots()
+          .map((s) => _parseDocs(s, Review.fromMap)
+            ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
 
   // Equality filters alone, which need no composite index. A count costs a read for every thousand
   // reviews it counts.
@@ -1050,7 +1146,9 @@ class FirestoreReviewRepository implements ReviewRepository {
             .count()
             .get(),
     ]);
-    return {for (var i = 0; i < stars.length; i++) stars[i]: counts[i].count ?? 0};
+    return {
+      for (var i = 0; i < stars.length; i++) stars[i]: counts[i].count ?? 0
+    };
   }
 
   @override
@@ -1059,7 +1157,8 @@ class FirestoreReviewRepository implements ReviewRepository {
     final lists = await Future.wait([
       for (var i = 0; i < propertyIds.length; i += 30)
         _readAll(
-          _db.reviews.where('propertyId', whereIn: propertyIds.skip(i).take(30).toList()),
+          _db.reviews.where('propertyId',
+              whereIn: propertyIds.skip(i).take(30).toList()),
           Review.fromMap,
         ),
     ]);
@@ -1098,29 +1197,36 @@ class FirestoreReviewRepository implements ReviewRepository {
   Future<void> add(Review review) async {
     final email = (_auth ?? FirebaseAuth.instance).currentUser?.email;
     if (email == null || email.isEmpty) {
-      throw const AppFailure('You are not signed in.', code: FailureCodes.notSignedIn);
+      throw const AppFailure('You are not signed in.',
+          code: FailureCodes.notSignedIn);
     }
-    final markerRef = _db.reviewersOf(review.propertyId).doc(reviewerKey(email));
+    final markerRef =
+        _db.reviewersOf(review.propertyId).doc(reviewerKey(email));
     final propRef = _db.properties.doc(review.propertyId);
     // One review per student per listing: the id makes a second attempt detectable, and the
     // marker does the same for a new account with an address that already reviewed it.
-    final reviewRef = _db.reviews.doc(Review.idFor(review.propertyId, review.userId));
+    final reviewRef =
+        _db.reviews.doc(Review.idFor(review.propertyId, review.userId));
     AppFailure? failure;
     await _db.runTransaction((tx) async {
       failure = null; // the body may run again after a retry
-      if ((await tx.get(reviewRef)).exists || (await tx.get(markerRef)).exists) {
-        failure = const AppFailure('You have already reviewed this property.', code: FailureCodes.alreadyReviewed);
+      if ((await tx.get(reviewRef)).exists ||
+          (await tx.get(markerRef)).exists) {
+        failure = const AppFailure('You have already reviewed this property.',
+            code: FailureCodes.alreadyReviewed);
         return;
       }
       final propSnap = await tx.get(propRef);
       final data = propSnap.data();
       if (data == null) {
-        failure = const AppFailure('This listing is no longer available.', code: FailureCodes.listingUnavailable);
+        failure = const AppFailure('This listing is no longer available.',
+            code: FailureCodes.listingUnavailable);
         return;
       }
       final prop = Property.fromMap(propSnap.id, data);
       tx.update(propRef, {
-        'rating': Review.averageAfterAdding(prop.rating, prop.reviewCount, review.rating),
+        'rating': Review.averageAfterAdding(
+            prop.rating, prop.reviewCount, review.rating),
         'reviewCount': prop.reviewCount + 1,
       });
       tx.set(reviewRef, review.toMap());
@@ -1154,7 +1260,8 @@ class FirestoreReviewRepository implements ReviewRepository {
       if (data != null) {
         final prop = Property.fromMap(propSnap.id, data);
         tx.update(propRef, {
-          'rating': Review.averageAfterRemoving(prop.rating, prop.reviewCount, current.rating),
+          'rating': Review.averageAfterRemoving(
+              prop.rating, prop.reviewCount, current.rating),
           'reviewCount': prop.reviewCount > 0 ? prop.reviewCount - 1 : 0,
         });
       }
@@ -1172,26 +1279,32 @@ class FirestoreReviewRepository implements ReviewRepository {
 // ---------------------------------------------------------------------------
 
 class FirestoreBookingRepository implements BookingRepository {
-  FirestoreBookingRepository([FirebaseFirestore? db]) : _db = db ?? FirebaseFirestore.instance;
+  FirestoreBookingRepository([FirebaseFirestore? db])
+      : _db = db ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
 
   List<Booking> _map(QuerySnapshot<Map<String, dynamic>> s) =>
-      _parseDocs(s, Booking.fromMap)..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      _parseDocs(s, Booking.fromMap)
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   @override
-  Stream<List<Booking>> watchForStudent(String studentId, {required int limit}) =>
+  Stream<List<Booking>> watchForStudent(String studentId,
+          {required int limit}) =>
       _newest(_db.bookings.where('studentId', isEqualTo: studentId), limit);
 
   @override
-  Stream<List<Booking>> watchForLandlord(String landlordId, {required int limit}) =>
+  Stream<List<Booking>> watchForLandlord(String landlordId,
+          {required int limit}) =>
       _newest(_db.bookings.where('landlordId', isEqualTo: landlordId), limit);
 
   @override
-  Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit}) => _newest(
-      _db.bookings
-          .where('landlordId', isEqualTo: landlordId)
-          .where('status', isEqualTo: BookingStatus.pending.label),
-      limit);
+  Stream<List<Booking>> watchPendingForLandlord(String landlordId,
+          {required int limit}) =>
+      _newest(
+          _db.bookings
+              .where('landlordId', isEqualTo: landlordId)
+              .where('status', isEqualTo: BookingStatus.pending.label),
+          limit);
 
   @override
   Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
@@ -1206,21 +1319,28 @@ class FirestoreBookingRepository implements BookingRepository {
           .map(_map);
 
   @override
-  Future<List<Booking>> allForLandlord(String landlordId, {String? propertyId}) {
+  Future<List<Booking>> allForLandlord(String landlordId,
+      {String? propertyId}) {
     // The rules need the landlord filter.
     var query = _db.bookings.where('landlordId', isEqualTo: landlordId);
-    if (propertyId != null) query = query.where('propertyId', isEqualTo: propertyId);
+    if (propertyId != null)
+      query = query.where('propertyId', isEqualTo: propertyId);
     return _readAll(query, Booking.fromMap);
   }
 
   @override
-  Stream<Booking?> watchById(String bookingId) => _db.bookings.doc(bookingId).snapshots().map((s) {
+  Stream<Booking?> watchById(String bookingId) =>
+      _db.bookings.doc(bookingId).snapshots().map((s) {
         final data = s.data();
         return data == null ? null : Booking.fromMap(s.id, data);
       });
 
   Stream<List<Booking>> _newest(Query<Map<String, dynamic>> query, int limit) =>
-      query.orderBy('createdAt', descending: true).limit(min(limit, QueryCaps.bookings)).snapshots().map(_map);
+      query
+          .orderBy('createdAt', descending: true)
+          .limit(min(limit, QueryCaps.bookings))
+          .snapshots()
+          .map(_map);
 
   @override
   Future<String> create(Booking booking) async {
@@ -1235,7 +1355,8 @@ class FirestoreBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<List<Booking>> pendingBetween(String studentId, String landlordId) async {
+  Future<List<Booking>> pendingBetween(
+      String studentId, String landlordId) async {
     final snap = await _db.bookings
         .where('studentId', isEqualTo: studentId)
         .where('landlordId', isEqualTo: landlordId)
@@ -1247,18 +1368,26 @@ class FirestoreBookingRepository implements BookingRepository {
 
   @override
   Future<void> updateStatus(String bookingId, BookingStatus status,
-      {required String updatedBy, String? date, String? timeSlot, String? rejectReason, String? rejectNote}) {
+      {required String updatedBy,
+      String? date,
+      String? timeSlot,
+      String? rejectReason,
+      String? rejectNote}) {
     // Cancel and reject send only the status: the rules refuse date or time changes with them.
-    final reschedules = status != BookingStatus.cancelled && status != BookingStatus.rejected;
+    final reschedules =
+        status != BookingStatus.cancelled && status != BookingStatus.rejected;
     return _db.bookings.doc(bookingId).update({
       'status': status.label,
       'updatedBy': updatedBy,
       if (reschedules && date != null) 'date': date,
       if (reschedules && timeSlot != null) 'timeSlot': timeSlot,
       // Only a rejection carries a reason (the rules refuse it with anything else).
-      if (status == BookingStatus.rejected && rejectReason != null && rejectReason.isNotEmpty) ...{
+      if (status == BookingStatus.rejected &&
+          rejectReason != null &&
+          rejectReason.isNotEmpty) ...{
         'rejectReason': rejectReason,
-        if (rejectNote != null && rejectNote.trim().isNotEmpty) 'rejectNote': rejectNote.trim(),
+        if (rejectNote != null && rejectNote.trim().isNotEmpty)
+          'rejectNote': rejectNote.trim(),
       },
     });
   }
@@ -1269,61 +1398,75 @@ class FirestoreBookingRepository implements BookingRepository {
 // ---------------------------------------------------------------------------
 
 class FirestoreChatRepository implements ChatRepository {
-  FirestoreChatRepository([FirebaseFirestore? db]) : _db = db ?? FirebaseFirestore.instance;
+  FirestoreChatRepository([FirebaseFirestore? db])
+      : _db = db ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
 
   List<ChatMessage> _oldestFirst(QuerySnapshot<Map<String, dynamic>> s) =>
-      _parseDocs(s, ChatMessage.fromMap)..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      _parseDocs(s, ChatMessage.fromMap)
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
   @override
-  Stream<List<Conversation>> watchConversations(String uid, {required int limit}) => _db.conversations
-      .where('participants', arrayContains: uid)
-      .orderBy('updatedAt', descending: true)
-      .limit(min(limit, QueryCaps.conversations))
-      .snapshots()
-      .map((s) => _parseDocs(s, Conversation.fromMap));
+  Stream<List<Conversation>> watchConversations(String uid,
+          {required int limit}) =>
+      _db.conversations
+          .where('participants', arrayContains: uid)
+          .orderBy('updatedAt', descending: true)
+          .limit(min(limit, QueryCaps.conversations))
+          .snapshots()
+          .map((s) => _parseDocs(s, Conversation.fromMap));
 
   @override
-  Stream<List<ChatMessage>> watchThread(String uid, String threadId, {required int limit}) => _db
-      .messages
-      .where('participants', arrayContains: uid)
-      .where('threadId', isEqualTo: threadId)
-      .orderBy('createdAt', descending: true)
-      .limit(min(limit, QueryCaps.messages))
-      // With metadata changes, so that the server confirming a sent message is heard.
-      .snapshots(includeMetadataChanges: true)
-      .map((s) {
+  Stream<List<ChatMessage>> watchThread(String uid, String threadId,
+          {required int limit}) =>
+      _db.messages
+          .where('participants', arrayContains: uid)
+          .where('threadId', isEqualTo: threadId)
+          .orderBy('createdAt', descending: true)
+          .limit(min(limit, QueryCaps.messages))
+          // With metadata changes, so that the server confirming a sent message is heard.
+          .snapshots(includeMetadataChanges: true)
+          .map((s) {
         final unconfirmed = {
           for (final d in s.docs)
             if (d.metadata.hasPendingWrites) d.id,
         };
-        return [for (final m in _oldestFirst(s)) unconfirmed.contains(m.id) ? m.copyWith(pending: true) : m];
+        return [
+          for (final m in _oldestFirst(s))
+            unconfirmed.contains(m.id) ? m.copyWith(pending: true) : m
+        ];
       });
 
   @override
-  Stream<List<ChatMessage>> watchUnread(String uid, {required int limit}) => _db.messages
-      .where('receiverId', isEqualTo: uid)
-      .where('read', isEqualTo: false)
-      .limit(min(limit, QueryCaps.messages))
-      .snapshots()
-      .map(_oldestFirst);
+  Stream<List<ChatMessage>> watchUnread(String uid, {required int limit}) =>
+      _db.messages
+          .where('receiverId', isEqualTo: uid)
+          .where('read', isEqualTo: false)
+          .limit(min(limit, QueryCaps.messages))
+          .snapshots()
+          .map(_oldestFirst);
 
   @override
-  Stream<List<BlockedUser>> watchBlocked(String uid) =>
-      _db.blockedOf(uid).snapshots().map((s) => _parseDocs(s, BlockedUser.fromMap));
+  Stream<List<BlockedUser>> watchBlocked(String uid) => _db
+      .blockedOf(uid)
+      .snapshots()
+      .map((s) => _parseDocs(s, BlockedUser.fromMap));
 
   @override
   Future<void> block(String uid, BlockedUser other) =>
       _db.blockedOf(uid).doc(other.id).set(other.toMap());
 
   @override
-  Future<void> unblock(String uid, String otherId) => _db.blockedOf(uid).doc(otherId).delete();
+  Future<void> unblock(String uid, String otherId) =>
+      _db.blockedOf(uid).doc(otherId).delete();
 
   @override
   Future<void> send(ChatMessage message) async {
     try {
       // A second write under the same id is an update, which the rules refuse to the sender.
-      await _db.messages.doc(message.id.isEmpty ? null : message.id).set(message.toMap());
+      await _db.messages
+          .doc(message.id.isEmpty ? null : message.id)
+          .set(message.toMap());
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') throw notAcceptedFailure;
       rethrow;
@@ -1331,18 +1474,22 @@ class FirestoreChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatContact?> contact({required String landlordId, required String studentId}) async {
+  Future<ChatContact?> contact(
+      {required String landlordId, required String studentId}) async {
     // A query rather than a read by id: the rules answer it when there is no record, too.
     final snap = await _db.contacts
         .where('landlordId', isEqualTo: landlordId)
         .where('studentId', isEqualTo: studentId)
         .limit(1)
         .get();
-    return snap.docs.isEmpty ? null : ChatContact.fromMap(snap.docs.first.data());
+    return snap.docs.isEmpty
+        ? null
+        : ChatContact.fromMap(snap.docs.first.data());
   }
 
   @override
-  Future<void> deleteMessage(String messageId) => _db.messages.doc(messageId).delete();
+  Future<void> deleteMessage(String messageId) =>
+      _db.messages.doc(messageId).delete();
 
   @override
   Future<void> markThreadRead(String threadId, String uid) async {
@@ -1407,7 +1554,10 @@ class FirestoreNotificationRepository implements NotificationRepository {
   Future<void> deleteAllBefore(String uid, int millis) async {
     // A batch holds 500 writes at most, so a long inbox goes a batch at a time.
     const batchSize = 450;
-    final older = _db.notificationsOf(uid).where('createdAt', isLessThan: millis).limit(batchSize);
+    final older = _db
+        .notificationsOf(uid)
+        .where('createdAt', isLessThan: millis)
+        .limit(batchSize);
     while (true) {
       final page = await older.get();
       if (page.docs.isEmpty) return;
@@ -1449,7 +1599,8 @@ class FirestoreDeviceRepository implements DeviceRepository {
   }
 
   @override
-  Future<void> unregister(String uid, String token) => _db.devicesOf(uid).doc(token).delete();
+  Future<void> unregister(String uid, String token) =>
+      _db.devicesOf(uid).doc(token).delete();
 }
 
 // ---------------------------------------------------------------------------
@@ -1457,7 +1608,8 @@ class FirestoreDeviceRepository implements DeviceRepository {
 // ---------------------------------------------------------------------------
 
 class FirestoreVerificationRepository implements VerificationRepository {
-  FirestoreVerificationRepository({FirebaseFirestore? db, FirebaseStorage? storage})
+  FirestoreVerificationRepository(
+      {FirebaseFirestore? db, FirebaseStorage? storage})
       : _db = db ?? FirebaseFirestore.instance,
         _storage = storage ?? FirebaseStorage.instance;
 
@@ -1469,7 +1621,8 @@ class FirestoreVerificationRepository implements VerificationRepository {
     return data == null ? null : Verification.fromMap(s.id, data);
   }
 
-  static bool _enforced(DocumentSnapshot<Map<String, dynamic>> s) => s.data()?['enforced'] == true;
+  static bool _enforced(DocumentSnapshot<Map<String, dynamic>> s) =>
+      s.data()?['enforced'] == true;
 
   @override
   Stream<Verification?> watch(String userId) => _db.verifications
@@ -1482,13 +1635,16 @@ class FirestoreVerificationRepository implements VerificationRepository {
       .map(_record);
 
   @override
-  Future<Verification?> find(String userId) async => _record(await _db.verifications.doc(userId).get());
+  Future<Verification?> find(String userId) async =>
+      _record(await _db.verifications.doc(userId).get());
 
   @override
-  Stream<bool> watchEnforced() => _db.verificationConfig.snapshots().map(_enforced);
+  Stream<bool> watchEnforced() =>
+      _db.verificationConfig.snapshots().map(_enforced);
 
   @override
-  Future<bool> isEnforced() async => _enforced(await _db.verificationConfig.get());
+  Future<bool> isEnforced() async =>
+      _enforced(await _db.verificationConfig.get());
 
   @override
   Future<String> uploadDocument({
@@ -1498,16 +1654,19 @@ class FirestoreVerificationRepository implements VerificationRepository {
   }) async {
     final contentType = imageContentType(fileName);
     if (contentType == null) {
-      throw const AppFailure('Please choose a JPG, PNG, WebP or GIF image.', code: FailureCodes.photoType);
+      throw const AppFailure('Please choose a JPG, PNG, WebP or GIF image.',
+          code: FailureCodes.photoType);
     }
     if (bytes.length >= Verification.maxDocumentBytes) {
-      throw const AppFailure('Photos must be smaller than 8 MB.', code: FailureCodes.photoTooLarge);
+      throw const AppFailure('Photos must be smaller than 8 MB.',
+          code: FailureCodes.photoTooLarge);
     }
     final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
     final path = '${Verification.documentFolder}/$userId/$safeName';
     try {
       // No download link is asked for: only administrators read these, through [documentBytes].
-      await _storage.ref(path).putData(Uint8List.fromList(bytes), SettableMetadata(contentType: contentType));
+      await _storage.ref(path).putData(Uint8List.fromList(bytes),
+          SettableMetadata(contentType: contentType));
     } on FirebaseException catch (e) {
       if (e.code == 'unauthorized') throw verificationRefusedFailure;
       rethrow;
@@ -1518,7 +1677,9 @@ class FirestoreVerificationRepository implements VerificationRepository {
   @override
   Future<void> submit(Verification verification) async {
     try {
-      await _db.verifications.doc(verification.userId).set(verification.toMap());
+      await _db.verifications
+          .doc(verification.userId)
+          .set(verification.toMap());
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') throw verificationRefusedFailure;
       rethrow;
@@ -1541,7 +1702,8 @@ class FirestoreVerificationRepository implements VerificationRepository {
 // ---------------------------------------------------------------------------
 
 class FirestoreReportRepository implements ReportRepository {
-  FirestoreReportRepository([FirebaseFirestore? db]) : _db = db ?? FirebaseFirestore.instance;
+  FirestoreReportRepository([FirebaseFirestore? db])
+      : _db = db ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
 
   @override
@@ -1554,9 +1716,11 @@ class FirestoreReportRepository implements ReportRepository {
     } on FirebaseException catch (e) {
       // The rules refuse a second report for the same listing.
       if (e.code == 'permission-denied') {
-        throw const AppFailure('You have already reported this listing.', code: FailureCodes.alreadyReported);
+        throw const AppFailure('You have already reported this listing.',
+            code: FailureCodes.alreadyReported);
       }
-      throw const AppFailure('Could not send your report. Please try again.', code: FailureCodes.reportNotSent);
+      throw const AppFailure('Could not send your report. Please try again.',
+          code: FailureCodes.reportNotSent);
     }
   }
 
@@ -1597,20 +1761,25 @@ class FirestoreReportRepository implements ReportRepository {
     } on FirebaseException catch (e) {
       // The rules refuse a second report and a report the server does not accept, so the reason is not known.
       if (e.code == 'permission-denied') {
-        throw const AppFailure('This message was already reported, or it cannot be reported now.',
+        throw const AppFailure(
+            'This message was already reported, or it cannot be reported now.',
             code: FailureCodes.messageAlreadyReported);
       }
-      throw const AppFailure('Could not send your report. Please try again.', code: FailureCodes.reportNotSent);
+      throw const AppFailure('Could not send your report. Please try again.',
+          code: FailureCodes.reportNotSent);
     }
   }
 
   @override
-  Stream<List<MessageReport>> watchOpenMessages({int limit = PageSizes.reports}) =>
+  Stream<List<MessageReport>> watchOpenMessages(
+          {int limit = PageSizes.reports}) =>
       _watch(_db.messageReports, const ['open'], limit, MessageReport.fromMap);
 
   @override
-  Stream<List<MessageReport>> watchClosedMessages({int limit = PageSizes.resolvedReports}) =>
-      _watch(_db.messageReports, const ['resolved', 'dismissed'], limit, MessageReport.fromMap);
+  Stream<List<MessageReport>> watchClosedMessages(
+          {int limit = PageSizes.resolvedReports}) =>
+      _watch(_db.messageReports, const ['resolved', 'dismissed'], limit,
+          MessageReport.fromMap);
 
   @override
   Future<void> resolveMessage(String reportId) =>
@@ -1629,20 +1798,25 @@ class FirestoreReportRepository implements ReportRepository {
     } on FirebaseException catch (e) {
       // The rules refuse a second report and a report the server does not accept, so the reason is not known.
       if (e.code == 'permission-denied') {
-        throw const AppFailure('This review was already reported, or it cannot be reported now.',
+        throw const AppFailure(
+            'This review was already reported, or it cannot be reported now.',
             code: FailureCodes.reviewAlreadyReported);
       }
-      throw const AppFailure('Could not send your report. Please try again.', code: FailureCodes.reportNotSent);
+      throw const AppFailure('Could not send your report. Please try again.',
+          code: FailureCodes.reportNotSent);
     }
   }
 
   @override
-  Stream<List<ReviewReport>> watchOpenReviews({int limit = PageSizes.reports}) =>
+  Stream<List<ReviewReport>> watchOpenReviews(
+          {int limit = PageSizes.reports}) =>
       _watch(_db.reviewReports, const ['open'], limit, ReviewReport.fromMap);
 
   @override
-  Stream<List<ReviewReport>> watchResolvedReviews({int limit = PageSizes.resolvedReports}) =>
-      _watch(_db.reviewReports, const ['resolved'], limit, ReviewReport.fromMap);
+  Stream<List<ReviewReport>> watchResolvedReviews(
+          {int limit = PageSizes.resolvedReports}) =>
+      _watch(
+          _db.reviewReports, const ['resolved'], limit, ReviewReport.fromMap);
 
   @override
   Future<void> resolveReview(String reportId) async {
@@ -1664,20 +1838,25 @@ class FirestoreReportRepository implements ReportRepository {
     } on FirebaseException catch (e) {
       // The rules refuse a second report and a report the server does not accept, so the reason is not known.
       if (e.code == 'permission-denied') {
-        throw const AppFailure('This request was already reported, or it cannot be reported now.',
+        throw const AppFailure(
+            'This request was already reported, or it cannot be reported now.',
             code: FailureCodes.bookingAlreadyReported);
       }
-      throw const AppFailure('Could not send your report. Please try again.', code: FailureCodes.reportNotSent);
+      throw const AppFailure('Could not send your report. Please try again.',
+          code: FailureCodes.reportNotSent);
     }
   }
 
   @override
-  Stream<List<BookingReport>> watchOpenBookings({int limit = PageSizes.reports}) =>
+  Stream<List<BookingReport>> watchOpenBookings(
+          {int limit = PageSizes.reports}) =>
       _watch(_db.bookingReports, const ['open'], limit, BookingReport.fromMap);
 
   @override
-  Stream<List<BookingReport>> watchClosedBookings({int limit = PageSizes.resolvedReports}) =>
-      _watch(_db.bookingReports, const ['resolved', 'dismissed'], limit, BookingReport.fromMap);
+  Stream<List<BookingReport>> watchClosedBookings(
+          {int limit = PageSizes.resolvedReports}) =>
+      _watch(_db.bookingReports, const ['resolved', 'dismissed'], limit,
+          BookingReport.fromMap);
 
   @override
   Future<void> resolveBooking(String reportId) =>
@@ -1701,11 +1880,40 @@ const notAcceptedFailure = AppFailure(
 );
 
 class FirestoreAdminRepository implements AdminRepository {
-  FirestoreAdminRepository([FirebaseFirestore? db]) : _db = db ?? FirebaseFirestore.instance;
+  FirestoreAdminRepository([FirebaseFirestore? db])
+      : _db = db ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
 
   @override
-  Future<bool> isAdmin(String uid) async => (await _db.admins.doc(uid).get()).exists;
+  Future<bool> isAdmin(String uid) async =>
+      (await _db.admins.doc(uid).get()).exists;
+
+  @override
+  Future<AdminOverviewStats> overviewStats() async {
+    Future<int> countOf(Query<Map<String, dynamic>> q) async =>
+        (await q.count().get()).count ?? 0;
+
+    final results = await Future.wait<Object>([
+      counts(),
+      breakdown(),
+      countOf(_db.properties.where('hidden', isEqualTo: true)),
+      countOf(_db.properties.where('paused', isEqualTo: true)),
+    ]);
+    final totals = results[0] as AdminCounts;
+    final stats = results[1] as AdminBreakdown;
+    return AdminOverviewStats(
+      students: stats.students,
+      landlords: stats.landlords,
+      admins: totals.users - stats.students - stats.landlords,
+      suspended: stats.suspended,
+      listings: totals.properties,
+      hiddenListings: results[2] as int,
+      pausedListings: results[3] as int,
+      featuredListings: stats.featuredListings,
+      bookingsByStatus: stats.bookingsByStatus,
+      openReports: totals.openReports,
+    );
+  }
 
   @override
   Future<AdminCounts> counts() async {
@@ -1737,7 +1945,8 @@ class FirestoreAdminRepository implements AdminRepository {
     Future<int> countOf(Query<Map<String, dynamic>> q) async =>
         (await q.count().get()).count ?? 0;
 
-    Future<Map<K, int>> countEach<K>(List<K> keys, Query<Map<String, dynamic>> Function(K) query) async {
+    Future<Map<K, int>> countEach<K>(
+        List<K> keys, Query<Map<String, dynamic>> Function(K) query) async {
       final n = await Future.wait(keys.map((k) => countOf(query(k))));
       return {for (var i = 0; i < keys.length; i++) keys[i]: n[i]};
     }
@@ -1747,18 +1956,20 @@ class FirestoreAdminRepository implements AdminRepository {
         countOf(_db.users.where('role', isEqualTo: UserRole.student.value)),
         countOf(_db.users.where('role', isEqualTo: UserRole.landlord.value)),
         countOf(_db.suspensions),
-        countOf(_db.verifications.where('status', isEqualTo: VerificationStatus.pending.value)),
+        countOf(_db.verifications
+            .where('status', isEqualTo: VerificationStatus.pending.value)),
         countOf(_db.reports.where('status', isEqualTo: 'open')),
         countOf(_db.messageReports.where('status', isEqualTo: 'open')),
         countOf(_db.properties.where('featured', isEqualTo: true)),
         countOf(_db.reviewReports.where('status', isEqualTo: 'open')),
         countOf(_db.bookingReports.where('status', isEqualTo: 'open')),
       ]),
-      countEach<BookingStatus>(
-          BookingStatus.values, (s) => _db.bookings.where('status', isEqualTo: s.label)),
-      countEach<AvailabilityStatus>(
-          AvailabilityStatus.values, (a) => _db.properties.where('availability', isEqualTo: a.label)),
-      countEach<String>(Catalog.selectableUniversities, (u) => _db.properties.where('university', isEqualTo: u)),
+      countEach<BookingStatus>(BookingStatus.values,
+          (s) => _db.bookings.where('status', isEqualTo: s.label)),
+      countEach<AvailabilityStatus>(AvailabilityStatus.values,
+          (a) => _db.properties.where('availability', isEqualTo: a.label)),
+      countEach<String>(Catalog.selectableUniversities,
+          (u) => _db.properties.where('university', isEqualTo: u)),
     ]);
     final n = results[0] as List<int>;
     return AdminBreakdown(
@@ -1797,11 +2008,11 @@ class FirestoreAdminRepository implements AdminRepository {
                 .join(' ')
                 .toLowerCase()
                 .contains(query.trim().toLowerCase()))
-        AdminUser(
-          profile: profile,
-          verification: verifications[profile.id],
-          suspension: suspensions[profile.id],
-        ),
+          AdminUser(
+            profile: profile,
+            verification: verifications[profile.id],
+            suspension: suspensions[profile.id],
+          ),
     ];
   }
 
@@ -1814,11 +2025,15 @@ class FirestoreAdminRepository implements AdminRepository {
     // A query takes at most 30 values of `whereIn`.
     final pages = await Future.wait([
       for (var i = 0; i < wanted.length; i += 30)
-        _db.users.where(FieldPath.documentId, whereIn: wanted.skip(i).take(30).toList()).get(),
+        _db.users
+            .where(FieldPath.documentId,
+                whereIn: wanted.skip(i).take(30).toList())
+            .get(),
     ]);
     return {
       for (final page in pages)
-        for (final profile in _parseDocs(page, UserProfile.fromMap)) profile.id: profile.name,
+        for (final profile in _parseDocs(page, UserProfile.fromMap))
+          profile.id: profile.name,
     };
   }
 
@@ -1830,16 +2045,32 @@ class FirestoreAdminRepository implements AdminRepository {
         .limit(50)
         .get();
     final listings = landlord
-        ? _parseDocs(await _db.properties.where('landlordId', isEqualTo: user.id).limit(50).get(), Property.fromMap)
+        ? _parseDocs(
+            await _db.properties
+                .where('landlordId', isEqualTo: user.id)
+                .limit(50)
+                .get(),
+            Property.fromMap)
         : <Property>[];
     final reports = landlord
-        ? _parseDocs(await _db.reports.where('landlordId', isEqualTo: user.id).limit(50).get(), Report.fromMap)
+        ? _parseDocs(
+            await _db.reports
+                .where('landlordId', isEqualTo: user.id)
+                .limit(50)
+                .get(),
+            Report.fromMap)
         : <Report>[];
     final reviews = landlord
         ? <Review>[]
-        : _parseDocs(await _db.reviews.where('userId', isEqualTo: user.id).limit(50).get(), Review.fromMap);
+        : _parseDocs(
+            await _db.reviews
+                .where('userId', isEqualTo: user.id)
+                .limit(50)
+                .get(),
+            Review.fromMap);
     return UserActivity(
-      bookings: _parseDocs(bookings, Booking.fromMap)..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+      bookings: _parseDocs(bookings, Booking.fromMap)
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
       listings: listings,
       reports: reports,
       reviews: reviews,
@@ -1859,8 +2090,10 @@ class FirestoreAdminRepository implements AdminRepository {
     final suspended = results[2].data();
     return AdminUser(
       profile: UserProfile.fromMap(userId, data),
-      verification: record == null ? null : Verification.fromMap(userId, record),
-      suspension: suspended == null ? null : Suspension.fromMap(userId, suspended),
+      verification:
+          record == null ? null : Verification.fromMap(userId, record),
+      suspension:
+          suspended == null ? null : Suspension.fromMap(userId, suspended),
     );
   }
 
@@ -1877,10 +2110,13 @@ class FirestoreAdminRepository implements AdminRepository {
       {VerificationStatus? status, int limit = PageSizes.verifications}) {
     final Query<Map<String, dynamic>> query = status == null
         ? _db.verifications.orderBy('submittedAt', descending: true)
-        : _db.verifications
-            .where('status', isEqualTo: status.value)
-            .orderBy('submittedAt', descending: status != VerificationStatus.pending);
-    return query.limit(limit).snapshots().map((s) => _parseDocs(s, Verification.fromMap));
+        : _db.verifications.where('status', isEqualTo: status.value).orderBy(
+            'submittedAt',
+            descending: status != VerificationStatus.pending);
+    return query
+        .limit(limit)
+        .snapshots()
+        .map((s) => _parseDocs(s, Verification.fromMap));
   }
 
   @override
@@ -1894,18 +2130,26 @@ class FirestoreAdminRepository implements AdminRepository {
       VerificationStatus.expired,
     ];
     final counts = await Future.wait([
-      for (final s in statuses) _db.verifications.where('status', isEqualTo: s.value).count().get(),
+      for (final s in statuses)
+        _db.verifications.where('status', isEqualTo: s.value).count().get(),
     ]);
-    return {for (var i = 0; i < statuses.length; i++) statuses[i]: counts[i].count ?? 0};
+    return {
+      for (var i = 0; i < statuses.length; i++)
+        statuses[i]: counts[i].count ?? 0
+    };
   }
 
   @override
-  Future<void> setVerificationEnforced(bool enforced, {required String adminId}) async {
-    final batch = _db.batch()..set(_db.verificationConfig, {'enforced': enforced});
+  Future<void> setVerificationEnforced(bool enforced,
+      {required String adminId}) async {
+    final batch = _db.batch()
+      ..set(_db.verificationConfig, {'enforced': enforced});
     _addLog(
       batch,
       adminId,
-      enforced ? AdminAction.verificationEnforced : AdminAction.verificationNotEnforced,
+      enforced
+          ? AdminAction.verificationEnforced
+          : AdminAction.verificationNotEnforced,
       Col.verificationDoc,
       '',
     );
@@ -1913,15 +2157,19 @@ class FirestoreAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> setVerification(Verification verification, {required String adminId}) async {
+  Future<void> setVerification(Verification verification,
+      {required String adminId}) async {
     final action = switch (verification.status) {
       VerificationStatus.approved => AdminAction.verificationApproved,
       VerificationStatus.resubmit => AdminAction.verificationResubmit,
       VerificationStatus.rejected => AdminAction.verificationRejected,
       VerificationStatus.revoked => AdminAction.verificationRevoked,
       // Only the functions mark an approval expired.
-      VerificationStatus.none || VerificationStatus.pending || VerificationStatus.expired =>
-        throw ArgumentError('Not an administrator decision: ${verification.status.value}'),
+      VerificationStatus.none ||
+      VerificationStatus.pending ||
+      VerificationStatus.expired =>
+        throw ArgumentError(
+            'Not an administrator decision: ${verification.status.value}'),
     };
     final batch = _db.batch()
       ..set(_db.verifications.doc(verification.userId), verification.toMap());
@@ -1931,34 +2179,40 @@ class FirestoreAdminRepository implements AdminRepository {
 
   @override
   Future<void> suspend(String userId,
-      {required String reason, required String adminId, String summary = ''}) async {
+      {required String reason,
+      required String adminId,
+      String summary = ''}) async {
     final suspension = Suspension(
       userId: userId,
       reason: reason,
       adminId: adminId,
       createdAt: DateTime.now().millisecondsSinceEpoch,
     );
-    final batch = _db.batch()..set(_db.suspensions.doc(userId), suspension.toMap());
+    final batch = _db.batch()
+      ..set(_db.suspensions.doc(userId), suspension.toMap());
     _addLog(batch, adminId, AdminAction.userSuspended, userId, summary);
     await batch.commit();
   }
 
   @override
-  Future<void> restore(String userId, {required String adminId, String summary = ''}) async {
+  Future<void> restore(String userId,
+      {required String adminId, String summary = ''}) async {
     final batch = _db.batch()..delete(_db.suspensions.doc(userId));
     _addLog(batch, adminId, AdminAction.userRestored, userId, summary);
     await batch.commit();
   }
 
   @override
-  Future<void> setInspection(Property listing, Inspection? inspection, {required String adminId}) async {
+  Future<void> setInspection(Property listing, Inspection? inspection,
+      {required String adminId}) async {
     final ref = _db.properties.doc(listing.id);
     AppFailure? failure;
     await _db.runTransaction<void>((tx) async {
       failure = null; // the body may run again after a retry
       final data = (await tx.get(ref)).data();
       if (data == null) {
-        failure = const AppFailure('This listing is no longer available.', code: FailureCodes.listingUnavailable);
+        failure = const AppFailure('This listing is no longer available.',
+            code: FailureCodes.listingUnavailable);
         return;
       }
       final stored = Property.fromMap(ref.id, data);
@@ -1972,14 +2226,19 @@ class FirestoreAdminRepository implements AdminRepository {
         );
         return;
       }
-      tx.update(ref, {'inspection': inspection?.toMap() ?? FieldValue.delete()});
+      tx.update(
+          ref, {'inspection': inspection?.toMap() ?? FieldValue.delete()});
       tx.set(
         _db.adminLog.doc(),
         AdminLogEntry(
           adminId: adminId,
-          action: inspection == null ? AdminAction.listingInspectionRemoved : AdminAction.listingInspected,
+          action: inspection == null
+              ? AdminAction.listingInspectionRemoved
+              : AdminAction.listingInspected,
           targetId: listing.id,
-          summary: inspection == null ? stored.title : '${stored.title} · ${inspection.date} · ${inspection.note}',
+          summary: inspection == null
+              ? stored.title
+              : '${stored.title} · ${inspection.date} · ${inspection.note}',
           createdAt: DateTime.now().millisecondsSinceEpoch,
         ).toMap(),
       );
@@ -1989,12 +2248,17 @@ class FirestoreAdminRepository implements AdminRepository {
 
   @override
   Future<List<Booking>> bookings({int limit = 200}) async => _parseDocs(
-      await _db.bookings.orderBy('createdAt', descending: true).limit(limit).get(), Booking.fromMap);
+      await _db.bookings
+          .orderBy('createdAt', descending: true)
+          .limit(limit)
+          .get(),
+      Booking.fromMap);
 
   @override
   Future<void> deleteBooking(Booking booking, {required String adminId}) async {
     final batch = _db.batch()..delete(_db.bookings.doc(booking.id));
-    _addLog(batch, adminId, AdminAction.bookingDeleted, booking.id, booking.propertyTitle);
+    _addLog(batch, adminId, AdminAction.bookingDeleted, booking.id,
+        booking.propertyTitle);
     await batch.commit();
   }
 
@@ -2008,7 +2272,8 @@ class FirestoreAdminRepository implements AdminRepository {
   @override
   Future<void> log(AdminLogEntry entry) => _db.adminLog.add(entry.toMap());
 
-  void _addLog(WriteBatch batch, String adminId, AdminAction action, String targetId, String summary) {
+  void _addLog(WriteBatch batch, String adminId, AdminAction action,
+      String targetId, String summary) {
     batch.set(
       _db.adminLog.doc(),
       AdminLogEntry(

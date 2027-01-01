@@ -4372,6 +4372,18 @@ abstract class AppLocalizations {
   /// **'Open reports'**
   String get adminStatOpenReports;
 
+  /// No description provided for @adminOpenSupportTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Open support tickets'**
+  String get adminOpenSupportTickets;
+
+  /// No description provided for @adminAnsweredSupportTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered support tickets'**
+  String get adminAnsweredSupportTickets;
+
   /// No description provided for @adminDeleteReviewTitle.
   ///
   /// In en, this message translates to:
@@ -5359,11 +5371,35 @@ abstract class AppLocalizations {
   /// **'Accounts by role'**
   String get adminChartRoles;
 
+  /// No description provided for @adminChartListingModeration.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing moderation'**
+  String get adminChartListingModeration;
+
   /// No description provided for @adminChartUniversities.
   ///
   /// In en, this message translates to:
   /// **'Listings by university'**
   String get adminChartUniversities;
+
+  /// No description provided for @adminHiddenListings.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden listings'**
+  String get adminHiddenListings;
+
+  /// No description provided for @adminPausedListings.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused listings'**
+  String get adminPausedListings;
+
+  /// No description provided for @adminFeaturedListings.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured listings'**
+  String get adminFeaturedListings;
 
   /// No description provided for @adminFeaturedCount.
   ///
@@ -5424,6 +5460,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Landlords'**
   String get adminFilterLandlords;
+
+  /// No description provided for @adminFilterAdministrators.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators'**
+  String get adminFilterAdministrators;
 
   /// No description provided for @adminFilterPending.
   ///

@@ -155,7 +155,10 @@ abstract interface class AuthRepository {
   Future<void> sendPasswordReset(String email);
 
   /// Admin sign-in. Unlike [signIn], it never creates a profile document.
-  Future<void> signInWithoutProfile({required String email, required String password});
+  Future<void> signInWithoutProfile({
+    required String email,
+    required String password,
+  });
 
   Future<void> signOut();
 
@@ -170,7 +173,11 @@ abstract interface class UserRepository {
   Future<void> setFavorite(String uid, String propertyId, bool favorite);
 
   /// Writes only the history lists that are provided.
-  Future<void> saveHistory(String uid, {List<String>? recentlyViewed, List<String>? recentSearches});
+  Future<void> saveHistory(
+    String uid, {
+    List<String>? recentlyViewed,
+    List<String>? recentSearches,
+  });
 
   /// Writes only the `language` field of the profile.
   Future<void> saveLanguage(String uid, String code);
@@ -230,7 +237,11 @@ abstract interface class PropertyRepository {
   /// The daily figures of one listing from [fromDay] (`yyyyMMdd`) on, oldest first; days on which
   /// nothing was recorded are missing. Only the listing's owner ([landlordId]) and administrators
   /// may read them. Read from the server: it throws rather than answer with a part of them.
-  Future<List<DailyStats>> dailyStats(String propertyId, {required String landlordId, required String fromDay});
+  Future<List<DailyStats>> dailyStats(
+    String propertyId, {
+    required String landlordId,
+    required String fromDay,
+  });
 
   /// Fetches one listing, or `null` when it no longer exists.
   Future<Property?> getById(String id);
@@ -241,7 +252,12 @@ abstract interface class PropertyRepository {
   /// One page of search results. Server query from `planQuery`, then `queryProperties` on the client.
   /// A search measured from a chosen campus (`planAround`) reads the listings around it instead.
   /// Pass the previous page's [PropertyPage.cursor] to continue.
-  Future<PropertyPage> search(FilterState filters, String text, {Object? cursor, int limit = 20});
+  Future<PropertyPage> search(
+    FilterState filters,
+    String text, {
+    Object? cursor,
+    int limit = 20,
+  });
 
   /// Admin moderation: one page of every listing, featured first, then newest. Unlike [search] it
   /// filters nothing out, so what an owner writes into a listing cannot hide it from moderators.
@@ -258,8 +274,11 @@ abstract interface class PropertyRepository {
   /// More listings to recommend from than the pages a student loads, one [slice] at a time. Bounded,
   /// 30 at most. Without a [budget] only [CandidateSlice.nearBudget] has any: the newest listed for
   /// [university].
-  Future<List<Property>> candidates(
-      {required String university, required int budget, CandidateSlice slice = CandidateSlice.nearBudget});
+  Future<List<Property>> candidates({
+    required String university,
+    required int budget,
+    CandidateSlice slice = CandidateSlice.nearBudget,
+  });
 
   /// Listings to compare [listing]'s rent with: others of its type in its area and, only when those
   /// are too few for a guide, for its university. Bounded, and remembered while the app runs;
@@ -277,13 +296,20 @@ abstract interface class PropertyRepository {
   /// Deletes the listing and, best-effort, its uploaded photos. Its owner is refused once it has
   /// reviews (see [Property.ownerMayDelete]).
   Future<void> delete(Property property);
+
   /// Pauses the listing (students no longer see it) or resumes it: the owner's pause
   /// ([Property.pausedByOwner]), never the server's pause for being over the plan.
   Future<void> setPaused(String propertyId, bool paused);
+
   /// Marks the listing's availability; [availableBeds], when given, replaces its count of free beds.
   /// [availableFrom], when given, sets the day beds are free from (its result null clears it).
-  Future<void> setAvailability(String propertyId, AvailabilityStatus status,
-      {int? availableBeds, String? Function()? availableFrom});
+  Future<void> setAvailability(
+    String propertyId,
+    AvailabilityStatus status, {
+    int? availableBeds,
+    String? Function()? availableFrom,
+  });
+
   /// Counts one view by [uid] (at most once per listing and user).
   Future<void> incrementViews(String propertyId, String uid);
 
@@ -307,7 +333,11 @@ abstract interface class PropertyRepository {
   Future<void> setFeatured(String propertyId, bool featured);
 
   /// Uploads a cover photo and returns its download URL.
-  Future<String> uploadPhoto({required String landlordId, required List<int> bytes, required String fileName});
+  Future<String> uploadPhoto({
+    required String landlordId,
+    required List<int> bytes,
+    required String fileName,
+  });
 
   /// Writes the sample listings from the prototype, owned by [owner].
   Future<void> seedSampleListings(UserProfile owner);
@@ -315,7 +345,10 @@ abstract interface class PropertyRepository {
 
 abstract interface class ReviewRepository {
   /// The newest [limit] reviews of a listing, newest first.
-  Stream<List<Review>> watchForProperty(String propertyId, {required int limit});
+  Stream<List<Review>> watchForProperty(
+    String propertyId, {
+    required int limit,
+  });
 
   /// How many reviews of a listing give each number of stars, 1 to 5, counted by the server.
   Future<Map<int, int>> starCounts(String propertyId);
@@ -347,15 +380,24 @@ abstract interface class BookingRepository {
   Stream<List<Booking>> watchForStudent(String studentId, {required int limit});
 
   /// The newest [limit] requests for the landlord's listings, newest first.
-  Stream<List<Booking>> watchForLandlord(String landlordId, {required int limit});
+  Stream<List<Booking>> watchForLandlord(
+    String landlordId, {
+    required int limit,
+  });
 
   /// The newest [limit] requests still waiting for the landlord's answer, newest first.
-  Stream<List<Booking>> watchPendingForLandlord(String landlordId, {required int limit});
+  Stream<List<Booking>> watchPendingForLandlord(
+    String landlordId, {
+    required int limit,
+  });
 
   /// The landlord's accepted requests dated [fromDay] (`yyyy-MM-dd`) or later, soonest first, at
   /// most [limit]: what is coming up, however long ago it was asked for.
-  Stream<List<Booking>> watchAcceptedAheadForLandlord(String landlordId,
-      {required String fromDay, required int limit});
+  Stream<List<Booking>> watchAcceptedAheadForLandlord(
+    String landlordId, {
+    required String fromDay,
+    required int limit,
+  });
 
   /// Every request for the landlord's listings (for one of them with [propertyId]), however many,
   /// in no particular order. Read from the server: it throws rather than answer with a part of them.
@@ -372,26 +414,43 @@ abstract interface class BookingRepository {
   Future<List<Booking>> pendingBetween(String studentId, String landlordId);
 
   /// [updatedBy] is the uid of the user making the change.
-  Future<void> updateStatus(String bookingId, BookingStatus status,
-      {required String updatedBy, String? date, String? timeSlot, String? rejectReason, String? rejectNote});
+  Future<void> updateStatus(
+    String bookingId,
+    BookingStatus status, {
+    required String updatedBy,
+    String? date,
+    String? timeSlot,
+    String? rejectReason,
+    String? rejectNote,
+  });
 }
 
 abstract interface class ChatRepository {
   /// The user's newest [limit] conversations, the one last written in first. The server keeps them
   /// from the messages, so a change shows a little after the message does.
-  Stream<List<Conversation>> watchConversations(String uid, {required int limit});
+  Stream<List<Conversation>> watchConversations(
+    String uid, {
+    required int limit,
+  });
 
   /// The newest [limit] messages of one of the user's conversations, oldest first. A message the
   /// server has not confirmed yet is marked [ChatMessage.pending], and the stream delivers again
   /// when that changes.
-  Stream<List<ChatMessage>> watchThread(String uid, String threadId, {required int limit});
+  Stream<List<ChatMessage>> watchThread(
+    String uid,
+    String threadId, {
+    required int limit,
+  });
 
   /// Up to [limit] messages to the user that are still unread.
   Stream<List<ChatMessage>> watchUnread(String uid, {required int limit});
 
   /// The record that the student has made contact with the landlord, or null when there is none.
   /// The caller must be one of the two.
-  Future<ChatContact?> contact({required String landlordId, required String studentId});
+  Future<ChatContact?> contact({
+    required String landlordId,
+    required String studentId,
+  });
 
   /// Stores [message] under its id, or under a new one when the id is empty. Completes when the
   /// server has accepted it, which offline is not until the connection is back.
@@ -444,10 +503,14 @@ abstract interface class ReportRepository {
   Future<void> submitMessage(MessageReport report);
 
   /// Open message reports (at most [limit]), newest first.
-  Stream<List<MessageReport>> watchOpenMessages({int limit = PageSizes.reports});
+  Stream<List<MessageReport>> watchOpenMessages({
+    int limit = PageSizes.reports,
+  });
 
   /// The newest [limit] message reports that were resolved or dismissed.
-  Stream<List<MessageReport>> watchClosedMessages({int limit = PageSizes.resolvedReports});
+  Stream<List<MessageReport>> watchClosedMessages({
+    int limit = PageSizes.resolvedReports,
+  });
 
   /// Marks a message report resolved (the admin deleted the message).
   Future<void> resolveMessage(String reportId);
@@ -462,7 +525,9 @@ abstract interface class ReportRepository {
   Stream<List<ReviewReport>> watchOpenReviews({int limit = PageSizes.reports});
 
   /// The newest [limit] resolved review reports.
-  Stream<List<ReviewReport>> watchResolvedReviews({int limit = PageSizes.resolvedReports});
+  Stream<List<ReviewReport>> watchResolvedReviews({
+    int limit = PageSizes.resolvedReports,
+  });
 
   /// Marks a review report resolved, whether the review was deleted or kept. One that the server has
   /// already removed with its review needs nothing.
@@ -472,10 +537,14 @@ abstract interface class ReportRepository {
   Future<void> submitBooking(BookingReport report);
 
   /// Open request reports (at most [limit]), newest first.
-  Stream<List<BookingReport>> watchOpenBookings({int limit = PageSizes.reports});
+  Stream<List<BookingReport>> watchOpenBookings({
+    int limit = PageSizes.reports,
+  });
 
   /// The newest [limit] request reports that were resolved or dismissed.
-  Stream<List<BookingReport>> watchClosedBookings({int limit = PageSizes.resolvedReports});
+  Stream<List<BookingReport>> watchClosedBookings({
+    int limit = PageSizes.resolvedReports,
+  });
 
   /// Marks a request report resolved (the admin removed the request, or it is gone).
   Future<void> resolveBooking(String reportId);
@@ -502,7 +571,11 @@ abstract interface class VerificationRepository {
 
   /// Stores one image in the caller's private folder and returns its path. [fileName] must be new:
   /// a document is never replaced.
-  Future<String> uploadDocument({required String userId, required String fileName, required List<int> bytes});
+  Future<String> uploadDocument({
+    required String userId,
+    required String fileName,
+    required List<int> bytes,
+  });
 
   /// Creates or replaces the caller's pending record (see [VerificationStatus.canSubmit]).
   Future<void> submit(Verification verification);
@@ -548,6 +621,7 @@ abstract interface class AssistantRepository {
 
 abstract interface class AdminRepository {
   Future<bool> isAdmin(String uid);
+  Future<AdminOverviewStats> overviewStats();
   Future<AdminCounts> counts();
   Future<AdminBreakdown> breakdown();
 
@@ -566,7 +640,10 @@ abstract interface class AdminRepository {
   /// The first [limit] verification records of one [status], or of every status when it is null.
   /// Pending ones come oldest submission first (the order the queue is worked in), the others newest
   /// first. Asking for a higher [limit] reaches every record.
-  Stream<List<Verification>> watchVerifications({VerificationStatus? status, int limit = PageSizes.verifications});
+  Stream<List<Verification>> watchVerifications({
+    VerificationStatus? status,
+    int limit = PageSizes.verifications,
+  });
 
   /// The exact number of verification records of each status.
   Future<Map<VerificationStatus, int>> verificationCounts();
@@ -576,16 +653,31 @@ abstract interface class AdminRepository {
 
   /// Records the decision and logs it, in one write. A note is expected for decisions that take
   /// something away (see [VerificationStatus.needsNote]).
-  Future<void> setVerification(Verification verification, {required String adminId});
+  Future<void> setVerification(
+    Verification verification, {
+    required String adminId,
+  });
 
   /// Switches the verification requirement on or off for everyone, logged.
-  Future<void> setVerificationEnforced(bool enforced, {required String adminId});
+  Future<void> setVerificationEnforced(
+    bool enforced, {
+    required String adminId,
+  });
 
   /// Suspends an account (it can no longer publish, book, review, message or report), logged.
-  Future<void> suspend(String userId, {required String reason, required String adminId, String summary = ''});
+  Future<void> suspend(
+    String userId, {
+    required String reason,
+    required String adminId,
+    String summary = '',
+  });
 
   /// Lifts a suspension, logged.
-  Future<void> restore(String userId, {required String adminId, String summary = ''});
+  Future<void> restore(
+    String userId, {
+    required String adminId,
+    String summary = '',
+  });
 
   /// The newest [limit] booking and visit requests.
   Future<List<Booking>> bookings({int limit = 200});
@@ -595,7 +687,11 @@ abstract interface class AdminRepository {
   /// title or place is no longer the one in [listing], and either is refused with
   /// [FailureCodes.listingUnavailable] when the listing is gone. Removing a mark that is not there
   /// does nothing.
-  Future<void> setInspection(Property listing, Inspection? inspection, {required String adminId});
+  Future<void> setInspection(
+    Property listing,
+    Inspection? inspection, {
+    required String adminId,
+  });
 
   /// Removes an abusive request, logged.
   Future<void> deleteBooking(Booking booking, {required String adminId});

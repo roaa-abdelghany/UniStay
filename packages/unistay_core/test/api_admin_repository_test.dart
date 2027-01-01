@@ -7,6 +7,84 @@ import 'package:unistay_core/unistay_core.dart';
 import 'package:unistay_domain/unistay_domain.dart';
 
 void main() {
+  test('overview stats are loaded and validated through the admin API',
+      () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      expect(request.url.path, '/v1/admin/stats');
+      expect(request.method, 'GET');
+      expect(request.headers['authorization'], 'Bearer firebase-id-token');
+      return http.Response(
+        jsonEncode({
+          'users': {
+            'student': 12,
+            'landlord': 7,
+            'admin': 2,
+            'suspended': 3,
+          },
+          'listings': {
+            'total': 9,
+            'hidden': 1,
+            'paused': 2,
+            'featured': 4,
+          },
+          'bookings': {'Pending': 5, 'Accepted': 3},
+          'openReports': 6,
+          'openTickets': 7,
+          'answeredTickets': 8,
+        }),
+        200,
+      );
+    });
+    final api = ApiClient(
+      baseUrl: 'https://api.example.test',
+      token: () async => 'firebase-id-token',
+      client: client,
+    );
+    final admin = ApiAdminRepository(api);
+
+    final stats = await admin.overviewStats();
+
+    expect(stats.users, 21);
+    expect(stats.listings, 9);
+    expect(stats.bookings, 8);
+    expect(stats.bookingsByStatus, {
+      BookingStatus.pending: 5,
+      BookingStatus.accepted: 3,
+    });
+    expect(stats.openReports, 6);
+    expect(stats.openTickets, 7);
+    expect(stats.answeredTickets, 8);
+    expect(requests, hasLength(1));
+    api.close();
+  });
+
+  test('overview stats reject unsupported booking statuses', () async {
+    final client = MockClient((request) async => http.Response(
+          jsonEncode({
+            'users': {'student': 0, 'landlord': 0, 'admin': 0, 'suspended': 0},
+            'listings': {'total': 0, 'hidden': 0, 'paused': 0, 'featured': 0},
+            'bookings': {'Scheduled': 1},
+            'openReports': 0,
+            'openTickets': 0,
+            'answeredTickets': 0,
+          }),
+          200,
+        ));
+    final api = ApiClient(
+      baseUrl: 'https://api.example.test',
+      token: () async => 'firebase-id-token',
+      client: client,
+    );
+
+    await expectLater(
+      ApiAdminRepository(api).overviewStats(),
+      throwsA(isA<AppFailure>()),
+    );
+    api.close();
+  });
+
   test(
       'admin access is checked through the API using the current Firebase token',
       () async {

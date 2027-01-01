@@ -22,7 +22,7 @@ class AdminApp extends StatefulWidget {
       {super.key,
       required this.services,
       this.splash = false,
-      this.initialSection = AdminSection.users});
+      this.initialSection = AdminSection.overview});
 
   final UniStayServices services;
   @visibleForTesting
@@ -80,7 +80,7 @@ class AdminGate extends StatefulWidget {
       {super.key,
       required this.services,
       this.onReady,
-      this.initialSection = AdminSection.users});
+      this.initialSection = AdminSection.overview});
 
   final UniStayServices services;
 
@@ -154,7 +154,7 @@ class _AdminCheck extends StatefulWidget {
     required this.services,
     required this.uid,
     this.onReady,
-    this.initialSection = AdminSection.users,
+    this.initialSection = AdminSection.overview,
   });
 
   final UniStayServices services;
@@ -396,7 +396,7 @@ class AdminShell extends StatefulWidget {
     super.key,
     required this.services,
     required this.adminId,
-    this.initialSection = AdminSection.users,
+    this.initialSection = AdminSection.overview,
   });
 
   final UniStayServices services;
