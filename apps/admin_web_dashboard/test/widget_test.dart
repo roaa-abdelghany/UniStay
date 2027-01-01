@@ -691,8 +691,9 @@ class _FakeVerifications implements VerificationRepository {
   @override
   Future<Uint8List?> documentBytes(String path) async {
     read.add(path);
-    if (files.containsKey(path) && files[path] == null)
+    if (files.containsKey(path) && files[path] == null) {
       throw StateError('permission-denied');
+    }
     return files[path];
   }
 
@@ -1008,8 +1009,9 @@ void main() {
                 textContrastGuideline
               ]) {
                 final result = await guideline.evaluate(tester);
-                if (!result.passed)
+                if (!result.passed) {
                   problems.add('${section.name}: ${result.reason}');
+                }
               }
             }
             expect(problems.join('\n'), isEmpty);

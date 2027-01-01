@@ -38,11 +38,13 @@ class _UsersScreenState extends State<UsersScreen> {
     try {
       final users =
           await widget.services.admin.users(limit: 200, query: query ?? _query);
-      if (mounted && generation == _loadGeneration)
+      if (mounted && generation == _loadGeneration) {
         setState(() => _users = users);
+      }
     } catch (_) {
-      if (mounted && generation == _loadGeneration)
+      if (mounted && generation == _loadGeneration) {
         setState(() => _failed = true);
+      }
     }
   }
 

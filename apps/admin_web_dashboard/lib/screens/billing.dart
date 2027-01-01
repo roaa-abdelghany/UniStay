@@ -35,8 +35,9 @@ class _BillingScreenState extends State<BillingScreen>
     final billing = widget.services.billing;
     final ar = _arabic(context);
     String t(String en, String a) => ar ? a : en;
-    if (billing == null)
+    if (billing == null) {
       return Center(child: Text(context.l10n.failureSomethingWrong));
+    }
     return AdminBody(
       child: Column(
         children: [
@@ -78,8 +79,9 @@ Future<void> _guard(BuildContext context, Future<void> Function() job,
     // The server's English reason is the most useful text for an administrator.
     if (context.mounted) showToast(context, e.message, ToastType.error);
   } catch (_) {
-    if (context.mounted)
+    if (context.mounted) {
       showToast(context, context.l10n.failureSomethingWrong, ToastType.error);
+    }
   }
 }
 
@@ -1013,11 +1015,13 @@ class _RevenueTabState extends State<_RevenueTab> {
       final r = await widget.billing.paymentCheck();
       if (mounted) setState(() => _check = r);
     } on AppFailure catch (e) {
-      if (mounted)
+      if (mounted) {
         showToast(context, failureText(context.l10n, e), ToastType.error);
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showToast(context, context.l10n.failureSomethingWrong, ToastType.error);
+      }
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -1067,8 +1071,9 @@ class _RevenueTabState extends State<_RevenueTab> {
     final ar = _arabic(context);
     String t(String en, String a) => ar ? a : en;
     if (_failed) return Center(child: Text(context.l10n.failureSomethingWrong));
-    if (_orders == null)
+    if (_orders == null) {
       return const Center(child: CircularProgressIndicator());
+    }
     final r = revenueOf(_orders!, DateTime.now().millisecondsSinceEpoch);
     Widget figure(String label, String value, Key key) => SizedBox(
           width: 200,

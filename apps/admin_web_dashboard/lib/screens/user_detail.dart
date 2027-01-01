@@ -66,8 +66,9 @@ class _UserDetailDialogState extends State<UserDetailDialog> {
       _changed = true;
       if (mounted) showToast(context, done);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showToast(context, context.l10n.adminActionFailed, ToastType.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

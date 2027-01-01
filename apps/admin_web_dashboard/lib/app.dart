@@ -111,9 +111,10 @@ class _AdminGateState extends State<AdminGate> {
                 body: Center(child: CircularProgressIndicator()));
           }
           final uid = snapshot.data;
-          if (uid == null)
+          if (uid == null) {
             return _Shown(widget.onReady,
                 child: LoginScreen(services: widget.services));
+          }
           return _AdminCheck(
             key: ValueKey(uid),
             services: widget.services,
@@ -190,14 +191,17 @@ class _AdminCheckState extends State<_AdminCheck> {
     setState(() => _busy = true);
     try {
       final sent = await widget.services.actions.resendVerificationEmail();
-      if (sent && mounted)
+      if (sent && mounted) {
         showToast(context, context.l10n.adminVerificationSent, ToastType.info);
+      }
     } on AppFailure catch (e) {
-      if (mounted)
+      if (mounted) {
         showToast(context, failureText(context.l10n, e), ToastType.error);
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showToast(context, context.l10n.verifySendFailed, ToastType.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -218,8 +222,9 @@ class _AdminCheckState extends State<_AdminCheck> {
         showToast(context, context.l10n.verifyNotYet, ToastType.info);
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showToast(context, context.l10n.verifyCheckFailed, ToastType.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -415,8 +420,9 @@ class _AdminShellState extends State<AdminShell> {
     try {
       await widget.services.auth.signOut();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showToast(context, context.l10n.adminSignOutFailed, ToastType.error);
+      }
     }
   }
 
