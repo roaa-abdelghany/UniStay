@@ -38,8 +38,9 @@ export class HealthController {
   }
 }
 
-/** The providers that are set up from the environment. Paymob needs all four of its settings. */
+/** Paymob needs all four credentials; checkout additionally requires explicit opt-in. */
 export const providersFromEnv = (env: NodeJS.ProcessEnv, fetchImpl?: typeof fetch) => ({
+  checkoutEnabled: env.PAYMOB_CHECKOUT_ENABLED === 'true',
   get(name: string) {
     if (name !== 'paymob') return null;
     const config = {

@@ -15,6 +15,7 @@ class _Billing implements BillingRepository {
   final approved = <String>[];
   final rejected = <(String, String)>[];
   final refunded = <(String, String)>[];
+  var receiptLookups = 0;
   PaymentCheck check = const PaymentCheck();
   final granted = <Map<String, String?>>[];
   BillingCatalog? saved;
@@ -26,16 +27,29 @@ class _Billing implements BillingRepository {
   @override
   Stream<List<BillingOrder>> watchAllOrders({OrderStatus? status}) {
     lastFilter = status;
-    return Stream.value([for (final o in orders) if (status == null || o.status == status) o]);
+    return Stream.value([
+      for (final o in orders)
+        if (status == null || o.status == status) o
+    ]);
   }
 
   @override
   Future<void> approveOrder(String orderId) async => approved.add(orderId);
   @override
-  Future<void> rejectOrder(String orderId, String reason) async => rejected.add((orderId, reason));
+  Future<void> rejectOrder(String orderId, String reason) async =>
+      rejected.add((orderId, reason));
   @override
-  Future<void> grant({required String landlordId, required String itemId, String? propertyId, required String note}) async =>
-      granted.add({'landlord': landlordId, 'item': itemId, 'property': propertyId, 'note': note});
+  Future<void> grant(
+          {required String landlordId,
+          required String itemId,
+          String? propertyId,
+          required String note}) async =>
+      granted.add({
+        'landlord': landlordId,
+        'item': itemId,
+        'property': propertyId,
+        'note': note
+      });
   @override
   Future<void> saveCatalog(BillingCatalog c) async {
     if (saveError != null) throw saveError!;
@@ -43,7 +57,8 @@ class _Billing implements BillingRepository {
   }
 
   @override
-  Future<String> startOnlinePayment(String orderId) async => 'https://pay.example.test/$orderId';
+  Future<String> startOnlinePayment(String orderId) async =>
+      'https://pay.example.test/$orderId';
   @override
   Future<bool> refundOrder(String orderId, String reason) async {
     refunded.add((orderId, reason));
@@ -53,7 +68,11 @@ class _Billing implements BillingRepository {
   @override
   Future<PaymentCheck> paymentCheck({int days = 30}) async => check;
   @override
-  Future<String> receiptUrl(String path) async => 'https://example.test/r.jpg';
+  Future<String> receiptUrl(String path) async {
+    receiptLookups++;
+    return 'https://example.test/r.jpg';
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -85,18 +104,42 @@ class _D extends _Fake implements DeviceRepository {}
 
 class _Ps extends _Fake implements PushGateway {}
 
-BillingOrder _order(String id, OrderStatus status, {int paid = 250, int paidAt = 0, String receipt = 'receipts/l1/a.jpg'}) => BillingOrder(
-      id: id, landlordId: 'l1', itemId: 'pro', kind: BillingKind.plan, itemNameEn: 'Pro', listPrice: 500, finalPrice: paid,
-      status: status, receiptPath: receipt, createdAt: 1700000000000, paidAt: paidAt,
+BillingOrder _order(String id, OrderStatus status,
+        {int paid = 250,
+        int paidAt = 0,
+        String receipt = 'receipts/l1/a.jpg'}) =>
+    BillingOrder(
+      id: id,
+      landlordId: 'l1',
+      itemId: 'pro',
+      kind: BillingKind.plan,
+      itemNameEn: 'Pro',
+      listPrice: 500,
+      finalPrice: paid,
+      status: status,
+      receiptPath: receipt,
+      createdAt: 1700000000000,
+      paidAt: paidAt,
     );
 
-Future<_Billing> _pump(WidgetTester tester, _Billing billing, {Locale locale = const Locale('en')}) async {
+Future<_Billing> _pump(WidgetTester tester, _Billing billing,
+    {Locale locale = const Locale('en')}) async {
   tester.view.physicalSize = const Size(1200, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final services = UniStayServices(
-    auth: _A(), users: _U(), properties: _P(), reviews: _Rv(), bookings: _B(), chat: _C(), notifications: _N(),
-    reports: _Rp(), admin: _Ad(), devices: _D(), push: _Ps(), billing: billing,
+    auth: _A(),
+    users: _U(),
+    properties: _P(),
+    reviews: _Rv(),
+    bookings: _B(),
+    chat: _C(),
+    notifications: _N(),
+    reports: _Rp(),
+    admin: _Ad(),
+    devices: _D(),
+    push: _Ps(),
+    billing: billing,
   );
   await tester.pumpWidget(MaterialApp(
     locale: locale,
@@ -114,11 +157,26 @@ Future<void> _tab(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('the queue shows receipts to review, and approving calls the server', (tester) async {
-    final b = await _pump(tester, _Billing(orders: [_order('o1', OrderStatus.awaitingReview), _order('o2', OrderStatus.paid)]));
+  testWidgets(
+      'the queue shows receipts to review, and approving calls the server',
+      (tester) async {
+    final b = await _pump(
+        tester,
+        _Billing(orders: [
+          _order('o1', OrderStatus.awaitingReview),
+          _order('o2', OrderStatus.paid)
+        ]));
     expect(find.byKey(const ValueKey('order-o1')), findsOneWidget);
     expect(find.byKey(const ValueKey('order-o2')), findsNothing);
     expect(find.byKey(const ValueKey('view-o1')), findsOneWidget);
+    expect(find.text('Receipt image · Coming soon'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const ValueKey('view-o1')))
+          .onPressed,
+      isNull,
+    );
+    expect(b.receiptLookups, 0);
     await tester.tap(find.byKey(const ValueKey('approve-o1')));
     await tester.pump(const Duration(milliseconds: 100));
     expect(b.approved, ['o1']);
@@ -126,10 +184,12 @@ void main() {
   });
 
   testWidgets('rejecting asks for a reason and sends it', (tester) async {
-    final b = await _pump(tester, _Billing(orders: [_order('o1', OrderStatus.awaitingReview)]));
+    final b = await _pump(
+        tester, _Billing(orders: [_order('o1', OrderStatus.awaitingReview)]));
     await tester.tap(find.byKey(const ValueKey('reject-o1')));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.enterText(find.byKey(const ValueKey('rejectReason')), 'Amount does not match');
+    await tester.enterText(
+        find.byKey(const ValueKey('rejectReason')), 'Amount does not match');
     await tester.tap(find.byKey(const ValueKey('rejectOk')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(b.rejected, [('o1', 'Amount does not match')]);
@@ -137,7 +197,8 @@ void main() {
   });
 
   testWidgets('cancelling the reason dialog rejects nothing', (tester) async {
-    final b = await _pump(tester, _Billing(orders: [_order('o1', OrderStatus.awaitingReview)]));
+    final b = await _pump(
+        tester, _Billing(orders: [_order('o1', OrderStatus.awaitingReview)]));
     await tester.tap(find.byKey(const ValueKey('reject-o1')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Cancel'));
@@ -145,8 +206,14 @@ void main() {
     expect(b.rejected, isEmpty);
   });
 
-  testWidgets('the filter chips change which orders are asked for', (tester) async {
-    final b = await _pump(tester, _Billing(orders: [_order('o1', OrderStatus.awaitingReview), _order('o2', OrderStatus.paid)]));
+  testWidgets('the filter chips change which orders are asked for',
+      (tester) async {
+    final b = await _pump(
+        tester,
+        _Billing(orders: [
+          _order('o1', OrderStatus.awaitingReview),
+          _order('o2', OrderStatus.paid)
+        ]));
     await tester.tap(find.byKey(const ValueKey('filter-paid')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(b.lastFilter, OrderStatus.paid);
@@ -154,10 +221,18 @@ void main() {
     expect(find.byKey(const ValueKey('approve-o2')), findsNothing);
   });
 
-  testWidgets('the pricing tab edits the free tier, adds a plan and an offer, and saves one catalog', (tester) async {
+  testWidgets(
+      'the pricing tab edits the free tier, adds a plan and an offer, and saves one catalog',
+      (tester) async {
     final b = await _pump(tester, _Billing());
     await _tab(tester, 'Pricing & offers');
-    expect(tester.widget<InkWell>(find.descendant(of: find.byKey(const ValueKey('saveCatalog')), matching: find.byType(InkWell))).onTap, isNull);
+    expect(
+        tester
+            .widget<InkWell>(find.descendant(
+                of: find.byKey(const ValueKey('saveCatalog')),
+                matching: find.byType(InkWell)))
+            .onTap,
+        isNull);
 
     await tester.tap(find.byKey(const ValueKey('freeTier')));
     await tester.pump();
@@ -176,7 +251,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('addOffer')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(find.byKey(const ValueKey('offerId')), 'launch');
-    await tester.enterText(find.byKey(const ValueKey('offerLabelEn')), 'Launch offer');
+    await tester.enterText(
+        find.byKey(const ValueKey('offerLabelEn')), 'Launch offer');
     await tester.enterText(find.byKey(const ValueKey('offerPercent')), '30');
     await tester.tap(find.byKey(const ValueKey('offerOk')));
     await tester.pump(const Duration(milliseconds: 300));
@@ -197,7 +273,8 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('a wrong item is refused in the dialog before anything is saved', (tester) async {
+  testWidgets('a wrong item is refused in the dialog before anything is saved',
+      (tester) async {
     final b = await _pump(tester, _Billing());
     await _tab(tester, 'Pricing & offers');
     await tester.tap(find.byKey(const ValueKey('addItem')));
@@ -209,8 +286,11 @@ void main() {
     expect(b.saved, isNull);
   });
 
-  testWidgets('the server refusal is shown to the administrator', (tester) async {
-    final b = _Billing(catalog: const BillingCatalog(freeTierOn: false))..saveError = const AppFailure('Item "x": the price is a whole number of pounds.');
+  testWidgets('the server refusal is shown to the administrator',
+      (tester) async {
+    final b = _Billing(catalog: const BillingCatalog(freeTierOn: false))
+      ..saveError =
+          const AppFailure('Item "x": the price is a whole number of pounds.');
     await _pump(tester, b);
     await _tab(tester, 'Pricing & offers');
     await tester.tap(find.byKey(const ValueKey('freeTier')));
@@ -222,7 +302,9 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('revenue adds the paid orders by period and lists what offers gave up', (tester) async {
+  testWidgets(
+      'revenue adds the paid orders by period and lists what offers gave up',
+      (tester) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     await _pump(
       tester,
@@ -233,65 +315,134 @@ void main() {
       ]),
     );
     await _tab(tester, 'Revenue');
-    expect(find.descendant(of: find.byKey(const ValueKey('rev-today')), matching: find.text('EGP 300')), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('rev-7')), matching: find.text('EGP 500')), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('rev-gift')), matching: find.text('EGP 1,000')), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('rev-today')),
+            matching: find.text('EGP 300')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('rev-7')),
+            matching: find.text('EGP 500')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('rev-gift')),
+            matching: find.text('EGP 1,000')),
+        findsOneWidget);
   });
 
-  testWidgets('a gift needs a landlord, an item and a note, then reaches the server', (tester) async {
+  testWidgets(
+      'a gift needs a landlord, an item and a note, then reaches the server',
+      (tester) async {
     final b = await _pump(
       tester,
-      _Billing(catalog: const BillingCatalog(items: [BillingItem(id: 'pro', kind: BillingKind.plan, nameEn: 'Pro', priceEgp: 500, periodDays: 30)])),
+      _Billing(
+          catalog: const BillingCatalog(items: [
+        BillingItem(
+            id: 'pro',
+            kind: BillingKind.plan,
+            nameEn: 'Pro',
+            priceEgp: 500,
+            periodDays: 30)
+      ])),
     );
     await _tab(tester, 'Gift');
-    expect(tester.widget<InkWell>(find.descendant(of: find.byKey(const ValueKey('giftSend')), matching: find.byType(InkWell))).onTap, isNull);
+    expect(
+        tester
+            .widget<InkWell>(find.descendant(
+                of: find.byKey(const ValueKey('giftSend')),
+                matching: find.byType(InkWell)))
+            .onTap,
+        isNull);
     await tester.enterText(find.byKey(const ValueKey('giftLandlord')), 'l9');
     await tester.tap(find.byKey(const ValueKey('giftItem')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Pro (plan)').last);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.enterText(find.byKey(const ValueKey('giftNote')), 'Launch partner');
+    await tester.enterText(
+        find.byKey(const ValueKey('giftNote')), 'Launch partner');
     await tester.tap(find.byKey(const ValueKey('giftSend')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(b.granted, [
-      {'landlord': 'l9', 'item': 'pro', 'property': null, 'note': 'Launch partner'}
+      {
+        'landlord': 'l9',
+        'item': 'pro',
+        'property': null,
+        'note': 'Launch partner'
+      }
     ]);
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('a paid order can be refunded with a reason; a free one cannot', (tester) async {
-    final b = await _pump(tester, _Billing(orders: [_order('o1', OrderStatus.paid, paid: 250), _order('o2', OrderStatus.paid, paid: 0)]));
+  testWidgets('a paid order can be refunded with a reason; a free one cannot',
+      (tester) async {
+    final b = await _pump(
+        tester,
+        _Billing(orders: [
+          _order('o1', OrderStatus.paid, paid: 250),
+          _order('o2', OrderStatus.paid, paid: 0)
+        ]));
     await tester.tap(find.byKey(const ValueKey('filter-paid')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('refund-o2')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('refund-o1')));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.enterText(find.byKey(const ValueKey('refundReason')), 'Listing was wrong');
+    await tester.enterText(
+        find.byKey(const ValueKey('refundReason')), 'Listing was wrong');
     await tester.tap(find.byKey(const ValueKey('refundOk')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(b.refunded, [('o1', 'Listing was wrong')]);
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('the online payment switch is saved with the catalog', (tester) async {
-    final b = await _pump(tester, _Billing(catalog: const BillingCatalog(freeTierOn: true)));
+  testWidgets('Paymob stays off and cannot be enabled', (tester) async {
+    final b = await _pump(
+      tester,
+      _Billing(
+          catalog: const BillingCatalog(
+        freeTierOn: true,
+        payment: BillingPayment(onlineEnabled: true),
+      )),
+    );
     await _tab(tester, 'Pricing & offers');
     await tester.ensureVisible(find.byKey(const ValueKey('onlineSwitch')));
-    await tester.tap(find.byKey(const ValueKey('onlineSwitch')));
+    final switchTile = tester
+        .widget<SwitchListTile>(find.byKey(const ValueKey('onlineSwitch')));
+    expect(switchTile.value, isFalse);
+    expect(switchTile.onChanged, isNull);
+    await tester.ensureVisible(find.byKey(const ValueKey('freeListings')));
+    await tester.enterText(find.byKey(const ValueKey('freeListings')), '2');
     await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('saveCatalog')));
+    expect(
+      tester
+          .widget<InkWell>(find.descendant(
+              of: find.byKey(const ValueKey('saveCatalog')),
+              matching: find.byType(InkWell)))
+          .onTap,
+      isNotNull,
+    );
     await tester.tap(find.byKey(const ValueKey('saveCatalog')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(b.saved!.payment.onlineEnabled, isTrue);
+    expect(b.saved!.payment.onlineEnabled, isFalse);
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('the payment check lists what does not add up, or says all is well', (tester) async {
+  testWidgets(
+      'the payment check lists what does not add up, or says all is well',
+      (tester) async {
     final b = _Billing()
       ..check = const PaymentCheck(
         matched: 4,
         paidEgp: 1200,
-        issues: [PaymentIssue(orderId: 'o9', what: 'unpaid', amountEgp: 500, transactionId: 't9')],
+        issues: [
+          PaymentIssue(
+              orderId: 'o9',
+              what: 'unpaid',
+              amountEgp: 500,
+              transactionId: 't9')
+        ],
       );
     await _pump(tester, b);
     await _tab(tester, 'Revenue');

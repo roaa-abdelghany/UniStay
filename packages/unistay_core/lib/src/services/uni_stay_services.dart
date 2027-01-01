@@ -70,8 +70,11 @@ class UniStayServices {
   /// [api] says which areas the UniStay API serves instead (default: the build's `--dart-define`s, which are off unless
   /// set). Authentication and admin-access checks always use the API configuration; without its URL those actions
   /// fail explicitly rather than using Firestore.
-  factory UniStayServices.firebase(
-      {ApiConfig? api, bool syncApiAccount = true}) {
+  factory UniStayServices.firebase({
+    ApiConfig? api,
+    bool syncApiAccount = true,
+    bool allowReceiptImages = true,
+  }) {
     final apiConfig = api ?? ApiConfig.fromEnvironment();
     final apiClient = apiConfig.baseUrl.isEmpty
         ? null
@@ -175,8 +178,8 @@ class UniStayServices {
       media: defaultMediaUploader(),
       billing: apiClient != null && apiConfig.uses(ApiConfig.billing)
           ? ApiBillingRepository(apiClient,
-              upload: firebaseBilling.uploadReceipt,
-              urlOf: firebaseBilling.receiptUrl)
+              upload: allowReceiptImages ? firebaseBilling.uploadReceipt : null,
+              urlOf: allowReceiptImages ? firebaseBilling.receiptUrl : null)
           : firebaseBilling,
       verifications: FirestoreVerificationRepository(),
     );

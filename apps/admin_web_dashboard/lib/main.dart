@@ -24,10 +24,15 @@ Future<void> main() async {
       ApiConfig.reviews,
       ApiConfig.bookings,
       ApiConfig.support,
+      ApiConfig.billing,
     },
   );
   runApp(AdminApp(
-    services: UniStayServices.firebase(api: adminApi, syncApiAccount: false),
+    services: UniStayServices.firebase(
+      api: adminApi,
+      syncApiAccount: false,
+      allowReceiptImages: false,
+    ),
     splash: true,
   ));
 }

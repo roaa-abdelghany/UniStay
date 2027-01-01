@@ -89,6 +89,37 @@ describe('the API', () => {
     await http.get('/v1/billing/admin/orders').set('Authorization', token('owner')).expect(403);
   });
 
+  it('only administrators can approve, reject or refund orders', async () => {
+    const http = request(app.getHttpServer());
+    const approval = await http.post('/v1/billing/orders').set('Authorization', token('owner'))
+      .send({ itemId: 'boost7', propertyId: 'p1' }).expect(201);
+
+    await http.post(`/v1/billing/orders/${approval.body.orderId}/review`)
+      .set('Authorization', token('owner')).send({ decision: 'approve' }).expect(403);
+    await http.post(`/v1/billing/orders/${approval.body.orderId}/review`)
+      .set('Authorization', token('owner')).send({ decision: 'reject', reason: 'Wrong listing' }).expect(403);
+
+    await http.post(`/v1/billing/orders/${approval.body.orderId}/review`)
+      .set('Authorization', token('admin')).send({ decision: 'approve' }).expect(201);
+    await http.post(`/v1/billing/orders/${approval.body.orderId}/refund`)
+      .set('Authorization', token('owner')).send({ reason: 'Wrong listing' }).expect(403);
+    await http.post(`/v1/billing/orders/${approval.body.orderId}/refund`)
+      .set('Authorization', token('admin')).send({ reason: 'Wrong listing' }).expect(201, {
+        status: 'refunded',
+        manual: true,
+      });
+
+    const rejection = await http.post('/v1/billing/orders').set('Authorization', token('owner'))
+      .send({ itemId: 'pro' }).expect(201);
+    await http.post(`/v1/billing/orders/${rejection.body.orderId}/receipt`)
+      .set('Authorization', token('owner'))
+      .send({ receiptPath: 'receipts/owner/receipt.jpg' }).expect(201);
+    await http.post(`/v1/billing/orders/${rejection.body.orderId}/review`)
+      .set('Authorization', token('owner')).send({ decision: 'reject', reason: 'Wrong amount' }).expect(403);
+    await http.post(`/v1/billing/orders/${rejection.body.orderId}/review`)
+      .set('Authorization', token('admin')).send({ decision: 'reject', reason: 'Wrong amount' }).expect(201);
+  });
+
   it('one landlord cannot touch another landlord order', async () => {
     const http = request(app.getHttpServer());
     const bought = await http.post('/v1/billing/orders').set('Authorization', token('owner')).send({ itemId: 'pro' }).expect(201);

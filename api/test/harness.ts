@@ -43,7 +43,7 @@ export async function makeWorld({ withGateway = true, saveCatalog = true } = {})
   const notices: Doc[] = [];
   const gateway = withGateway ? await startFakePaymob() : null;
   let provider: any = gateway ? createPaymob({ config: { ...CONFIG, baseUrl: gateway.baseUrl } }) : null;
-  const providers = { get: (name: string) => (name === 'paymob' ? provider : null) };
+  const providers = { checkoutEnabled: true, get: (name: string) => (name === 'paymob' ? provider : null) };
   const notifier = { tell: async (n: any) => void notices.push(n) };
   const service = new BillingService(store, notifier, () => clock.now, providers, identity);
   store.admins.add('admin');

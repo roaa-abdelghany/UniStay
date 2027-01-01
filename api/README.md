@@ -63,6 +63,12 @@ Support uses `GET /v1/admin/support/tickets` for the staff inbox; admins read a 
 `GET /v1/support/tickets/:id`, reply with `POST /v1/support/tickets/:id/messages`, and change its status with
 `PATCH /v1/support/tickets/:id`. The API checks administrator membership for staff inbox, replies, and staff
 status changes; ticket messages and statuses are stored by the PostgreSQL-backed chat store.
+Admin billing uses the `/v1/billing` API and PostgreSQL stores; approving, rejecting, and refunding orders are
+administrator-only. The admin dashboard enables billing together with listings, keeps Paymob online payments off,
+and leaves receipt images unavailable until private storage is ready. Enable both `listings,billing` in
+`UNISTAY_API_AREAS` for other app builds because billing depends on listings. Paymob checkout also requires
+`PAYMOB_CHECKOUT_ENABLED=true`; leave it unset to keep checkout off. Refunds for existing Paymob payments remain
+available when provider credentials are configured.
 Listing moderation uses
 `GET /v1/admin/listings`, `POST /v1/admin/listings/:id/featured`, `POST /v1/admin/listings/:id/hidden`, and
 `POST /v1/admin/listings/:id/inspection`. Inspection writes include the listing details reviewed by the admin so

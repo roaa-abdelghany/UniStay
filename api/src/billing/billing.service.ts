@@ -23,6 +23,7 @@ const precondition = (m: string) => new HttpsError('failed-precondition', m);
 const isDocId = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(v);
 
 export interface Providers {
+  checkoutEnabled: boolean;
   get(name: string): PaymentProvider | null;
 }
 
@@ -371,7 +372,7 @@ export class BillingService {
     if (!(order.finalPrice > 0)) throw precondition('Nothing to pay.');
     const catalog = await this.catalog();
     const provider = this.providers.get('paymob');
-    if (!catalog.payment.onlineEnabled || !provider) {
+    if (!this.providers.checkoutEnabled || !catalog.payment.onlineEnabled || !provider) {
       throw precondition('Paying online is not available. Use a transfer and upload the receipt.');
     }
     const profile = await this.identity.user(uid!);

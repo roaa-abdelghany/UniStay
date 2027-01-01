@@ -41,11 +41,11 @@ Phase 8 is built: the API accepts Firebase sign-in tokens (set `FIREBASE_PROJECT
 3. Keep the Firestore copy read-only for a week. *Done when* the Firebase console shows zero reads for that area for a week.
 
 **Moving billing (last).** In a quiet hour, in this order:
-- [ ] a. In admin Pricing, switch **online payment off** and save. Tell no one to pay for the hour.
+- [ ] a. In admin Pricing, keep **online payment off** and save. Do not start new Paymob checkouts.
 - [ ] b. Run the copy with `--billing` (`api/scripts/copy-firestore.ts --production --billing`); check the counts and the `receiptCounter`.
-- [ ] c. Put the Paymob keys and `FIREBASE_STORAGE_BUCKET` in server A's `.env`; restart. In Paymob, change the callback URL to `https://api.<yourdomain>/v1/webhooks/paymob`.
+- [ ] c. Leave `PAYMOB_CHECKOUT_ENABLED` unset. Configure Paymob credentials only if the API needs them to refund historical Paymob payments; receipt images remain unavailable until private storage is ready.
 - [ ] d. Ship the apps with `listings,billing` in `UNISTAY_API_AREAS` (billing only works together with listings). The admin dashboard too.
-- [ ] e. Switch online payment on again (now saved in the API), make one small real payment and one refund.
+- [ ] e. Keep online payment off; do not enable Paymob checkout.
 - [ ] f. Remove the Firebase functions for billing only when every user runs the new build: an old build still writes orders to Firestore, which the API never sees.
 
 **Google key for server A** (notices and receipt clean-up need it). In Google Cloud Console, make a service account with only the roles **Cloud Datastore User** and **Storage Object Admin** (the second on the receipts bucket only), download its JSON key, copy it to `deploy/secrets/key.json` on server A and follow the `GOOGLE_APPLICATION_CREDENTIALS` lines in `deploy/.env.example`. Never commit it.

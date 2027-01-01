@@ -1,4 +1,5 @@
 import { HttpsError } from '../src/common/errors';
+import { providersFromEnv } from '../src/app.module';
 import { createPaymob } from '../src/payments/paymob';
 import { CATALOG, CONFIG, DAY, NOW, flat, makeWorld } from './harness';
 
@@ -136,6 +137,19 @@ describe('online payment', () => {
     w.setProvider(createPaymob({ config: { ...CONFIG, baseUrl: w.gateway.baseUrl } }));
     await w.service.setCatalog('admin', { ...CATALOG, payment: { onlineEnabled: false } });
     expect(await code(w.service.startOnlinePayment('owner', { orderId }))).toBe('failed-precondition');
+  });
+
+  it('checkout is opt-in even when Paymob credentials are configured', async () => {
+    const { orderId } = await w.service.createOrder('owner', { itemId: 'pro' });
+    w.providers.checkoutEnabled = false;
+    expect(providersFromEnv({
+      PAYMOB_API_KEY: 'key',
+      PAYMOB_HMAC_SECRET: 'secret',
+      PAYMOB_INTEGRATION_ID: '1',
+      PAYMOB_IFRAME_ID: '2',
+    }).checkoutEnabled).toBe(false);
+    expect(await code(w.service.startOnlinePayment('owner', { orderId }))).toBe('failed-precondition');
+    expect((await w.store.order(orderId))!.provider).toBe('manual');
   });
 
   it('a failing gateway gives a plain error and leaves the order alone', async () => {
