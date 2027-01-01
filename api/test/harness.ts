@@ -11,6 +11,10 @@ import { MemoryMarketStore } from '../src/market/memory.market';
 import { ListingsService } from '../src/listings/listings.service';
 import { MemoryListingStore } from '../src/listings/memory.listings';
 import { BillingService } from '../src/billing/billing.service';
+import { MemoryPrivateFileStore } from '../src/storage/memory.store';
+import { MemoryObjectStorage } from '../src/storage/r2-object-storage';
+import { MemoryVerificationStore } from '../src/verification/memory.store';
+import { VerificationService } from '../src/verification/verification.service';
 import { Doc } from '../src/billing/store';
 import { createPaymob } from '../src/payments/paymob';
 
@@ -39,6 +43,9 @@ export async function makeWorld({ withGateway = true, saveCatalog = true } = {})
   const db = new MemoryDb();
   const store = new MemoryBillingStore(db);
   const identity = new MemoryIdentityStore(db);
+  const privateFiles = new MemoryPrivateFileStore(db);
+  const objectStorage = new MemoryObjectStorage();
+  const verificationStore = new MemoryVerificationStore(db, privateFiles);
   const clock = { now: NOW };
   const notices: Doc[] = [];
   const gateway = withGateway ? await startFakePaymob() : null;
@@ -53,17 +60,19 @@ export async function makeWorld({ withGateway = true, saveCatalog = true } = {})
   store.listings.set('p1', flat('owner'));
   store.listings.set('p2', flat('other'));
   if (saveCatalog) await service.setCatalog('admin', CATALOG);
+  const verification = new VerificationService(verificationStore, privateFiles, identity, () => clock.now);
   const listingStore = new MemoryListingStore(db);
-  const listings = new ListingsService(listingStore, identity, () => clock.now, service, new MemoryMarketStore(db));
+  const listings = new ListingsService(listingStore, identity, () => clock.now, service, new MemoryMarketStore(db), verification);
   const auth = new AuthService(identity);
   const marketStore = new MemoryMarketStore(db);
   const chatStore = new MemoryChatStore(db);
   const admin = new AdminService(identity, listingStore, marketStore, chatStore, () => clock.now);
-  const market = new MarketService(marketStore, listingStore, identity, () => clock.now, notifier, chatStore);
-  const chat = new ChatService(chatStore, listingStore, identity, () => clock.now, notifier, market);
+  const market = new MarketService(marketStore, listingStore, identity, () => clock.now, notifier, chatStore, verification);
+  const chat = new ChatService(chatStore, listingStore, identity, () => clock.now, notifier, market, verification);
   const support = new SupportService(chatStore, identity, () => clock.now, notifier);
   return {
-    admin, chat, chatStore, support, market, marketStore, listings, listingStore, auth, db, store, identity, service, clock, notices, gateway, providers,
+    admin, chat, chatStore, support, market, marketStore, listings, listingStore, auth, db, store, identity, service, clock,
+    privateFiles, objectStorage, verificationStore, verification, notices, gateway, providers,
     setProvider: (p: any) => { provider = p; },
     close: async () => { await gateway?.close(); },
     send: (over: Doc, secret?: string) => {

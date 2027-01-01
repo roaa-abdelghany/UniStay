@@ -188,24 +188,42 @@ not require App Check unless you switch it on (step 11).
 message from another account, and tap the notification with the app closed, in the background and open: it opens
 that conversation. **No push has ever been delivered by this project.**
 
-## 8. Storage CORS and retention
+## 8. Private R2 files, CORS and retention
 
-1. The admin dashboard downloads verification documents in the browser. Save this as `cors.json`:
+1. Keep the R2 bucket private. Set `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` in the
+   API server's `.env` only. Do not put R2 credentials in Flutter build arguments, app configuration or browser code.
+   The API uploads files and returns 60-second signed GET URLs only after checking the caller and the database record.
+   Verification images must be JPG, PNG, WebP or GIF and smaller than 8 MiB; billing receipts must be JPG, PNG or WebP
+   and smaller than 5 MiB.
+
+2. In Cloudflare Dashboard → R2 → the private bucket → **Settings → CORS Policy**, set this exact rule for the admin
+   dashboard at `https://unistay-admin.duckdns.org`:
 
    ```json
-   [{ "origin": ["https://<admin-host>"], "method": ["GET"], "responseHeader": ["Content-Type"], "maxAgeSeconds": 3600 }]
+   [
+     {
+       "AllowedOrigins": ["https://unistay-admin.duckdns.org"],
+       "AllowedMethods": ["GET"],
+       "AllowedHeaders": ["Content-Type"],
+       "ExposeHeaders": ["Content-Type", "ETag"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
    ```
 
-   ```powershell
-   gsutil cors set cors.json gs://<bucket>
-   ```
+   The browser downloads signed URLs with GET; uploads go to the authenticated API, not directly to R2. CORS does not
+   make the bucket public. Do not add `PUT`, wildcard origins or public-read access.
 
-2. Identity documents are deleted 30 days after a decision (30 days after upload for files no pending request
-   names), and the app says so. Check the bucket's **soft delete**
-   and **object versioning** settings: new buckets keep deleted files for 7 days by default, which you may want to
-   turn off or state in the privacy policy.
+3. Set `API_CORS_ORIGINS` to a comma-separated list of every deployed web app origin that calls the API. The default
+   includes only the admin host above; native mobile apps do not need an API CORS origin.
 
-**Check:** `gsutil cors get gs://<bucket>` shows the admin address. After step 10, open a document in the dashboard.
+4. Verification documents are deleted 30 days after a decision (unsubmitted files 30 days after upload). Receipt
+   images are deleted 90 days after a billing decision. If R2 object versioning or retention rules are enabled, ensure
+   historical versions follow the same privacy policy; API deletion removes the current object.
+
+**Check:** the R2 CORS policy lists only the admin origin, and the API can upload an image and open it in the admin
+dashboard. The R2 secret access key remains on the API server. Standard S3 signed URLs contain the access-key ID
+inside `X-Amz-Credential`; it is not the secret key. Only the short-lived signed URL is used for the download.
 
 ## 9. Legal, Arabic and data review
 

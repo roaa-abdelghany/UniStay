@@ -9,7 +9,11 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}   # set to accept Firebase sign-in tokens (the apps' own)
       NOTIFY_VIA_FIRESTORE: ${NOTIFY_VIA_FIRESTORE:-0}   # 1: notices reach people via Firestore + push (see deploy/.env.example)
-      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-}   # set to remove old receipt pictures
+      API_CORS_ORIGINS: ${API_CORS_ORIGINS:-https://unistay-admin.duckdns.org}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
       PAYMOB_API_KEY: ${PAYMOB_API_KEY:-}   # all four, or online payment stays off
       PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET:-}
       PAYMOB_INTEGRATION_ID: ${PAYMOB_INTEGRATION_ID:-}

@@ -3,21 +3,12 @@ import 'package:unistay_domain/unistay_domain.dart';
 import 'api_client.dart';
 import 'api_poll.dart';
 
-/// Stores a receipt picture and returns its path.
-typedef ReceiptUpload = Future<String> Function(
-    {required String landlordId,
-    required List<int> bytes,
-    required String fileName});
-
-/// Prices, orders and plans served by the UniStay API (`/v1/billing`), for builds with the `billing` area on. The server
-/// prices every order; the app never sends an amount. Receipt image storage is supplied separately.
+/// Prices, orders, plans and private receipt files served by the UniStay API.
 class ApiBillingRepository implements BillingRepository {
   ApiBillingRepository(this._api,
-      {this.upload, this.urlOf, this.pollEvery = const Duration(seconds: 15)});
+      {this.pollEvery = const Duration(seconds: 15)});
 
   final ApiClient _api;
-  final ReceiptUpload? upload;
-  final Future<String> Function(String path)? urlOf;
   final Duration pollEvery;
 
   Future<T> _guard<T>(Future<T> Function() run) async {
@@ -93,17 +84,11 @@ class ApiBillingRepository implements BillingRepository {
     required List<int> bytes,
     required String fileName,
   }) async {
-    final upload = this.upload;
-    if (upload == null) {
-      throw const AppFailure(
-        'Receipt images are coming soon.',
-        code: FailureCodes.somethingWrong,
-      );
-    }
-    final path =
-        await upload(landlordId: landlordId, bytes: bytes, fileName: fileName);
-    await _guard(
-        () => _api.post('${_order(orderId)}/receipt', {'receiptPath': path}));
+    await _guard(() => _api.postFile(
+          '${_order(orderId)}/receipt',
+          bytes: bytes,
+          fileName: fileName,
+        ));
   }
 
   @override
@@ -156,13 +141,15 @@ class ApiBillingRepository implements BillingRepository {
 
   @override
   Future<String> receiptUrl(String path) async {
-    final urlOf = this.urlOf;
-    if (urlOf == null) {
+    final result = await _map(() => _api.get('/v1/billing/receipt-url',
+        query: {'path': path}));
+    final url = result['url'];
+    if (url is! String || !url.startsWith('https://')) {
       throw const AppFailure(
-        'Receipt images are coming soon.',
+        'The server returned an invalid receipt link.',
         code: FailureCodes.somethingWrong,
       );
     }
-    return urlOf(path);
+    return url;
   }
 }

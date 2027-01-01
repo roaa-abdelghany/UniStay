@@ -29,6 +29,15 @@ import { BillingService } from './billing/billing.service';
 import { MemoryBillingStore } from './billing/memory.store';
 import { BILLING_STORE, BillingStore, CLOCK, NOTIFIER, Notifier, PROVIDERS } from './billing/store';
 import { createPaymob } from './payments/paymob';
+import { VerificationController } from './verification/verification.controller';
+import { VerificationService } from './verification/verification.service';
+import { MemoryVerificationStore } from './verification/memory.store';
+import { VERIFICATION_STORE, VerificationStore } from './verification/store';
+import { MemoryPrivateFileStore } from './storage/memory.store';
+import { PRIVATE_FILE_STORE, PrivateFileStore } from './storage/store';
+import { OBJECT_STORAGE, PrivateObjectStorage } from './storage/object-storage';
+import { PrivateFilesService, ReceiptUploadGuard, VerificationUploadGuard } from './storage/private-files.service';
+import { R2ObjectStorage } from './storage/r2-object-storage';
 
 @Controller()
 export class HealthController {
@@ -58,21 +67,31 @@ const logNotifier: Notifier = { tell: async (n) => void console.log('notice', n.
 /** The module, with its parts overridable: tests pass their own store, clock and providers. */
 export function buildModule(parts: {
   store?: BillingStore; market?: MarketStore; chat?: ChatStore; identity?: IdentityStore; listings?: ListingStore; limiter?: Limiter; db?: MemoryDb; eraser?: Eraser;
+  verifications?: VerificationStore; privateFiles?: PrivateFileStore; objectStorage?: PrivateObjectStorage;
   firebase?: FirebaseVerifier | null; notifier?: Notifier; now?: () => number; providers?: any;
 } = {}) {
   const db = parts.db ?? new MemoryDb();
   const billingStore = parts.store ?? new MemoryBillingStore(db);
+  const privateFiles = parts.privateFiles ?? new MemoryPrivateFileStore(db);
   @Module({
-    controllers: [HealthController, BillingController, AuthController, ListingsController, MarketController, ChatController, AdminController, AccountController],
+    controllers: [HealthController, BillingController, AuthController, ListingsController, MarketController, ChatController, AdminController, AccountController, VerificationController],
     providers: [
       BillingService,
+      VerificationService,
+      PrivateFilesService,
+      ReceiptUploadGuard,
+      VerificationUploadGuard,
       AuthService,
       ListingsService,
       MarketService,
       ChatService,
       AdminService,
       AccountService,
-      { provide: ERASER, useValue: parts.eraser ?? new MemoryEraser(db, (billingStore as Partial<MemoryBillingStore>).billings) },
+      { provide: ERASER, useValue: parts.eraser ?? new MemoryEraser(
+        db,
+        (billingStore as Partial<MemoryBillingStore>).billings,
+        (billingStore as Partial<MemoryBillingStore>).orders,
+      ) },
       SupportService,
       { provide: CHAT_STORE, useValue: parts.chat ?? new MemoryChatStore(db) },
       { provide: MARKET_STORE, useValue: parts.market ?? new MemoryMarketStore(db) },
@@ -82,6 +101,9 @@ export function buildModule(parts: {
       { provide: LIMITER, useValue: parts.limiter ?? new MemoryLimiter() },
       { provide: LISTING_STORE, useValue: parts.listings ?? new MemoryListingStore(db) },
       { provide: BILLING_STORE, useValue: billingStore },
+      { provide: VERIFICATION_STORE, useValue: parts.verifications ?? new MemoryVerificationStore(db, privateFiles) },
+      { provide: PRIVATE_FILE_STORE, useValue: privateFiles },
+      { provide: OBJECT_STORAGE, useValue: parts.objectStorage ?? new R2ObjectStorage() },
       { provide: NOTIFIER, useValue: parts.notifier ?? logNotifier },
       { provide: CLOCK, useValue: parts.now ?? (() => Date.now()) },
       { provide: PROVIDERS, useValue: parts.providers ?? providersFromEnv(process.env) },

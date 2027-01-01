@@ -4,6 +4,7 @@ import { HttpsError } from '../common/errors';
 import { IDENTITY, IdentityStore } from '../identity/store';
 import { LISTING_STORE, ListingStore } from '../listings/store';
 import { ERASER, Eraser } from './eraser';
+import { PrivateFilesService } from '../storage/private-files.service';
 
 const bad = (m: string) => new HttpsError('invalid-argument', m);
 const unauth = () => new HttpsError('unauthenticated', 'Sign in first.');
@@ -15,6 +16,7 @@ export class AccountService {
     @Inject(LISTING_STORE) private readonly listings: ListingStore,
     @Inject(ERASER) private readonly eraser: Eraser,
     @Inject(CLOCK) private readonly now: () => number,
+    private readonly files: PrivateFilesService,
   ) {}
 
   /**
@@ -50,6 +52,7 @@ export class AccountService {
     if (signedInAt !== undefined && this.now() - signedInAt > 10 * 60_000) {
       throw new HttpsError('failed-precondition', 'Sign in again, then delete the account.');
     }
+    await this.files.removeOwnerFiles(uid);
     await this.eraser.erase(uid);
     return { status: 'deleted' };
   }

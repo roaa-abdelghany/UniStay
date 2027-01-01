@@ -4,6 +4,7 @@ import { Eraser, MemoryEraser, PgEraser } from '../src/account/eraser';
 import { PgBillingStore } from '../src/billing/pg.store';
 import { HttpsError } from '../src/common/errors';
 import { PgListingStore } from '../src/listings/pg.listings';
+import { PrivateFilesService } from '../src/storage/private-files.service';
 import { cairoDay } from '../src/market/rules';
 import { makeWorld } from './harness';
 
@@ -19,7 +20,10 @@ beforeEach(async () => {
   w = await makeWorld({ withGateway: false });
   w.db.listings.clear();
   pid = (await w.listings.create('owner', place)).id;
-  account = new AccountService(w.identity, w.listingStore, new MemoryEraser(w.db), () => w.clock.now);
+  account = new AccountService(
+    w.identity, w.listingStore, new MemoryEraser(w.db), () => w.clock.now,
+    new PrivateFilesService(w.objectStorage, w.privateFiles, w.verification, w.service, () => w.clock.now),
+  );
 });
 
 describe('search around a point and by area', () => {

@@ -41,4 +41,5 @@ class ApiConfig {
   static const favourites = 'favourites';
   static const support = 'support';
   static const billing = 'billing';
+  static const verification = 'verification';
 }

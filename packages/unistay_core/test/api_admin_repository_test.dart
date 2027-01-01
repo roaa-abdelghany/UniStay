@@ -163,6 +163,74 @@ void main() {
     api.close();
   });
 
+  test('verification moderation, warnings, counts and enforcement use admin API routes', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path == '/v1/admin/verifications') {
+        return http.Response(jsonEncode([
+          {
+            'userId': 'user-1',
+            'role': 'student',
+            'status': 'pending',
+            'fullName': 'Sara Ali',
+            'documents': ['verification_docs/user-1/enrolment-1.png'],
+            'submittedAt': 10,
+          }
+        ]), 200);
+      }
+      if (request.url.path == '/v1/admin/verifications/counts') {
+        return http.Response(jsonEncode({'pending': 1, 'approved': 0}), 200);
+      }
+      if (request.url.path == '/v1/admin/verifications/user-1/flags') {
+        return http.Response(jsonEncode({
+          'userId': 'user-1',
+          'samePhone': ['user-2'],
+          'sameDocument': [],
+        }), 200);
+      }
+      return http.Response('{}', 200);
+    });
+    final api = ApiClient(
+      baseUrl: 'https://api.example.test',
+      token: () async => 'firebase-id-token',
+      client: client,
+    );
+    final admin = ApiAdminRepository(api);
+
+    final queue = await admin.watchVerifications(
+      status: VerificationStatus.pending,
+    ).first;
+    final counts = await admin.verificationCounts();
+    final flags = await admin.watchVerificationFlags('user-1').first;
+    await admin.setVerification(
+      Verification(
+        userId: queue.single.userId,
+        role: queue.single.role,
+        status: VerificationStatus.approved,
+        fullName: queue.single.fullName,
+        documents: queue.single.documents,
+        submittedAt: queue.single.submittedAt,
+      ),
+      adminId: 'admin-1',
+    );
+    await admin.setVerificationEnforced(true, adminId: 'admin-1');
+
+    expect(queue.single.userId, 'user-1');
+    expect(counts[VerificationStatus.pending], 1);
+    expect(flags?.samePhone, ['user-2']);
+    expect(requests.map((request) => request.url.path), [
+      '/v1/admin/verifications',
+      '/v1/admin/verifications/counts',
+      '/v1/admin/verifications/user-1/flags',
+      '/v1/admin/verifications/user-1/decision',
+      '/v1/admin/verifications/enforcement',
+    ]);
+    expect(jsonDecode(requests[3].body), {'status': 'approved', 'note': ''});
+    expect(jsonDecode(requests[4].body), {'enforced': true});
+    api.close();
+  });
+
   test('suspend and restore call the API with the moderation reason', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {

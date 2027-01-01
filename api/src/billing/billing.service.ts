@@ -6,8 +6,8 @@ import { IDENTITY, IdentityStore } from '../identity/store';
 import { BILLING_STORE, BillingStore, BillingTx, CLOCK, Doc, NOTIFIER, Notifier, PROVIDERS } from './store';
 
 // The billing rules of functions/lib/billing-calls.js and payments-calls.js on the storage port. The same words,
-// the same checks, the same order of steps. Not ported yet (Phase 5, with the listings table): pausing listings
-// over a plan's allowance and the daily upkeep (ending boosts, plan notices, removing old receipts).
+// the same checks, the same order of steps. The PostgreSQL store also owns listings, billing upkeep,
+// and receipt metadata; private receipt bytes are stored by the private-files service.
 
 const OPEN = ['pending_payment', 'awaiting_review'];
 const MAX_OPEN_ORDERS = 5;
@@ -129,6 +129,26 @@ export class BillingService {
       await tx.putOrder(orderId, { receiptPath, status: 'awaiting_review', receiptAt: t, updatedAt: t });
     });
     return { status: 'awaiting_review' };
+  }
+
+  async receiptUploadOwner(uid: string | undefined, orderId: string, emailVerified: boolean) {
+    if (!emailVerified) throw denied('Verify your email address first.');
+    const user = await this.requireLandlord(uid);
+    if (!isDocId(orderId)) throw invalid('Name the order.');
+    const order = await this.store.order(orderId);
+    if (!order || order.landlordId !== uid) throw denied('Not your order.');
+    if (!OPEN.includes(order.status)) throw precondition(`The order is ${order.status}.`);
+    return { ownerId: uid!, role: user.role };
+  }
+
+  async receiptForAdmin(uid: string | undefined, path: string) {
+    await this.requireAdmin(uid);
+    if (typeof path !== 'string' || !/^receipts\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9._-]{1,120}$/.test(path)) {
+      throw invalid('Choose a receipt.');
+    }
+    const order = await this.store.orderByReceiptPath(path);
+    if (!order || order.receiptPath !== path) throw new HttpsError('not-found', 'No such receipt.');
+    return order;
   }
 
   async cancelOrder(uid: string | undefined, data: Doc) {
@@ -352,7 +372,7 @@ export class BillingService {
 
     if (deleteFile) {
       for (const o of await this.store.receiptsDue(t, 400)) {
-        await deleteFile(o.receiptPath).catch(() => undefined);
+        await deleteFile(o.receiptPath);
         await this.store.tx((tx) => tx.putOrder(o.id, { receiptPath: '', receiptDeleteAt: 0 }));
         done.receiptsRemoved += 1;
       }

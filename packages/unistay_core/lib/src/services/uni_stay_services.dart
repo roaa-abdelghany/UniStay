@@ -9,6 +9,7 @@ import 'package:unistay_domain/unistay_domain.dart';
 import '../api/api_account.dart';
 import '../api/api_admin_repository.dart';
 import '../api/api_billing_repository.dart';
+import '../api/api_verification_repository.dart';
 import '../api/api_booking_repository.dart';
 import '../api/api_chat_repository.dart';
 import '../api/api_report_repository.dart';
@@ -73,7 +74,6 @@ class UniStayServices {
   factory UniStayServices.firebase({
     ApiConfig? api,
     bool syncApiAccount = true,
-    bool allowReceiptImages = true,
   }) {
     final apiConfig = api ?? ApiConfig.fromEnvironment();
     final apiClient = apiConfig.baseUrl.isEmpty
@@ -177,11 +177,11 @@ class UniStayServices {
       home: FunctionsHomeRepository(),
       media: defaultMediaUploader(),
       billing: apiClient != null && apiConfig.uses(ApiConfig.billing)
-          ? ApiBillingRepository(apiClient,
-              upload: allowReceiptImages ? firebaseBilling.uploadReceipt : null,
-              urlOf: allowReceiptImages ? firebaseBilling.receiptUrl : null)
+          ? ApiBillingRepository(apiClient)
           : firebaseBilling,
-      verifications: FirestoreVerificationRepository(),
+      verifications: apiClient != null && apiConfig.uses(ApiConfig.verification)
+          ? ApiVerificationRepository(apiClient)
+          : FirestoreVerificationRepository(),
     );
   }
 

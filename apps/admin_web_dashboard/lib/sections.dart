@@ -19,6 +19,7 @@ enum AdminSection {
   /// Sections currently backed entirely by the own API.
   static const available = [
     overview,
+    verifications,
     users,
     listings,
     reports,

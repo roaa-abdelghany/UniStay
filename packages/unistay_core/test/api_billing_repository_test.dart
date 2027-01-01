@@ -13,15 +13,15 @@ http.Response _ok(Object body, [int s = 200]) =>
 
 void main() {
   late List<http.Request> seen;
-  late List<String> uploads;
   late http.Response Function(http.Request) answer;
   late ApiClient api;
   late ApiBillingRepository repo;
 
   setUp(() {
     seen = [];
-    uploads = [];
-    answer = (_) => _ok({});
+    answer = (r) => r.url.path == '/v1/billing/receipt-url'
+        ? _ok({'url': 'https://files.test/short-lived'})
+        : _ok({});
     api = ApiClient(
         baseUrl: 'https://a.test',
         token: () async => 't',
@@ -29,14 +29,7 @@ void main() {
           seen.add(r);
           return answer(r);
         }));
-    repo = ApiBillingRepository(api,
-        upload: (
-            {required landlordId, required bytes, required fileName}) async {
-          uploads.add(fileName);
-          return 'receipts/$landlordId/1_$fileName';
-        },
-        urlOf: (path) async => 'https://files.test/$path',
-        pollEvery: const Duration(milliseconds: 30));
+    repo = ApiBillingRepository(api, pollEvery: const Duration(milliseconds: 30));
   });
 
   String line(http.Request r) => '${r.method} ${r.url.path}';
@@ -53,27 +46,15 @@ void main() {
         ('o1', 150, OrderStatus.pendingPayment));
   });
 
-  test('a receipt is uploaded to Storage, then its path is attached', () async {
+  test('receipt images are uploaded to the private API and viewed with a short-lived URL', () async {
     await repo.sendReceipt(
         landlordId: 'l1', orderId: 'o1', bytes: [1, 2], fileName: 'r.jpg');
-    expect(uploads, ['r.jpg']);
     expect(line(seen.single), 'POST /v1/billing/orders/o1/receipt');
-    expect(
-        jsonDecode(seen.single.body), {'receiptPath': 'receipts/l1/1_r.jpg'});
-  });
-
-  test('receipt images are unavailable when private storage is not configured',
-      () async {
-    final noImages = ApiBillingRepository(api);
-
-    await expectLater(
-      noImages.sendReceipt(
-          landlordId: 'l1', orderId: 'o1', bytes: [1, 2], fileName: 'r.jpg'),
-      throwsA(isA<AppFailure>()),
-    );
-    await expectLater(
-        noImages.receiptUrl('receipts/l1/r.jpg'), throwsA(isA<AppFailure>()));
-    expect(seen, isEmpty);
+    expect(seen.single.headers['content-type'], startsWith('multipart/form-data;'));
+    expect(seen.single.body, contains('filename="r.jpg"'));
+    expect(await repo.receiptUrl('receipts/l1/r.jpg'), 'https://files.test/short-lived');
+    expect(line(seen.last), 'GET /v1/billing/receipt-url');
+    expect(seen.last.url.queryParameters['path'], 'receipts/l1/r.jpg');
   });
 
   test('lists: the landlord\'s own, and the administrator\'s by status',

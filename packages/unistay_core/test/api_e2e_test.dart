@@ -262,9 +262,7 @@ void main() {
     }) as Map;
     final api = ApiClient(baseUrl: _url, token: () async => r['accessToken'] as String);
     final me = (await api.get('/v1/me') as Map)['id'] as String;
-    final repo = ApiBillingRepository(api,
-        upload: ({required landlordId, required bytes, required fileName}) async => 'receipts/$landlordId/$fileName',
-        urlOf: (p) async => p);
+    final repo = ApiBillingRepository(api);
     expect((await repo.watchCatalog().first).items, isEmpty);
     expect((await repo.watchBilling(me).first).planId, isEmpty);
     expect(await repo.watchOrders(me).first, isEmpty);

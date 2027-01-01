@@ -55,6 +55,14 @@ export class PgBillingStore implements BillingStore {
     return r.rows[0] ? row(r.rows[0]) : null;
   }
 
+  async orderByReceiptPath(path: string) {
+    const r = await this.pool.query(
+      `select id, data from orders where data->>'receiptPath' = $1 limit 1`,
+      [path],
+    );
+    return r.rows[0] ? row(r.rows[0]) : null;
+  }
+
   async createOrder(order: Doc) {
     const id = randomUUID();
     await this.pool.query('insert into orders (id, landlord_id, status, created_at, data) values ($1, $2, $3, $4, $5)', [

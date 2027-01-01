@@ -62,6 +62,10 @@ export class MemoryBillingStore implements BillingStore {
   async catalog() { return clone(this.catalogDoc); }
   async saveCatalog(c: Doc) { this.catalogDoc = clone(c); }
   async order(id: string): Promise<Doc | null> { return this.orders.has(id) ? { id, ...clone(this.orders.get(id)!) } : null; }
+  async orderByReceiptPath(path: string): Promise<Doc | null> {
+    const found = [...this.orders].find(([, order]) => order.receiptPath === path);
+    return found ? { id: found[0], ...clone(found[1]) } : null;
+  }
 
   async createOrder(order: Doc) {
     const id = `ord_${++this.db.seq}`;

@@ -7,6 +7,7 @@ import { LISTING_STORE, ListingStore } from '../listings/store';
 import { CHAT_STORE, ChatStore } from '../chat/store';
 import { MAX_ACTIVE_PER_STUDENT, applyChange, isUniversityEmail, cairoDay, dayNumber, validateRequest, validateReview, withBedReturned, withBedTaken, withReview } from './rules';
 import { MARKET_STORE, MarketStore } from './store';
+import { VerificationService } from '../verification/verification.service';
 
 const denied = (m = 'Not allowed.') => new HttpsError('permission-denied', m);
 const unauth = () => new HttpsError('unauthenticated', 'Sign in first.');
@@ -21,6 +22,7 @@ export class MarketService {
     @Inject(CLOCK) private readonly now: () => number,
     @Inject(NOTIFIER) private readonly notifier: Notifier,
     @Inject(CHAT_STORE) private readonly chat: ChatStore,
+    private readonly verification: VerificationService,
   ) {}
 
   private async active(uid?: string) {
@@ -36,6 +38,7 @@ export class MarketService {
   async request(uid: string | undefined, data: any, mailVerified = false) {
     const me = await this.active(uid);
     if (me.role !== 'student') throw denied('Only students can ask to visit or book.');
+    await this.verification.requireApprovedIfEnforced(uid);
     if (typeof data?.propertyId !== 'string' || !data.propertyId) throw new HttpsError('invalid-argument', 'Choose a place.');
     const t = this.now();
     const req = validateRequest(data, t);
@@ -174,6 +177,7 @@ export class MarketService {
   async review(uid: string | undefined, propertyId: string, data: any, mailVerified = false) {
     const me = await this.active(uid);
     if (me.role !== 'student') throw denied('Only students can review.');
+    await this.verification.requireApprovedIfEnforced(uid);
     const input = validateReview(data);
     const t = this.now();
     const rid = `${propertyId}__${uid}`;

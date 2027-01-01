@@ -5,14 +5,16 @@ verifies Firebase ID tokens and stores account profiles in PostgreSQL.
 
 ```
 src/billing/rules.ts            ported from functions/lib/billing.js (pure rules; parity-tested against the original)
-src/billing/billing.service.ts  orders, receipts, approvals, gifts, online payment, refunds, payment report
-src/billing/store.ts            the storage port; memory.store.ts and pg.store.ts implement it
-src/payments/                   the provider interface and Paymob (ported, same fake-gateway tests)
-src/identity/                   PostgreSQL-backed profiles and administrator membership
-src/listings/                   listings: validation, owner-only edits, public view, search with the featured spread
-src/market/                     visit and move-in requests, stays, reviews, favourites
-src/auth/                       Firebase ID-token verification and the request guard
-migrations/                     PostgreSQL schema changes (001-008)
+src/billing/billing.service.ts: orders, approvals, gifts, online payment, refunds, payment report
+src/verification/: PostgreSQL-backed submissions, admin review and enforcement
+src/storage/: private R2 images, file permissions, retention and short-lived signed reads
+src/billing/store.ts: storage port; memory.store.ts and pg.store.ts implement it
+src/payments/: provider interface and Paymob (ported, same fake-gateway tests)
+src/identity/: PostgreSQL-backed profiles and administrator membership
+src/listings/: validation, owner-only edits, public view and search
+src/market/: visit and move-in requests, stays, reviews and favourites
+src/auth/: Firebase ID-token verification and request guard
+migrations/: PostgreSQL schema changes (001-009)
 ```
 
 ## Run
@@ -33,6 +35,17 @@ refresh-token endpoints are disabled. After Firebase sign-up, the client calls `
 (`POST /v1/billing/orders`, `.../orders/:id/review`, `.../pay-online`, `.../refund`, `PUT /v1/billing/catalog`,
 `GET /v1/billing/payment-report`, `POST /v1/webhooks/paymob`). Errors keep the functions' codes:
 `{ "error": { "code": "permission-denied", "message": "..." } }`.
+
+Set `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` on the API server only; the R2 bucket
+must remain private. Verification uploads require a verified, unsuspended student or landlord and are limited to
+JPG/PNG/WebP/GIF under 8 MiB. Receipts require an eligible landlord and are limited to JPG/PNG/WebP under 5 MiB.
+The API issues admin-only signed reads that expire within 60 seconds. Admin endpoints are
+`GET /v1/admin/verifications`, `GET /v1/admin/verifications/counts`,
+`GET /v1/admin/verifications/:userId/flags`, `POST /v1/admin/verifications/:userId/decision`, and
+`GET /v1/admin/verifications/document-url`; `PUT /v1/admin/verifications/enforcement` controls enforcement. Users upload at
+`POST /v1/verifications/me/documents` and submit at `PUT /v1/verifications/me`. Admin receipt viewing uses
+`GET /v1/billing/receipt-url?path=...`. Configure the exact R2 CORS policy and web API origins in
+`docs/RELEASE.md` before enabling the admin web client.
 
 ## Testing PostgreSQL
 
@@ -64,9 +77,10 @@ Support uses `GET /v1/admin/support/tickets` for the staff inbox; admins read a 
 `PATCH /v1/support/tickets/:id`. The API checks administrator membership for staff inbox, replies, and staff
 status changes; ticket messages and statuses are stored by the PostgreSQL-backed chat store.
 Admin billing uses the `/v1/billing` API and PostgreSQL stores; approving, rejecting, and refunding orders are
-administrator-only. The admin dashboard enables billing together with listings, keeps Paymob online payments off,
-and leaves receipt images unavailable until private storage is ready. Enable both `listings,billing` in
-`UNISTAY_API_AREAS` for other app builds because billing depends on listings. Paymob checkout also requires
+administrator-only. The admin dashboard enables billing and verification through the API, keeps Paymob online
+payments off, and uses private R2 storage for receipts and verification documents. Enable `listings,billing` in
+`UNISTAY_API_AREAS` for billing because it depends on listings, and add `verification` when switching the app's
+verification workflow to the API. Paymob checkout also requires
 `PAYMOB_CHECKOUT_ENABLED=true`; leave it unset to keep checkout off. Refunds for existing Paymob payments remain
 available when provider credentials are configured.
 Listing moderation uses

@@ -7,6 +7,7 @@ import { OWNER_KEYS, SearchFilters, isCalendarDay, isLive, publicView, searchLis
 import { MARKET_STORE, MarketStore } from '../market/store';
 import { cairoDay } from '../market/rules';
 import { LISTING_STORE, ListingStore } from './store';
+import { VerificationService } from '../verification/verification.service';
 
 const denied = (m = 'Not allowed.') => new HttpsError('permission-denied', m);
 const MAX_LISTINGS_PER_LANDLORD = 100;
@@ -20,6 +21,7 @@ export class ListingsService {
     @Inject(CLOCK) private readonly now: () => number,
     private readonly billing: BillingService,
     @Inject(MARKET_STORE) private readonly market: MarketStore,
+    private readonly verification: VerificationService,
   ) {}
 
   private async requireLandlord(uid?: string) {
@@ -36,6 +38,7 @@ export class ListingsService {
 
   async create(uid: string | undefined, data: any) {
     const user = await this.requireLandlord(uid);
+    await this.verification.requireApprovedIfEnforced(uid);
     const clean = validateListing(data, { partial: false });
     if ((await this.store.byLandlord(uid!)).length >= MAX_LISTINGS_PER_LANDLORD) {
       throw new HttpsError('resource-exhausted', `At most ${MAX_LISTINGS_PER_LANDLORD} listings per account.`);
@@ -55,6 +58,7 @@ export class ListingsService {
 
   async update(uid: string | undefined, id: string, data: any) {
     await this.requireLandlord(uid);
+    await this.verification.requireApprovedIfEnforced(uid);
     const existing = await this.store.get(id);
     if (!existing || existing.landlordId !== uid) throw denied('Not your listing.');
     // `validateListing` keeps only the owner's keys, so hidden, paused, featured ... cannot be changed from here.

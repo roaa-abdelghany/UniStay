@@ -14,6 +14,7 @@ export 'src/api/api_report_repository.dart';
 export 'src/api/api_review_repository.dart';
 export 'src/api/api_support_repository.dart';
 export 'src/api/api_user_repository.dart';
+export 'src/api/api_verification_repository.dart';
 export 'src/firebase/action_code_gateway.dart';
 export 'src/firebase/bootstrap.dart';
 export 'src/firebase/emulators.dart';

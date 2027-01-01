@@ -1,6 +1,7 @@
 import 'package:unistay_domain/unistay_domain.dart';
 
 import 'api_client.dart';
+import 'api_poll.dart';
 
 /// Admin access and the supported moderation actions use the API only.
 class ApiAdminRepository implements AdminRepository {
@@ -152,25 +153,83 @@ class ApiAdminRepository implements AdminRepository {
   @override
   Stream<List<Verification>> watchVerifications(
           {VerificationStatus? status, int limit = PageSizes.verifications}) =>
-      Stream.error(_unavailable('Verification queue'));
+      pollStream(() async {
+        try {
+          final result = await _requiredApi.get('/v1/admin/verifications', query: {
+            'limit': '$limit',
+            if (status != null) 'status': status.value,
+          });
+          if (result is! List) throw _unavailable('Verification queue');
+          return result.map((raw) {
+            if (raw is! Map || raw['userId'] is! String) throw _unavailable('Verification queue');
+            return Verification.fromMap(
+              raw['userId'] as String,
+              Map<String, dynamic>.from(raw),
+            );
+          }).toList();
+        } on ApiException catch (e) {
+          throw e.toFailure();
+        }
+      }, const Duration(seconds: 15));
 
   @override
-  Future<Map<VerificationStatus, int>> verificationCounts() async =>
-      throw _unavailable('Verification counts');
+  Future<Map<VerificationStatus, int>> verificationCounts() async {
+    try {
+      final result = _statsObject(await _requiredApi.get('/v1/admin/verifications/counts'));
+      final counts = <VerificationStatus, int>{};
+      for (final status in VerificationStatus.values.where((s) => s != VerificationStatus.none)) {
+        final count = result[status.value] ?? 0;
+        if (count is! int || count < 0) throw _unavailable('Verification counts');
+        counts[status] = count;
+      }
+      return counts;
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
 
   @override
   Stream<VerificationFlags?> watchVerificationFlags(String userId) =>
-      Stream.error(_unavailable('Reused identity warnings'));
+      pollStream(() async {
+        try {
+          final result = await _requiredApi.get(
+            '/v1/admin/verifications/${Uri.encodeComponent(userId)}/flags',
+          );
+          if (result == null) return null;
+          if (result is! Map || result['userId'] is! String) {
+            throw _unavailable('Reused identity warnings');
+          }
+          return VerificationFlags.fromMap(
+            result['userId'] as String,
+            Map<String, dynamic>.from(result),
+          );
+        } on ApiException catch (e) {
+          throw e.toFailure();
+        }
+      }, const Duration(seconds: 15));
 
   @override
   Future<void> setVerification(Verification verification,
-          {required String adminId}) async =>
-      throw _unavailable('Verification decisions');
+      {required String adminId}) async {
+    try {
+      await _requiredApi.post(
+        '/v1/admin/verifications/${Uri.encodeComponent(verification.userId)}/decision',
+        {'status': verification.status.value, 'note': verification.note},
+      );
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
 
   @override
   Future<void> setVerificationEnforced(bool enforced,
-          {required String adminId}) async =>
-      throw _unavailable('Verification enforcement');
+      {required String adminId}) async {
+    try {
+      await _requiredApi.put('/v1/admin/verifications/enforcement', {'enforced': enforced});
+    } on ApiException catch (e) {
+      throw e.toFailure();
+    }
+  }
 
   @override
   Future<void> suspend(String userId,

@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { buildModule } from '../src/app.module';
 import { FirebaseVerifier } from '../src/auth/firebase';
+import { PrivateFilesService } from '../src/storage/private-files.service';
 import { signToken, verifyToken } from '../src/auth/jwt';
 import { CATALOG, NOW, callback, flat, makeWorld } from './harness';
 
@@ -39,6 +40,7 @@ beforeEach(async () => {
   const mod = await Test.createTestingModule({
     imports: [buildModule({
       identity: w.identity, listings: w.listingStore, market: w.marketStore, chat: w.chatStore, db: w.db,
+      privateFiles: w.privateFiles, objectStorage: w.objectStorage, verifications: w.verificationStore,
       notifier: { tell: async (n) => void w.notices.push(n) }, store: w.store, now: () => w.clock.now,
       providers: w.providers,
       firebase: new FirebaseVerifier(PROJECT, () => w.clock.now, async () => ({ keys: { k1: pem }, maxAgeMs: 3600_000 })),
@@ -111,9 +113,31 @@ describe('the API', () => {
 
     const rejection = await http.post('/v1/billing/orders').set('Authorization', token('owner'))
       .send({ itemId: 'pro' }).expect(201);
+    const invalidReceipt = Buffer.from('GIF89a');
+    const receiptObjectsBefore = w.objectStorage.objects.size;
+    await expect(app.get(PrivateFilesService).uploadReceipt('owner', true, rejection.body.orderId, {
+      buffer: invalidReceipt,
+      size: invalidReceipt.length,
+      originalname: 'receipt.gif',
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
+    const largeReceipt = Buffer.alloc(5 * 1024 * 1024);
+    largeReceipt.set([137, 80, 78, 71, 13, 10, 26, 10]);
+    await expect(app.get(PrivateFilesService).uploadReceipt('owner', true, rejection.body.orderId, {
+      buffer: largeReceipt,
+      size: largeReceipt.length,
+      originalname: 'receipt.png',
+    })).rejects.toMatchObject({ code: 'resource-exhausted' });
+    expect(w.objectStorage.objects.size).toBe(receiptObjectsBefore);
     await http.post(`/v1/billing/orders/${rejection.body.orderId}/receipt`)
       .set('Authorization', token('owner'))
-      .send({ receiptPath: 'receipts/owner/receipt.jpg' }).expect(201);
+      .attach('file', Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), { filename: 'receipt.png', contentType: 'image/png' })
+      .expect(201);
+    const receiptPath = (await w.store.order(rejection.body.orderId))!.receiptPath as string;
+    await http.get('/v1/billing/receipt-url').set('Authorization', token('owner'))
+      .query({ path: receiptPath }).expect(403);
+    const receiptLink = await http.get('/v1/billing/receipt-url').set('Authorization', token('admin'))
+      .query({ path: receiptPath }).expect(200);
+    expect(receiptLink.body.expiresIn).toBe(60);
     await http.post(`/v1/billing/orders/${rejection.body.orderId}/review`)
       .set('Authorization', token('owner')).send({ decision: 'reject', reason: 'Wrong amount' }).expect(403);
     await http.post(`/v1/billing/orders/${rejection.body.orderId}/review`)
@@ -201,6 +225,89 @@ describe('Firebase accounts and listings over HTTP', () => {
     await http.delete(`/v1/listings/${made.body.id}`).set('Authorization', S).expect(403);
     await http.delete(`/v1/listings/${made.body.id}`).set('Authorization', L).expect(200);
     await http.get(`/v1/listings/${made.body.id}`).expect(404);
+  });
+});
+
+describe('private verification files and admin decisions', () => {
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+  it('keeps verification documents private and limits decisions and signed links to admins', async () => {
+    const http = request(app.getHttpServer());
+    const first = await provision(http, 'verify-one@example.test', 'student', 'One Student');
+    const second = await provision(http, 'verify-two@example.test', 'student', 'Two Student');
+    const upload = await http.post('/v1/verifications/me/documents')
+      .set('Authorization', first.authorization)
+      .attach('file', png, { filename: 'enrolment-one.png', contentType: 'image/png' })
+      .expect(201);
+    const path = upload.body.path as string;
+    expect(w.objectStorage.objects.has(path)).toBe(true);
+
+    await http.put('/v1/verifications/me').set('Authorization', first.authorization)
+      .send({ documents: [path] }).expect(200);
+    await http.get('/v1/admin/verifications?status=pending')
+      .set('Authorization', first.authorization).expect(403);
+    const queue = await http.get('/v1/admin/verifications?status=pending')
+      .set('Authorization', token('admin')).expect(200);
+    expect(queue.body).toEqual([expect.objectContaining({
+      userId: first.uid, role: 'student', status: 'pending', documents: [path],
+    })]);
+
+    await http.post(`/v1/admin/verifications/${first.uid}/decision`)
+      .set('Authorization', first.authorization).send({ status: 'approved' }).expect(403);
+    await http.get('/v1/admin/verifications/document-url')
+      .set('Authorization', first.authorization).query({ path }).expect(403);
+    const signed = await http.get('/v1/admin/verifications/document-url')
+      .set('Authorization', token('admin')).query({ path }).expect(200);
+    expect(signed.body.expiresIn).toBe(60);
+    expect(signed.body.url).toContain('expires=60');
+
+    const reused = await http.post('/v1/verifications/me/documents')
+      .set('Authorization', second.authorization)
+      .attach('file', png, { filename: 'enrolment-two.png', contentType: 'image/png' })
+      .expect(201);
+    await http.put('/v1/verifications/me').set('Authorization', second.authorization)
+      .send({ documents: [reused.body.path] }).expect(200);
+    const flags = await http.get(`/v1/admin/verifications/${first.uid}/flags`)
+      .set('Authorization', token('admin')).expect(200);
+    expect(flags.body.sameDocument).toContain(second.uid);
+
+    await http.post(`/v1/admin/verifications/${first.uid}/decision`)
+      .set('Authorization', token('admin')).send({ status: 'approved' }).expect(201);
+    expect((await http.get('/v1/verifications/me')
+      .set('Authorization', first.authorization).expect(200)).body.status).toBe('approved');
+  });
+
+  it('rejects invalid and oversized uploads before storing them and enforces admin approval', async () => {
+    const http = request(app.getHttpServer());
+    const landlord = await provision(http, 'verify-landlord@example.test', 'landlord');
+    w.db.users.get(landlord.uid)!.suspended = true;
+    await http.post('/v1/verifications/me/documents')
+      .set('Authorization', landlord.authorization)
+      .attach('file', Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), { filename: 'enrolment.png', contentType: 'image/png' })
+      .expect(403);
+    w.db.users.get(landlord.uid)!.suspended = false;
+    await http.post('/v1/verifications/me/documents')
+      .set('Authorization', landlord.authorization)
+      .attach('file', Buffer.from('not an image'), { filename: 'national-id.png', contentType: 'image/png' })
+      .expect(400);
+    const tooLarge = Buffer.alloc(8 * 1024 * 1024);
+    tooLarge.set([137, 80, 78, 71, 13, 10, 26, 10]);
+    const storedBefore = w.objectStorage.objects.size;
+    await expect(app.get(PrivateFilesService).uploadVerification(landlord.uid, true, {
+      buffer: tooLarge,
+      size: tooLarge.length,
+      originalname: 'enrolment.png',
+    })).rejects.toMatchObject({ code: 'resource-exhausted' });
+    expect(w.objectStorage.objects.size).toBe(storedBefore);
+
+    await http.put('/v1/admin/verifications/enforcement')
+      .set('Authorization', token('admin')).send({ enforced: true }).expect(200);
+    const listing = { title: 'A room', address: '12 Tahrir St', area: 'Dokki', university: 'Cairo University, Giza', monthlyRent: 3000, type: 'Private Room', gender: 'Any' };
+    await http.post('/v1/listings').set('Authorization', landlord.authorization).send(listing).expect(403);
+
+    await http.post(`/v1/admin/verifications/${landlord.uid}/decision`)
+      .set('Authorization', token('admin')).send({ status: 'approved' }).expect(201);
+    await http.post('/v1/listings').set('Authorization', landlord.authorization).send(listing).expect(201);
   });
 });
 

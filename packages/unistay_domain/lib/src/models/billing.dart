@@ -443,7 +443,7 @@ abstract interface class BillingRepository {
   Future<void> grant({required String landlordId, required String itemId, String? propertyId, required String note});
   Future<void> saveCatalog(BillingCatalog catalog);
 
-  /// A link to look at a receipt picture (administrators and its landlord).
+  /// A short-lived link to look at a receipt picture (administrators).
   Future<String> receiptUrl(String path);
 
   /// A landlord: the provider's checkout page for an order waiting for payment.

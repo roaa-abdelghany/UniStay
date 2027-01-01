@@ -1,14 +1,22 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
-import { AuthGuard, Uid } from '../auth/auth';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { AuthGuard, MailVerified, Uid } from '../auth/auth';
 import { HttpsError } from '../common/errors';
+import { PrivateFilesService, ReceiptUploadGuard, UploadedImage } from '../storage/private-files.service';
 import { BillingService, Providers } from './billing.service';
 import { PROVIDERS } from './store';
+
+const receiptUpload = FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 - 1 } });
 
 /** REST under /v1. The paths mirror the Cloud Functions' callables so the apps can switch one call at a time. */
 @Controller('v1')
 @UseGuards(AuthGuard)
 export class BillingController {
-  constructor(private readonly billing: BillingService, @Inject(PROVIDERS) private readonly providers: Providers) {}
+  constructor(
+    private readonly billing: BillingService,
+    @Inject(PROVIDERS) private readonly providers: Providers,
+    private readonly files: PrivateFilesService,
+  ) {}
 
   @Get('billing/catalog')
   catalog(@Uid() uid?: string) {
@@ -42,8 +50,20 @@ export class BillingController {
   }
 
   @Post('billing/orders/:id/receipt')
-  receipt(@Uid() uid: string | undefined, @Param('id') id: string, @Body() body: any) {
-    return this.billing.attachReceipt(uid, { ...body, orderId: id });
+  @UseGuards(ReceiptUploadGuard)
+  @UseInterceptors(receiptUpload)
+  receipt(
+    @Uid() uid: string | undefined,
+    @MailVerified() emailVerified: boolean,
+    @Param('id') id: string,
+    @UploadedFile() file?: UploadedImage,
+  ) {
+    return this.files.uploadReceipt(uid, emailVerified, id, file);
+  }
+
+  @Get('billing/receipt-url')
+  receiptUrl(@Uid() uid: string | undefined, @Query('path') path?: string) {
+    return this.files.receiptUrl(uid, path ?? '');
   }
 
   @Post('billing/orders/:id/cancel')

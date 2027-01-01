@@ -6,6 +6,7 @@ import { isLive } from '../listings/rules';
 import { LISTING_STORE, ListingStore } from '../listings/store';
 import { MarketService } from '../market/market.service';
 import { CHAT_STORE, ChatStore, ReportKind } from './store';
+import { VerificationService } from '../verification/verification.service';
 
 const denied = (m = 'Not allowed.') => new HttpsError('permission-denied', m);
 const unauth = () => new HttpsError('unauthenticated', 'Sign in first.');
@@ -29,6 +30,7 @@ export class ChatService {
     @Inject(CLOCK) private readonly now: () => number,
     @Inject(NOTIFIER) private readonly notifier: Notifier,
     private readonly market: MarketService,
+    private readonly verification: VerificationService,
   ) {}
 
   private async active(uid?: string) {
@@ -45,6 +47,7 @@ export class ChatService {
    */
   async send(uid: string | undefined, data: any) {
     const me = await this.active(uid);
+    await this.verification.requireApprovedIfEnforced(uid);
     if (typeof data?.propertyId !== 'string' || !data.propertyId) throw bad('Choose a place.');
     const text = cleanText(data.text, 2000);
     // The app's own id for this message: sending it again (a reply that got lost) must not store it twice.

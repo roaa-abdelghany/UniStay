@@ -51,6 +51,21 @@ class ApiClient {
   Future<Object?> put(String path, [Object? body]) => _send('PUT', path, body: body);
   Future<Object?> delete(String path) => _send('DELETE', path);
 
+  Future<Object?> postFile(
+    String path, {
+    required List<int> bytes,
+    required String fileName,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final request = http.MultipartRequest('POST', uri);
+    if (beforeRequest != null && path != '/v1/me') await beforeRequest!();
+    final t = await token();
+    request.headers['accept'] = 'application/json';
+    if (t != null && t.isNotEmpty) request.headers['authorization'] = 'Bearer $t';
+    request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
+    return _sendRequest(request);
+  }
+
   Future<Object?> _send(String method, String path, {Map<String, String>? query, Object? body}) async {
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: (query == null || query.isEmpty) ? null : query);
     final request = http.Request(method, uri);
@@ -62,6 +77,10 @@ class ApiClient {
       request.headers['content-type'] = 'application/json';
       request.body = jsonEncode(body);
     }
+    return _sendRequest(request);
+  }
+
+  Future<Object?> _sendRequest(http.BaseRequest request) async {
     final http.Response res;
     try {
       res = await http.Response.fromStream(await _http.send(request).timeout(timeout)).timeout(timeout);

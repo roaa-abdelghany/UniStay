@@ -43,16 +43,19 @@ Phase 8 is built: the API accepts Firebase sign-in tokens (set `FIREBASE_PROJECT
 **Moving billing (last).** In a quiet hour, in this order:
 - [ ] a. In admin Pricing, keep **online payment off** and save. Do not start new Paymob checkouts.
 - [ ] b. Run the copy with `--billing` (`api/scripts/copy-firestore.ts --production --billing`); check the counts and the `receiptCounter`.
-- [ ] c. Leave `PAYMOB_CHECKOUT_ENABLED` unset. Configure Paymob credentials only if the API needs them to refund historical Paymob payments; receipt images remain unavailable until private storage is ready.
-- [ ] d. Ship the apps with `listings,billing` in `UNISTAY_API_AREAS` (billing only works together with listings). The admin dashboard too.
-- [ ] e. Keep online payment off; do not enable Paymob checkout.
-- [ ] f. Remove the Firebase functions for billing only when every user runs the new build: an old build still writes orders to Firestore, which the API never sees.
+- [ ] c. Leave `PAYMOB_CHECKOUT_ENABLED` unset. Configure Paymob credentials only if the API needs them to refund historical Paymob payments.
+- [ ] d. Set `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` on server A only; keep the bucket private. Set the exact bucket CORS policy in `docs/RELEASE.md` for the admin origin. The API stores uploads and issues admin-only signed reads that expire within 60 seconds.
+- [ ] e. Ship app builds with `listings,billing` in `UNISTAY_API_AREAS` (billing requires listings) and add `verification` when moving verification submissions to the API. The admin dashboard uses API-backed verification and billing.
+- [ ] f. Keep online payment off; do not enable Paymob checkout.
+- [ ] g. Remove the Firebase functions for billing only when every user runs the new build: an old build still writes orders to Firestore, which the API never sees.
 
-**Google key for server A** (notices and receipt clean-up need it). In Google Cloud Console, make a service account with only the roles **Cloud Datastore User** and **Storage Object Admin** (the second on the receipts bucket only), download its JSON key, copy it to `deploy/secrets/key.json` on server A and follow the `GOOGLE_APPLICATION_CREDENTIALS` lines in `deploy/.env.example`. Never commit it.
+Existing Firestore verification records and Firebase Storage documents/receipts are not copied by the current migration script; migrate them before switching the admin queue or receipt review if historical records must remain available. API verification records and new receipt images use PostgreSQL and R2, not Firestore or Firebase Storage.
+
+If `NOTIFY_VIA_FIRESTORE=1` is still used, configure the Google service account described in `deploy/.env.example` for notices only. It is not needed for verification, billing, or R2 file access; do not grant Firebase Storage access for those API features.
 
 **Deploy the Firestore rules and the `relayApiNotice` function before turning `NOTIFY_VIA_FIRESTORE` on.**
 
-Order: **2.1 listings and search → 2.2 bookings, beds, reviews, favourites → 2.3 chat and support → 2.4 billing and Paymob** (change the Paymob webhook URL in a quiet hour; leave the old function answering for 48 hours).
+Order: **2.1 listings and search → 2.2 bookings, beds, reviews, favourites → 2.3 chat and support → 2.4 billing and R2 storage → 2.5 verification** (change the Paymob webhook URL in a quiet hour; leave the old function answering for 48 hours).
 
 ## STAGE 3: Retire what is no longer used
 

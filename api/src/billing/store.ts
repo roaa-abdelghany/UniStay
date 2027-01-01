@@ -28,6 +28,7 @@ export interface BillingStore {
   saveCatalog(catalog: Doc): Promise<void>;
 
   order(id: string): Promise<Doc | null>;
+  orderByReceiptPath(path: string): Promise<Doc | null>;
   createOrder(order: Doc): Promise<string>;
   ordersOf(landlordId: string, statuses?: string[]): Promise<Doc[]>;
   ordersSince(since: number, limit: number): Promise<Doc[]>;

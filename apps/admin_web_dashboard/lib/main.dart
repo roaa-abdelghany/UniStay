@@ -25,13 +25,13 @@ Future<void> main() async {
       ApiConfig.bookings,
       ApiConfig.support,
       ApiConfig.billing,
+      ApiConfig.verification,
     },
   );
   runApp(AdminApp(
     services: UniStayServices.firebase(
       api: adminApi,
       syncApiAccount: false,
-      allowReceiptImages: false,
     ),
     splash: true,
   ));

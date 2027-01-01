@@ -1,5 +1,7 @@
 import { Doc } from '../billing/store';
 import { RefreshRecord, UserRecord } from '../identity/store';
+import type { PrivateFile } from '../storage/store';
+import type { VerificationRecord } from '../verification/store';
 
 /** The data of a run without a database. Every memory store shares one, as the PostgreSQL ones share one database. */
 export class MemoryDb {
@@ -23,6 +25,10 @@ export class MemoryDb {
   readonly reports = new Map<string, Record<string, any>>();
   readonly messageReports = new Map<string, Record<string, any>>();
   readonly blocks = new Map<string, Record<string, any>>();
+  readonly verifications = new Map<string, VerificationRecord>();
+  readonly privateFiles = new Map<string, PrivateFile>();
+  readonly verificationLog: Record<string, any>[] = [];
+  verificationEnforced = false;
 }
 
 export const clone = <T>(v: T): T => (v === null || v === undefined ? v : structuredClone(v));
